@@ -26,7 +26,7 @@ insert_sql = None
 spool_path = None
 
 # the Slowdash HTML panel "kl_channels" (see kl_channel_page.py)
-kl_channel_page.setup(tasklet, lambda: (pool, schema))
+kl_channel_page.setup(tasklet, lambda: (pool, schema), lambda: spool_path)
 
 
 def to_json_value(x):
@@ -47,9 +47,9 @@ def to_records(body):
     records = []
     for name, data in body.items():
         t = to_json_value(data.get('t')) if isinstance(data, dict) else None   # numpy numbers as UNIX time
-        if not isinstance(data, dict) or ('x' not in data and not isinstance(t, list)):
-            # not a DataPacket (e.g. a TimeSeries without "t" from slowpy); without
-            # "value", the DB keeps it in rejections as invalid_record
+        if not isinstance(data, dict) or (not isinstance(t, list) and ('x' not in data or set(data) - { 't', 'x' })):
+            # not a DataPacket (e.g. a TimeSeries from slowpy, which has no "t");
+            # without "value", the DB keeps it in rejections as invalid_record
             records.append({ 'name': name, 'packet': to_json_value(data) })
             continue
         if isinstance(t, list):
@@ -59,9 +59,14 @@ def to_records(body):
                 if field in ('t', 'start', 'length'):
                     continue
                 channel = name if field == 'x' else f'{name}.{field}'
+                values = to_json_value(values)
+                if not isinstance(values, list) or len(values) != len(t):
+                    # not a series along t; kept in rejections as above
+                    records.append({ 'name': channel, 'packet': values })
+                    continue
                 for ti, x in zip(t, values):
                     if x is not None:
-                        records.append({ 'name': channel, 'ts': start + ti, 'value': to_json_value(x) })
+                        records.append({ 'name': channel, 'ts': start + ti, 'value': x })
         else:
             records.append({ 'name': name, 'ts': t, 'value': to_json_value(data.get('x')) })
     return records
@@ -94,7 +99,8 @@ async def initialize(params):
     spool_path = params.get('spool', 'kl_pg_store-spool.jsonl')
 
     # min_size=0: starts even if the DB is down; connects on the first write
-    pool = await asyncpg.create_pool(dsn=params['dsn'], min_size=0, max_size=1, command_timeout=15)
+    # timeout: for connecting; a DB host that does not answer would hold each message for 60 s by default
+    pool = await asyncpg.create_pool(dsn=params['dsn'], min_size=0, max_size=1, command_timeout=15, timeout=5)
 
 
 @tasklet.mesh.on('data.store.>')
@@ -113,7 +119,12 @@ async def store(headers, body):
     try:
         rejected = await pool.fetch(insert_sql, payload)
     except Exception as e:
-        logging.error(f'kl_pg_store: DB write failed, the message is spooled to {spool_path}: {e}')
+        if getattr(e, 'sqlstate', None) in ('22P05', '22P02'):
+            # the payload is valid JSON (json.dumps), so jsonb could not hold a string in it
+            logging.error(f'kl_pg_store: a string in the message cannot be stored (\\u0000 or an unpaired surrogate: {e.detail}); '
+                          f'the message is spooled to {spool_path}; replay_spool.py shows where the string is')
+        else:
+            logging.error(f'kl_pg_store: DB write failed, the message is spooled to {spool_path}: {e}')
         # the DB would use the replay time for a missing ts
         for record in records:
             if record.get('ts') is None and 'value' in record:

@@ -12,7 +12,7 @@ slowdash_project:
     object_time_series:
       schema: records[name]@ts(with timezone)=value_jsonb
       tags:
-        sql: SELECT DISTINCT name FROM channels WHERE type IN ('json', 'text')
+        sql: SELECT DISTINCT name FROM channels WHERE type = 'json'
 
   task:
     - name: "@toolbox/kl_pg_store"

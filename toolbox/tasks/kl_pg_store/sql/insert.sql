@@ -6,7 +6,8 @@
 --   { "name": text, "ts": ISO 8601 string or UNIX time (optional), "value": any JSON }
 -- Returns only the records not inserted; they are also saved in rejections.
 -- No exception is caught per record (no subtransaction): an unexpected error
--- fails the whole call.
+-- fails the whole call. So does a string that jsonb cannot hold (\u0000 or an
+-- unpaired surrogate), already at the input of records.
 CREATE OR REPLACE FUNCTION insert_records(records jsonb, update_latest boolean DEFAULT true)
 RETURNS TABLE (input_index integer, status text, cid integer, detail text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path FROM CURRENT
@@ -45,7 +46,7 @@ BEGIN
     RAISE EXCEPTION 'insert_records: records must be a JSON array';
   END IF;
 
-  -- See the SHARE lock in channel.sql
+  -- See the lock in channel.sql
   LOCK TABLE ONLY raw_records IN ROW EXCLUSIVE MODE;
 
   SELECT max_past, max_future INTO v_max_past, v_max_future FROM settings;
@@ -69,6 +70,9 @@ BEGIN
        OR NOT v_item ? 'value' THEN
       v_status := 'invalid_record';
       v_detail := 'a record must be an object with a non-empty string "name" and a "value"';
+    ELSIF octet_length(btrim(v_item->>'name')) > 1000 THEN
+      v_status := 'invalid_record';
+      v_detail := '"name" must be at most 1000 bytes';
     ELSE
       v_name := btrim(v_item->>'name');
       v_ts := parse_ts(v_item->'ts', v_now);
@@ -194,7 +198,7 @@ DECLARE
   v_value_bool boolean;
   v_value_jsonb jsonb;
 BEGIN
-  -- See the SHARE lock in channel.sql
+  -- See the lock in channel.sql
   LOCK TABLE ONLY raw_records IN ROW EXCLUSIVE MODE;
 
   SELECT * INTO v_channel FROM channels c WHERE c.cid = p_cid;
