@@ -973,7 +973,7 @@ def run_command(command:str, host:str=None, cwd=None, **kwargs):
             preexec_fn=preexec,
             **kwargs
         )
-    else:  # e.g., macOS: rely on ssh SIGHUP on ctrl-c
+    else:  # e.g., macOS: rely on ssh stop on ctrl-c (no graceful shutdown)
         return subprocess.Popen(
             remote_command,
             stdin=subprocess.DEVNULL, 

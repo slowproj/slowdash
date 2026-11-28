@@ -93,7 +93,7 @@ To stop the service:
   
 #### Prerequisites
 - Git
-- Python 3.10 or higher
+- Python 3.11 or higher
 
 This installation method creates a self-contained environment in the `slowdash` directory, including all Python dependencies in a virtual environment. The installation can be completely removed by deleting this directory.
 
