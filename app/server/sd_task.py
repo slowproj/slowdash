@@ -961,9 +961,22 @@ def run_command(command:str, host:str=None, cwd=None, **kwargs):
             if os.getppid() != parent_pid:
                 os.kill(os.getpid(), signal.SIGKILL)
 
-    return subprocess.Popen(
-        [ 'ssh', host, f'cd {shlex.quote(cwd)} && exec env PYTHONUNBUFFERED=1 {command}' ],
-        stdin=subprocess.DEVNULL, process_group=0,    # not to propagate the ctrl-c signal
-        preexec_fn=preexec,
-        **kwargs
-    )
+    remote_command = [
+        'ssh', host,
+        f'cd {shlex.quote(cwd)} && exec env PYTHONUNBUFFERED=1 {command}'
+    ]
+
+    if sys.platform.startswith('linux'):
+        return subprocess.Popen(
+            remote_command,
+            stdin=subprocess.DEVNULL, process_group=0,    # not to propagate the ctrl-c signal
+            preexec_fn=preexec,
+            **kwargs
+        )
+    else:  # e.g., macOS: rely on ssh SIGHUP on ctrl-c
+        return subprocess.Popen(
+            remote_command,
+            stdin=subprocess.DEVNULL, 
+            preexec_fn=preexec,
+            **kwargs
+        )

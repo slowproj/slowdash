@@ -10,8 +10,9 @@
       div.column{display: inline-block; vertical-align: top; width: 50%;}
   </style>
   <style type="text/css">
+html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -117,7 +118,7 @@ chain-of-responsibility scheme. Slowlette implements both ASGI and
 WSGI.</p>
 <h2 id="dependencies">Dependencies</h2>
 <ul>
-<li>Python &gt;=3.9</li>
+<li>Python &gt;=3.11</li>
 <li>uvicorn to use ASGI</li>
 <li>(nothing is necessary for WSGI, though gunicorn can be used)</li>
 </ul>
@@ -396,6 +397,14 @@ startup process; therefore in parallel to accepting requests.</li>
 <li><code>post_shutdown</code> will be called after completing the
 shutdown process.</li>
 </ul></li>
+<li>With the built-in Uvicorn and Hypercorn servers,
+<code>pre_shutdown</code> runs before connections are closed and active
+requests are drained. Handlers run through sub-applications in reverse
+inclusion order, like <code>shutdown</code>. Use it to end long-lived
+streams, close WebSockets, and stop background reconnect loops; release
+resources in the usual <code>shutdown</code> hook. It is emitted once by
+the server runner, not by ASGI lifespan shutdown; external ASGI servers
+do not emit this extension event.</li>
 <li>HTTP request handling starts after <code>await</code>-ing the
 startup coroutine. If you want to start a task here, use
 <code>asyncio.create_task()</code> or similar not to block this.</li>

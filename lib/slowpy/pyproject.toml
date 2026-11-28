@@ -7,7 +7,7 @@ name = "slowpy"
 version = "0.4.0"
 description = "SlowDash Python Library"
 license = "MIT"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [
     { name = "Sanshiro Enomoto" }
 ]
