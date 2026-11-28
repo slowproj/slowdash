@@ -276,7 +276,7 @@ class TaskProxy:
 
     
     async def stop(self, mesh:Mesh):
-        logging.info(f'####Stopping task: {self._name}')
+        logging.info(f'stopping task: {self._name}')
         try:
             reply = await mesh.aio_call_many(
                 f'{self._name}._sd_stop',
@@ -410,7 +410,7 @@ class TaskComponent(Component):
         
     @slowlette.on_event('pre_shutdown')
     async def pre_shutdown(self):
-        for i in range(50):
+        for i in range(2):
             tasks = [ task for task in list(self._task_table.values()) if not task._is_dead ]
             if len(tasks) == 0:
                 break
@@ -931,8 +931,11 @@ def run_command(command:str, host:str=None, cwd=None, **kwargs):
         cwd = os.getcwd()
                 
     if host is None:
-        return subprocess.Popen(f'exec {command}', shell=True, cwd=cwd, **kwargs)
-        #return subprocess.Popen(f'exec {command}', shell=True, cwd=cwd, process_group=0, **kwargs)
+        return subprocess.Popen(
+            f'exec {command}', shell=True, cwd=cwd,
+            stdin=subprocess.DEVNULL, process_group=0,    # not to propagate the ctrl-c signal
+            **kwargs
+        )
     
     if sys.platform == 'win32':
         logging.error('on Windows, remote shell (ssh) is not killed on SlowDash crash')
@@ -958,4 +961,9 @@ def run_command(command:str, host:str=None, cwd=None, **kwargs):
             if os.getppid() != parent_pid:
                 os.kill(os.getpid(), signal.SIGKILL)
 
-    return subprocess.Popen([ 'ssh', host, f'cd {shlex.quote(cwd)} && exec {command}' ], preexec_fn=preexec, **kwargs)
+    return subprocess.Popen(
+        [ 'ssh', host, f'cd {shlex.quote(cwd)} && exec env PYTHONUNBUFFERED=1 {command}' ],
+        stdin=subprocess.DEVNULL, process_group=0,    # not to propagate the ctrl-c signal
+        preexec_fn=preexec,
+        **kwargs
+    )

@@ -174,7 +174,7 @@ class Tasklet:
         modname = caller_frame.f_globals.get('__name__')
         module = sys.modules.get(modname)
         if module is None:
-            logging.error(f'Tasklet: unable to get module: {modname}')
+            logging.error(f'Tasklet {self._name}: unable to get module: {modname}')
             return
         self._module = module
 
@@ -325,7 +325,7 @@ class Tasklet:
         if func_run:
             if not inspect.iscoroutinefunction(func_run):
                 # non-async function will stop all the other async tasks
-                logging.warning(f'Tasklet: _run() callback must be async; otherwise other functions will not be called')
+                logging.warning(f'Tasklet {self._name}: _run() callback must be async; otherwise other functions will not be called')
             delay = 0
             self._add_once_callback(func_run, delay)
                 
@@ -333,7 +333,7 @@ class Tasklet:
         if func_loop:
             if not inspect.iscoroutinefunction(func_loop):
                 # use of time.sleep() in user function will cause starving
-                logging.warning(f'Tasklet: _loop() callback must be async; a loop delay of 0.1 sec is inserted')
+                logging.warning(f'Tasklet {self._name}: _loop() callback must be async; a loop delay of 0.1 sec is inserted')
                 loop_delay = 0.1
             else:
                 loop_delay = 0
@@ -363,7 +363,7 @@ class Tasklet:
 
     def _export_stop_function(self):
         async def handle_stop():
-            logging.info('terminated by RPC stop()')
+            logging.info(f'Tasklet {self._name}: terminated by RPC stop()')
             self.stop()
         self._mesh.export('_sd_stop', handle_stop)
 
@@ -383,7 +383,7 @@ class Tasklet:
 
     async def _start(self):        
         if self._mesh_url is None:
-            logging.info(f'Tasklet: Mesh URL is not provided: using local loopback')
+            logging.info(f'Tasklet {self._name}: Mesh URL is not provided: using local loopback')
         else:
             self._mesh.connect(self._mesh_url, self._name)
         if self._name is None:
@@ -465,7 +465,7 @@ class Tasklet:
                     task.cancel()
                     await task
                 except Exception as e:
-                    logging.error(f'Tasklet: error during clean up: {e}')
+                    logging.error(f'Tasklet {self._name}: error during clean up: {e}')
                 except:
                     pass
             
@@ -777,7 +777,7 @@ class Tasklet:
 
         name = func.__name__
         times = [ f"{int(t/100):02d}:{int(t)%100:02d}" for t in time_list ]
-        logging.debug(f'Tasklet: scheduled {name}() at {",".join(times)}')
+        logging.debug(f'Tasklet {self._name}: scheduled {name}() at {",".join(times)}')
 
         def now():
             if use_utc:
@@ -822,7 +822,7 @@ class Tasklet:
 
                 
     def _handle_error(self, message):
-        logging.error(f'Tasklet error: {message}')
+        logging.error(f'Tasklet error: {self._name}: {message}')
         try:
             tb = traceback.format_exc()
             if tb is not None and len(tb.strip()) > 0:
