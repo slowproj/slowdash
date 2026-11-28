@@ -1,7 +1,7 @@
 # Created by Sanshiro Enomoto on 17 May 2024 #
 
 
-import time, signal, dataclasses, copy, json, asyncio, logging
+import os, time, signal, dataclasses, copy, json, asyncio, logging
 import slowpy as slp
 import slowpy.control as spc
 
@@ -42,7 +42,7 @@ class ControlSystem(spc.ControlNode):
         """enables stopping by a signal (Ctrl-c)
         """
         def handle_signal(signum, frame):
-            logging.info(f'Signal {signum} handled')
+            logging.info(f'Signal {signum} handled: pid={os.getpid()}')
             cls.stop()
         signal.signal(signal_number, handle_signal)
 

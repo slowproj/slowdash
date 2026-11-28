@@ -276,6 +276,7 @@ class TaskProxy:
 
     
     async def stop(self, mesh:Mesh):
+        logging.info(f'####Stopping task: {self._name}')
         try:
             reply = await mesh.aio_call_many(
                 f'{self._name}._sd_stop',
@@ -409,6 +410,19 @@ class TaskComponent(Component):
         
     @slowlette.on_event('pre_shutdown')
     async def pre_shutdown(self):
+        for i in range(50):
+            tasks = [ task for task in list(self._task_table.values()) if not task._is_dead ]
+            if len(tasks) == 0:
+                break
+            await asyncio.sleep(0.1)  # the task might have received a signal to stop; wait for it being processed
+        else:
+            await asyncio.gather(*[task.stop(self._mesh) for task in tasks ])
+            for i in range(50):
+                tasks = [ task for task in list(self._task_table.values()) if not task._is_dead ]
+                if len(tasks) == 0:
+                    break
+                await asyncio.sleep(0.1)
+        
         # Stop publishing/reconnecting while the embedded broker is draining.
         if self._mesh_log_handler is not None:
             logging.getLogger().removeHandler(self._mesh_log_handler)
@@ -476,11 +490,13 @@ class TaskComponent(Component):
             if 'parameters' in node:
                 params = shlex.quote(json.dumps(node['parameters']))
                 command += f' --parameters={params}'
-            
+            host = node.get('host', None)
+                        
             self._task_catalog[task_name] = {
                 'name': task_name,
                 'file_path': file_path,
                 'command': command,
+                'host': host,
                 'auto_start': node.get('auto_start', node.get('auto_load', False)),
             }
             
@@ -497,16 +513,19 @@ class TaskComponent(Component):
                     'name': task_name,
                     'file_path': f'{self.project.contents_dir}/slowtask-{file_name}.py',
                     'command': command,
+                    'host': None,
                     'auto_start': False,
                 }
 
         
     async def _start_task(self, task_name:str):
-        if task_name not in self._task_catalog:
+        task_description = self._task_catalog.get(task_name)
+        if task_description is None:
             return { 'status': 'error', 'message': f'not such task: {task_name}' }
-        command = self._task_catalog[task_name].get('command')
+        command = task_description.get('command')
         if command is None or len(command) == 0:
             return { 'status': 'error', 'message': f'no command found to start task: {task_name}' }
+        host = task_description.get('host')
 
         await self._check_task_heartbeats()
         
@@ -516,8 +535,9 @@ class TaskComponent(Component):
         
         try:
             logging.info(f'starting task: {command}')
-            proc = subprocess.Popen('exec ' + command, shell=True)
+            proc = run_command(command, host=host)
         except Exception as e:
+            logging.error(f'error on starting task: {e}: {command}')
             return { 'status': 'error', 'message': f'Popen: {e}' }
         
         if task_name not in self._proc_set_table:
@@ -867,3 +887,75 @@ class TaskComponent(Component):
     @slowlette.get('/api/content/file/{filename}')
     async def api_get_content_file(self, filename:str):
         return await self.api_get_content(filename)
+
+
+
+######
+
+import sys, os, signal, subprocess, ctypes
+
+# Linux: prctl(PR_SET_PDEATHSIG, ...)
+PR_SET_PDEATHSIG = 1
+
+if sys.platform.startswith('linux'):
+    _libc = ctypes.CDLL(None, use_errno=True)
+    _libc.prctl.argtypes = [
+        ctypes.c_int,
+        ctypes.c_ulong,
+        ctypes.c_ulong,
+        ctypes.c_ulong,
+        ctypes.c_ulong,
+    ]
+    _libc.prctl.restype = ctypes.c_int
+
+
+def _make_preexec(parent_pid):
+    return preexec
+
+
+def run_command(command:str, host:str=None, cwd=None, **kwargs):
+    '''
+    launches the command on either local (if host is None) or remote.
+    The commnd must be shell-safe (shlex.quote()ed).
+    For remote execution, "ssh" is used. 
+    On Linux/WSL:
+        The ssh process is SIGKILLed by the kernel if this Python process dies.
+    On macOS:
+        There is no PR_SET_PDEATHSIG equivalent here, but SIGHUP behavior is restored
+        so terminal/session hangup can still terminate the ssh process.
+    Returns:
+        subprocess.Popen object
+    '''
+
+    if cwd is None:
+        cwd = os.getcwd()
+                
+    if host is None:
+        return subprocess.Popen(f'exec {command}', shell=True, cwd=cwd, **kwargs)
+        #return subprocess.Popen(f'exec {command}', shell=True, cwd=cwd, process_group=0, **kwargs)
+    
+    if sys.platform == 'win32':
+        logging.error('on Windows, remote shell (ssh) is not killed on SlowDash crash')
+    elif not sys.platform.startswith('linux'):  # e.g., macOS
+        logging.warning('on non-Linux platforms, remote shell (ssh) is not killed on SlowDash crash; closing the terminal might terminate it by SIGHUP.')
+
+    parent_pid = os.getpid()
+    def preexec():
+        if sys.platform != 'win32':  # e.g., Linux, macOS, WSL
+            # In case SIGHUP was inherited as SIG_IGN (e.g. via nohup),
+            # restore the normal behavior before exec().
+            signal.signal(signal.SIGHUP, signal.SIG_DFL)
+
+        if sys.platform.startswith('linux'):
+            # Kill this process if the parent dies.
+            ret = _libc.prctl(PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)   # this is Linux-only
+            if ret != 0:
+                err = ctypes.get_errno()
+                raise OSError(err, os.strerror(err))
+
+            # Close the race: fork() -> [parent dies here] -> prctl(PR_SET_PDEATHSIG, ...)
+            # In that case PDEATHSIG would otherwise never be delivered.
+            if os.getppid() != parent_pid:
+                os.kill(os.getpid(), signal.SIGKILL)
+
+    return subprocess.Popen([ 'ssh', host, f'cd {shlex.quote(cwd)} && exec {command}' ], preexec_fn=preexec, **kwargs)

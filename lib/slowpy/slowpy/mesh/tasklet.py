@@ -457,6 +457,8 @@ class Tasklet:
             except:
                 pass
                 
+            await self.aio_sleep(0.5)  # let the publish_exit complete
+            
             while main_tasks:
                 task = main_tasks.pop()
                 try:

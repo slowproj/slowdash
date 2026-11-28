@@ -149,6 +149,7 @@ class TaskPanel extends Panel {
                         this._taskCatalog[name] = {
                             file_path: params.file_path,
                             command: params.command,
+                            host: params.host ?? '',
                         }
                     }
                 }
@@ -171,6 +172,7 @@ class TaskPanel extends Panel {
                     heartbeat: (heartbeat > 0) ? (new JGDateTime(heartbeat)).asString('%b %d, %H:%M:%S') : '',
                     file_path: catalog ? catalog.file_path : null,
                     command: catalog ? catalog.command : null,
+                    host: catalog ? catalog.host : null,
                     proc_id: task.proc_id,
                     mesh_id: task.spec?.mesh_id ?? '',
                     last_event: inactive ? '' : last_event,
@@ -222,6 +224,7 @@ class TaskPanel extends Panel {
             if (col === 'PROCID') $('<th>').text("Proc ID").appendTo(tr);
             if (col === 'MESHID') $('<th>').text("Mesh ID").appendTo(tr);
             if (col === 'COMMAND') $('<th>').text("Command").appendTo(tr);
+            if (col === 'HOST') $('<th>').text("Host").appendTo(tr);
         }
         tr.appendTo(this.table);
         const bg = window.getComputedStyle(tr.get()).getPropertyValue('background-color');
@@ -274,6 +277,7 @@ class TaskPanel extends Panel {
                 if (col === 'PROCID') $('<td>').appendTo(tr).text((task.proc_id ?? []).join(','));
                 if (col === 'MESHID') $('<td>').appendTo(tr).text(task.mesh_id ?? '');
                 if (col === 'COMMAND') $('<td>').appendTo(tr).append(command);
+                if (col === 'HOST') $('<td>').appendTo(tr).text(task.host ?? '');
             }
             
             tr.appendTo(this.table);

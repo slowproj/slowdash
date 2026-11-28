@@ -31,7 +31,7 @@
             inactive: true,
         },
         panels: [
-            { type: 'task', title: 'Tasks', style: { 'border': '' }, columns: 'status, heartbeat, proc_id, mesh_id, command' },
+            { type: 'task', title: 'Tasks', style: { 'border': '' }, columns: 'status, heartbeat, proc_id, mesh_id, host, command' },
             { type: 'log',  max_lines: 1000 },
             { type: 'singles', item_type: "square", title: 'Thoughputs', items: [
                 { channel: "@api:config['slowmq/n_connections']", format: '%d Subscriptions', label: 'SlowMQ Connections' },

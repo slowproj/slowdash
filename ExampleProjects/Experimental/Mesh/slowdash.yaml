@@ -12,6 +12,7 @@ slowdash_project:
 
   tasks:
     - name: randomwalk
+      host: localhost
       auto_start: true
 
     - name: histogram
