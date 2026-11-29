@@ -677,8 +677,8 @@ By writing the same script in multiple entries with different names, the same sc
 
 `parameters` is optional; if specified, it is passed to the initialize callback of the SlowTask script (described later). It is also held in the `parameters` property of the Tasklet, so it can be used before `initialize`, such as in decorators.
 
-`host` を設定すると，タスクをリモートホスト上で実行できます．
-詳しくは，以下のリモートタスクの節を参照してください．
+Setting `host` allows the task to run on a remote host.
+For details, see the Remote Tasks section below.
 
 To use a general-purpose SlowTask included in the SlowDash distribution package, prefix `name` with `@toolbox/`.
 For details, see the [Toolbox chapter](Toolbox_JP.html) (in Japanese).
@@ -736,41 +736,41 @@ Task names cannot contain characters other than alphanumerics and `_`.
 If such characters are included, they are replaced with `_`.
 For example, the task name of `slowtask-my-device.py` will be `my_device`.
 
-## リモートタスク
-`slowdash.yaml` の task 設定の `host` を指定することにより，タスクを指定のリモートホスト上で実行することができます．
-一度タスクプロセスが開始すれば，ローカルホスト上のタスクと全く同じようにアクセスすることができます．
+## Remote Tasks
+By specifying `host` in a task entry of `slowdash.yaml`, the task can be run on the specified remote host.
+Once the task process has started, it can be accessed in exactly the same way as a task on the local host.
 
-リモートタスクの実行には，ssh が使用されます．
-これが正しく動作するには，以下の条件が必要です．
+Remote tasks are run using ssh.
+For this to work correctly, the following conditions are required:
 
-- サーバー側は Linux （または WSL）
-  - サーバー OS に macOS を使用の場合は，SlowDash クラッシュ時のリモートタスクのクリーンアップがきれいに動作しない
-  - サーバーが Windows native 環境ではリモートタスクは使用できない
-- サーバーのネットワーク名が外部参照可能な形 (FQDN) で取得できる
-  - サーバー上の `hostname -f` コマンドで確認
-  - リモートホストからサーバーの FQDN を解決可能であることを確認する
-- SlowMQ を使用している場合（デフォルト），サーバーの SlowDash ポート（デフォルト 18881）がリモートからアクセス可能
-- リモートホストにも同じバージョンの SlowDash がインストールされている
-  - Toolbox を使用する場合は，サーバーと同じディレクトリに SlowDash がインストールされていること
-- リモートホストに SlowDash のユーザープロジェクトが同じディレクトリ構造で構成されている
-- リモートホストにログイン直後に slowdash-task コマンドが利用可能
-  - 通常は，`.bashrc` の先頭付近に `source PATH/TO/SLOWDASH/bin/slowdash-bashrc` を書けば良い．
-  - Debian/Ubuntu などでは，デフォルトの `.bashrc` の先頭で「インタラクティブでない場合ば何もしない」ようにする行があるので，その前に書く．
-- リモートホストにパスワードなしでログイン可能
-  - `authorized_keys` や ssh エージェントなどを設定
-  - サーバー上の `ssh REMOTE_HOST which slowdash-task` コマンドでエラーを出さないことを確認
+- The server runs on Linux (or WSL)
+  - If the server OS is macOS, remote tasks are not cleaned up properly when SlowDash crashes
+  - Remote tasks cannot be used if the server runs in a native Windows environment
+- The network name of the server can be obtained in an externally resolvable form (FQDN)
+  - Check with the `hostname -f` command on the server
+  - Make sure that the server's FQDN can be resolved from the remote host
+- If SlowMQ is used (default), the SlowDash port of the server (default 18881) is accessible from the remote host
+- The same version of SlowDash is installed on the remote host
+  - If Toolbox is used, SlowDash must be installed in the same directory as on the server
+- The SlowDash user project is set up on the remote host with the same directory structure
+- The `slowdash-task` command is available right after logging in to the remote host
+  - Usually, it is sufficient to write `source PATH/TO/SLOWDASH/bin/slowdash-bashrc` near the top of `.bashrc`.
+  - On Debian/Ubuntu and others, the default `.bashrc` has a line near the top that makes it do nothing if the shell is not interactive; write it before that line.
+- Login to the remote host is possible without a password
+  - Set up `authorized_keys`, an ssh agent, etc.
+  - Make sure that the command `ssh REMOTE_HOST which slowdash-task` on the server runs without errors
 
-サーバー上の `hostname -f` コマンドの結果が `localhost` だったり，`slowpc` のような短い名前だったりする場合は，リモート側からサーバーのアドレスを解決できません．
-この場合は，外部参照可能なアドレス(IP アドレスなど)を `slowdash.yaml` の `mesh_url` に明示的に設定してください．
+If the result of the `hostname -f` command on the server is `localhost` or a short name such as `slowpc`, the remote side cannot resolve the server address.
+In this case, explicitly set an externally accessible address (such as an IP address) to the Mesh URL (`url` of `mesh`) in `slowdash.yaml`.
 ```yaml
 slowdash_project:
   mesh:
-    url: slowmq://192.168.1.10/18881
+    url: slowmq://192.168.1.10:18881
 ```
 
-サーバー OS が Linux (または WSL) であれば，SlowDash クラッシュなどの異常終了時でも，リモートプロセスは自動で強制終了します．
-サーバー OS が macOS の場合はこの機構が動作しませんが．SlowDash を走らせた端末を閉じれば，ssh のハングアップを経由してリモートプロセスが強制終了するようになっています．
-WSL でない Windows native 環境では，クリーンアップが保証できないため，リモートタスクは使用できません．
+If the server OS is Linux (or WSL), the remote processes are automatically killed even on abnormal termination such as a SlowDash crash.
+This mechanism does not work if the server OS is macOS; however, closing the terminal on which SlowDash was running kills the remote processes through the ssh hangup.
+In a native Windows environment (not WSL), remote tasks cannot be used, because the cleanup cannot be guaranteed.
 
 ## Exporting Functions
 User functions in a SlowTask script can be called externally, including from the Web GUI.
@@ -808,35 +808,35 @@ Also, **make exported functions finish immediately; as a guideline, return withi
 The caller times out in 5 seconds by default.
 For time-consuming processing, consider the following methods:
 
-- ステートマシンを作る: コールバックでは処理要求を変数にセットして，`@tasklet.loop()` ループでそれを見て処理を開始する
-- バックグランド実行: エクスポート関数に同時実行オプション（`concurrency`）を指定してバックグランド実行をする
-- ControlNode の並行・並列実行: ランピングや PID などのように，スレッドや async タスクを持つ SlowPy のノードを使う
+- State machine: the callback only sets the processing request in a variable, and a `@tasklet.loop()` loop checks it and starts the processing
+- Background execution: specify the concurrency option (`concurrency`) for the exported function to run it in the background
+- Concurrent/parallel execution by ControlNodes: use SlowPy nodes that have threads or async tasks, such as ramping and PID
 
-処理の状況や結果は，ストリーミングなどでブラウザに送ったり，ログに書いたりするのが想定です．
+The status and results of the processing are expected to be sent to the browser by streaming, etc., or written to logs.
 
-##### バックグランド実行
-処理に時間がかかる場合は，`export` に concurrency オプションを指定することにより関数をバックグランド実行できます．
+##### Background Execution
+If processing takes a long time, the function can be run in the background by specifying the `concurrency` option to `export`.
 ```python
 @tasklet.mesh.export(concurrency='parallel')
 async def work(line, *, sender=None):
     ....
 ```
 
-`concurrency` には，以下の値を使用できます．
+The following values can be used for `concurrency`:
 
-| 値 | 動作 |
+| Value | Behavior |
 |--|---|
-| `sync` (default) | 関数を実行し，終了を待ち，正常終了なら `{ "status": "ok","return_value": result }` を返す　|
-| `single` | 関数をバックグランド実行し，終了を待たずに `{ "status": "accepted" }` を返す．<br>関数実行中に同じ関数が呼ばれた場合は，実行は行わず，`{ "status": "notice", "message": "already running" }` を返す |
-| `parallel` | 関数をバックグランド実行し，終了を待たずに `{ "status": "accepted" }` を返す．<br>関数実行中に同じ関数が呼ばれた場合は，並列または並行実行する．（上限100まで） |
+| `sync` (default) | Runs the function, waits for it to finish, and returns `{ "status": "ok", "return_value": result }` on normal completion |
+| `single` | Runs the function in the background and returns `{ "status": "accepted" }` without waiting for it to finish.<br>If the same function is called while it is running, it is not executed, and `{ "status": "notice", "message": "already running" }` is returned |
+| `parallel` | Runs the function in the background and returns `{ "status": "accepted" }` without waiting for it to finish.<br>If the same function is called while it is running, it is executed in parallel or concurrently (up to 100) |
 
-非同期 (async) でない通常の関数に対してバックグランド実行（`single` または `parallel`）を指定すると，関数実行のために専用のスレッドが作成されます．
-関数の中がスレッドセーフでなければ問題を引き起こします．
-バックグランド実行にはなるべく async 関数を使用してください．
-（そしてその中でのスリープは `ctrl.aio_sleep()` または `asyncio.sleep()` を使用してください．）
+If background execution (`single` or `parallel`) is specified for a normal function that is not async, a dedicated thread is created to run the function.
+This causes problems if the function is not thread-safe.
+Use async functions for background execution whenever possible.
+(And use `ctrl.aio_sleep()` or `asyncio.sleep()` to sleep inside them.)
 
-##### ステートマシン実装
-コントロールに長時間の継続動作が必要な場合でも，以下の例のようにステートマシンを作って，RPC コマンドは状態遷移を引き起こすだけのような設計にすれば，多くの場合でバックグランドタスクを使用せずに，かつ単純に記述することができます．
+##### State Machine Implementation
+Even when a control requires long-lasting continuous operation, designing a state machine as in the example below, where RPC commands only cause state transitions, often allows it to be written simply and without background tasks.
 
 ```python
 ramp_target = None
@@ -857,9 +857,9 @@ async def stop_ramping():
     ramp_target = None
 ```
 
-`@tasklet.loop()` は繰り返し呼び出しをするためのもので，一つのスクリプトの中に複数個を作成でき，async 関数であればそのまま並行動作します．
-上記の例では，ランピング動作中に別の target が指定されても，そのまま新しい目標値に対して動作を続けることに着目してください．
-このような動作は，バックグランド実行を組み合わせで実装すると，とても複雑になります．
+`@tasklet.loop()` is for repeated invocation; multiple loops can be created in one script, and async ones run concurrently as they are.
+Note that in the example above, if another target is specified during ramping, the operation simply continues toward the new target value.
+Implementing such behavior with background execution would be very complicated.
 
 ## Calling Functions from the Web GUI
 Exported functions can be called from the SlowDash GUI in several ways.

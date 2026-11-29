@@ -653,41 +653,41 @@ By default, a SlowTask process started from inside the SlowDash server automatic
 A SlowTask process started independently continues running even if the SlowDash server stops, and automatically reconnects when a SlowDash server starts again at the same connection URL.
 
 
-### リモートタスク
-`slowdash.yaml` の task 設定に `host` を指定することにより，タスクを指定のリモートホスト上で実行することができます．
-一度タスクプロセスが開始すれば，ローカルホスト上のタスクと全く同じようにアクセスすることができます．
+### Remote Tasks
+By specifying `host` in a task entry of `slowdash.yaml`, the task can be run on the specified remote host.
+Once the task process has started, it can be accessed in exactly the same way as a task on the local host.
 
-リモートタスクの実行には，ssh が使用されます．
-これが正しく動作するには，以下の条件が必要です．
+Remote tasks are run using ssh.
+For this to work correctly, the following conditions are required:
 
-- サーバー側は Linux （または WSL）
-  - サーバー OS に macOS を使用の場合は，SlowDash クラッシュ時のリモートタスクのクリーンアップがきれいに動作しない
-  - サーバーが Windows native 環境ではリモートタスクは使用できない
-- サーバーのネットワーク名が外部参照可能な形 (FQDN) で取得できる
-  - サーバー上の `hostname -f` コマンドで確認
-  - リモートホストからサーバーの FQDN を解決可能であることを確認する
-- SlowMQ を使用している場合（デフォルト），サーバーの SlowDash ポート（デフォルト 18881）がリモートからアクセス可能
-- リモートホストにも同じバージョンの SlowDash がインストールされている
-  - Toolbox を使用する場合は，サーバーと同じディレクトリに SlowDash がインストールされていること
-- リモートホストに SlowDash のユーザープロジェクトが同じディレクトリ構造で構成されている
-- リモートホストにログイン直後に slowdash-task コマンドが利用可能
-  - 通常は，`.bashrc` の先頭付近に `source PATH/TO/SLOWDASH/bin/slowdash-bashrc` を書けば良い．
-  - Debian/Ubuntu などでは，デフォルトの `.bashrc` の先頭で「インタラクティブでない場合ば何もしない」ようにする行があるので，その前に書く．
-- リモートホストにパスワードなしでログイン可能
-  - `authorized_keys` や ssh エージェントなどを設定
-  - サーバー上の `ssh REMOTE_HOST which slowdash-task` コマンドでエラーを出さないことを確認
+- The server runs on Linux (or WSL)
+  - If the server OS is macOS, remote tasks are not cleaned up properly when SlowDash crashes
+  - Remote tasks cannot be used if the server runs in a native Windows environment
+- The network name of the server can be obtained in an externally resolvable form (FQDN)
+  - Check with the `hostname -f` command on the server
+  - Make sure that the server's FQDN can be resolved from the remote host
+- If SlowMQ is used (default), the SlowDash port of the server (default 18881) is accessible from the remote host
+- The same version of SlowDash is installed on the remote host
+  - If Toolbox is used, SlowDash must be installed in the same directory as on the server
+- The SlowDash user project is set up on the remote host with the same directory structure
+- The `slowdash-task` command is available right after logging in to the remote host
+  - Usually, it is sufficient to write `source PATH/TO/SLOWDASH/bin/slowdash-bashrc` near the top of `.bashrc`.
+  - On Debian/Ubuntu and others, the default `.bashrc` has a line near the top that makes it do nothing if the shell is not interactive; write it before that line.
+- Login to the remote host is possible without a password
+  - Set up `authorized_keys`, an ssh agent, etc.
+  - Make sure that the command `ssh REMOTE_HOST which slowdash-task` on the server runs without errors
 
-サーバー上の `hostname -f` コマンドの結果が `localhost` だったり，`slowpc` のような短い名前だったりする場合は，リモート側からサーバーのアドレスを解決できません．
-この場合は，外部参照可能なアドレス(IP アドレスなど)を `slowdash.yaml` の `mesh_url` に明示的に設定してください．
+If the result of the `hostname -f` command on the server is `localhost` or a short name such as `slowpc`, the remote side cannot resolve the server address.
+In this case, explicitly set an externally accessible address (such as an IP address) to the Mesh URL (`url` of `mesh`) in `slowdash.yaml`.
 ```yaml
 slowdash_project:
   mesh:
-    url: slowmq://192.168.1.10/18881
+    url: slowmq://192.168.1.10:18881
 ```
 
-サーバー OS が Linux (または WSL) であれば，SlowDash クラッシュなどの異常終了時でも，リモートプロセスは自動で強制終了します．
-サーバー OS が macOS の場合はこの機構が動作しませんが．SlowDash を走らせた端末を閉じれば，ssh のハングアップを経由してリモートプロセスが強制終了するようになっています．
-WSL でない Windows native 環境では，クリーンアップが保証できないため，リモートタスクは使用できません．
+If the server OS is Linux (or WSL), the remote processes are automatically killed even on abnormal termination such as a SlowDash crash.
+This mechanism does not work if the server OS is macOS; however, closing the terminal on which SlowDash was running kills the remote processes through the ssh hangup.
+In a native Windows environment (not WSL), remote tasks cannot be used, because the cleanup cannot be guaranteed.
 
 
 ## SlowTask Identification
