@@ -92,7 +92,7 @@ To install into an existing PostgreSQL without docker, see [Install](#install).
 
 
 ### 2. Configure Slowdash
-Copy the contents of `SlowdashProject_example.yaml` into the `SlowdashProject.yaml` of your project.
+Copy the contents of `slowdash_example.yaml` into the `slowdash.yaml` of your project.
 ```yaml
 slowdash_project:
   # name, title, etc. of your project
@@ -627,7 +627,7 @@ The `settings_overview` view lists all settings (read only; change each in its o
 | Behavior of the store functions | `max_past`, `max_future`                             | The `settings` table (`UPDATE settings SET ...`)                     |
 | Role settings                   | `statement_timeout`, connection limit, `search_path` | `ALTER ROLE ...`. Initial values from the variables of `install.sql` |
 | PostgreSQL server settings      | `max_locks_per_transaction`, `max_connections` etc.  | `postgresql.conf`                                                    |
-| slowtask                        | `dsn`, `spool` etc.                                  | `SlowdashProject.yaml`                                               |
+| slowtask                        | `dsn`, `spool` etc.                                  | `slowdash.yaml`                                                      |
 
 All settings for the behavior of the store functions are columns of the `settings` table (one row). Each column has a type and a CHECK constraint, so invalid values cannot be stored.
 `settings.schema_version` is the version of the schema; do not change it.
@@ -762,7 +762,7 @@ The slowtask keeps failed messages in the spool, so nothing is lost if they are 
 ## Using from Slowdash
 
 ### Setup
-An example of what to add to `SlowdashProject.yaml` is `SlowdashProject_example.yaml` (step 2 of [Dash start](#dash-start)).
+An example of what to add to `slowdash.yaml` is `slowdash_example.yaml` (step 2 of [Dash start](#dash-start)).
 
  - Numeric channels are read from `value` of `records`, and json channels (histograms etc.) from `value_jsonb`.
  - Without `tags`, Slowdash scans all data to get the list of channels. Always give it.
@@ -775,7 +775,7 @@ An example of what to add to `SlowdashProject.yaml` is `SlowdashProject_example.
 The DB publishes its port, so the Slowdash container connects to it like any other client, with the host name (or IP address) and the published port (default `15432`).
 `localhost` in a container is the container itself, so `localhost:15432` cannot be used.
 
-Put the following `docker-compose.yaml` in your project directory (where `SlowdashProject.yaml` is).
+Put the following `docker-compose.yaml` in your project directory (where `slowdash.yaml` is).
 ```yaml
 services:
   slowdash:
@@ -850,9 +850,9 @@ The `parameters` of the slowtask:
 It calls `insert_records()` once per SlowMesh message.
 The values of a `DataPacket` are sent as they are, as JSON values. The DB does the type inference and the conversion.
 numpy values are converted before sending: scalars to Python numbers or bools, and arrays to lists (`np.float32(1.5)` to `1.5`, `np.array([1, 2])` to `[1, 2]`).
-A `DataPacket` in the TimeSeries format is expanded into one record per time. The channel name is the tag itself if the field is `x`, otherwise `<tag>.<field>`.
-This applies to messages in the documented form (`t` is an array). A field whose value is not an array as long as `t` (`"unit": "degC"`, etc.) is kept in `rejections`, like a message not in the form of a `DataPacket`, below.
-Currently, `DataPacket(TimeSeries)` of slowpy drops `t` and `start`, so it cannot be expanded per time. If `x` is the only field, it is stored as one record with an array value at the receive time. With other fields, it is treated as a message not in the form of a `DataPacket`, below.
+A `DataPacket` in the TimeSeries format (`t` is an array) is expanded into one record per time. The channel name is the tag itself if the field is `x`, otherwise `<tag>.<field>`.
+`DataPacket(TimeSeries)` of slowpy sends this form, with `t` in UNIX time. If `start` is given, it is added to each `t`.
+A field whose value is not an array as long as `t` (`"unit": "degC"`, etc.) is kept in `rejections`, like a message not in the form of a `DataPacket`, below.
 
 A message not in the form of a `DataPacket` (e.g. `{"env.temp": 24.2}`; it should be `{"env.temp": {"t": ..., "x": 24.2}}`; also a dict with neither `x` nor an array `t`, or with fields other than `t` and `x` while `t` is not an array) is not discarded either: it is sent as a record without `value`, and kept in `rejections` in its original form as `invalid_record`.
 

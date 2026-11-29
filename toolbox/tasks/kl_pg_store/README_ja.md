@@ -92,7 +92,7 @@ dockerを使わずに, 既存のPostgreSQLにinstallする方法は後述の[Ins
 
 
 ### 2. Slowdashの設定
-`SlowdashProject_example.yaml` の内容を, 自分のprojectの `SlowdashProject.yaml` にコピーします.
+`slowdash_example.yaml` の内容を, 自分のprojectの `slowdash.yaml` にコピーします.
 ```yaml
 slowdash_project:
   # name, title, etc. of your project
@@ -627,7 +627,7 @@ roleの設定はmembershipでは継承されないので, 別のLOGIN roleを作
 | storeの関数の振る舞い       | `max_past`, `max_future`                            | `settings` table (`UPDATE settings SET ...`)    |
 | roleの設定                  | `statement_timeout`, 接続数の上限, `search_path`    | `ALTER ROLE ...`. 初期値は `install.sql` の変数 |
 | PostgreSQL serverの設定     | `max_locks_per_transaction`, `max_connections` など | `postgresql.conf`                               |
-| slowtask                    | `dsn`, `spool` など                                 | `SlowdashProject.yaml`                          |
+| slowtask                    | `dsn`, `spool` など                                 | `slowdash.yaml`                                 |
 
 storeの関数の振る舞いに関わる設定は, 全て `settings` table (1行) の列にします. 列ごとに型とCHECK制約を持つので, 不正な値は入りません.
 `settings.schema_version` はschemaのversionで, 変更しないでください.
@@ -762,7 +762,7 @@ slowtaskは失敗したmessageをspoolに残すので, 再投入すれば失わ�
 ## Slowdashからの利用
 
 ### 配置
-`SlowdashProject.yaml` に加える設定の例は `SlowdashProject_example.yaml` です ([Dash start](#dash-start)の2).
+`slowdash.yaml` に加える設定の例は `slowdash_example.yaml` です ([Dash start](#dash-start)の2).
 
  - 数値のchannelは `records` の `value` を, json型のchannel (histogramなど) は `value_jsonb` を読みます.
  - `tags` を指定しないと, Slowdashはchannelの一覧を得るためにデータ全体を走査します. 必ず指定してください.
@@ -775,7 +775,7 @@ slowtaskは失敗したmessageをspoolに残すので, 再投入すれば失わ�
 DBはportを公開しているので, Slowdashのcontainerからも, 他のclientと同じく, host名 (またはIP address) と公開したport (default `15432`) で接続します.
 containerの中の `localhost` はcontainer自身なので, `localhost:15432` は使えません.
 
-自分のprojectのdirectory (`SlowdashProject.yaml` のあるところ) に, 以下の `docker-compose.yaml` を置きます.
+自分のprojectのdirectory (`slowdash.yaml` のあるところ) に, 以下の `docker-compose.yaml` を置きます.
 ```yaml
 services:
   slowdash:
@@ -850,9 +850,9 @@ slowtaskの `parameters` は以下です.
 1つのSlowMesh messageにつき, `insert_records()` を1回呼びます.
 `DataPacket` の値は, そのままJSONの値として送ります. 型の推定と変換はDB側が行います.
 numpyの値は, scalarはPythonの数値やboolに, 配列はlistに変換してから送ります (`np.float32(1.5)` は `1.5`, `np.array([1, 2])` は `[1, 2]`).
-TimeSeries形式の `DataPacket` は, 時刻ごとのrecordに展開して送ります. channelのnameは, fieldが `x` ならtagそのもの, それ以外なら `<tag>.<field>` です.
-これは文書の形 (`t` が配列) のmessageの場合です. fieldの値が `t` と同じ長さの配列でない場合 (`"unit": "degC"` など), そのfieldは次の `DataPacket` の形でないmessageと同じく `rejections` に残します.
-今のslowpyの `DataPacket(TimeSeries)` は `t` と `start` を落とすので, 時刻ごとには展開できません. fieldが `x` だけなら, 受信時刻に配列の値を持つ1つのrecordとして保存されます. 他のfieldがあれば, 次の `DataPacket` の形でないmessageとして扱います.
+TimeSeries形式 (`t` が配列) の `DataPacket` は, 時刻ごとのrecordに展開して送ります. channelのnameは, fieldが `x` ならtagそのもの, それ以外なら `<tag>.<field>` です.
+slowpyの `DataPacket(TimeSeries)` はこの形で, `t` をUNIX timeで送ります. `start` があれば, 各 `t` に足します.
+fieldの値が `t` と同じ長さの配列でない場合 (`"unit": "degC"` など), そのfieldは次の `DataPacket` の形でないmessageと同じく `rejections` に残します.
 
 `DataPacket` の形でないmessage (例えば `{"env.temp": 24.2}`. 正しくは `{"env.temp": {"t": ..., "x": 24.2}}`. dictでも, `x` も配列の `t` も無いもの, `t` が配列でないのに `t` と `x` 以外のfieldがあるもの) も捨てずに, `value` を持たないrecordとして送り, `invalid_record` として `rejections` に元の形のまま残します.
 

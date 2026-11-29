@@ -75,7 +75,7 @@ def setup(tasklet, get_db, get_spool):
         state['page'] = max(1, page)
         return 'ok'
 
-    @tasklet.content('config/html-kl_channels.html')
+    @tasklet.content('html-kl_channels.html')
     async def channel_page():
         pool, schema = get_db()
         # shown also when the DB is down

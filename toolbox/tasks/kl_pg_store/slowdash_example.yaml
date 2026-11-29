@@ -1,4 +1,4 @@
-# The parts to add to SlowdashProject.yaml of your project. See "Quick start" in README_ja.md.
+# The parts to add to slowdash.yaml of your project. See "Quick start" in README_ja.md.
 slowdash_project:
   # name, title, etc. of your project
 

@@ -1,4 +1,4 @@
-# kl_pg_store: stores "data.store.>" DataPackets into PostgreSQL. See README_ja.md.
+# kl_pg_store: stores "data.store.>" DataPackets into PostgreSQL. 
 #
 # Parameters:
 #   dsn: PostgreSQL URL of the writer role (required)
@@ -48,7 +48,7 @@ def to_records(body):
     for name, data in body.items():
         t = to_json_value(data.get('t')) if isinstance(data, dict) else None   # numpy numbers as UNIX time
         if not isinstance(data, dict) or (not isinstance(t, list) and ('x' not in data or set(data) - { 't', 'x' })):
-            # not a DataPacket (e.g. a TimeSeries from slowpy, which has no "t");
+            # not a DataPacket (e.g. a bare value, or a dict with neither "x" nor an array "t");
             # without "value", the DB keeps it in rejections as invalid_record
             records.append({ 'name': name, 'packet': to_json_value(data) })
             continue
