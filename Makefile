@@ -1,4 +1,6 @@
 
+PYTHON_MIN_VERSION = 3.11
+
 # used by SlowDash App
 PIP_REQS = uvicorn hypercorn websockets pyyaml psutil bcrypt
 
@@ -13,10 +15,9 @@ SLOWDASH_DIR = $(shell pwd)
 SLOWDASH_ENV = "$(SLOWDASH_DIR)/bin/slowdash-bashrc"
 GIT = $(shell which git)
 
-all: venv-install slowdash venv-setup print-success
+all: check-python venv-install slowdash venv-setup print-success
 
-without-venv: slowdash print-success
-
+without-venv: check-python slowdash print-success
 
 
 slowdash:
@@ -65,6 +66,13 @@ slowdash:
 	@echo "" >> requirements.txt
 	@echo "### OPTIONAL data analysis/processing packages users might use ###" >> requirements.txt
 	@for pkg in $(PIP_OPTIONAL_DATA); do echo $$pkg >> requirements.txt; done
+
+
+check-python:
+	@python3 -c 'import sys; v=tuple(map(int, "$(PYTHON_MIN_VERSION)".split("."))); sys.exit(0 if sys.version_info[:2] >= v else 1)' 2>/dev/null || { \
+		echo "ERROR: Python $(PYTHON_MIN_VERSION) or later is required (found: $$(python3 --version 2>&1))"; \
+		exit 255; \
+	}
 
 
 venv-install:

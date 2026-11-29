@@ -30,22 +30,25 @@ class Project:
 
         self.config_file = project_file
         if self.config_file is None:
-            if self.project_dir is not None and os.path.isfile(os.path.join(self.project_dir, 'SlowdashProject.yaml')):
+            if self.project_dir is None or os.path.isfile(os.path.join(self.project_dir, 'slowdash.yaml')):
+                self.config_file = 'slowdash.yaml'
+            elif os.path.isfile(os.path.join(self.project_dir, 'SlowdashProject.yaml')):
                 self.config_file = 'SlowdashProject.yaml'
                 logging.warning('"SlowdashProject.yaml" file is deprecated, rename to "slowdash.yaml"')
             else:
                 self.config_file = 'slowdash.yaml'
             
-        self.toolbox_dir = os.path.join(self.sys_dir, 'toolbox')
-
         if self.project_dir is None:
             self.contents_dir = None
         else:
-            self.contents_dir = os.path.join(self.project_dir, 'config')
-            if os.path.isdir(self.contents_dir):
-                logging.warning('"config" directory is deprecated, rename to "sd_contents"')
-            else:
-                self.contents_dir = os.path.join(self.project_dir, 'sd_contents')
+            self.contents_dir = os.path.join(self.project_dir, 'sd_contents')
+            if not os.path.isdir(self.contents_dir):
+                config_dir = os.path.join(self.project_dir, 'config')
+                if os.path.isdir(config_dir):
+                    logging.warning('"config" directory is deprecated, rename to "sd_contents"')
+                    self.contents_dir = os.path.join(config_dir)
+
+        self.toolbox_dir = os.path.join(self.sys_dir, 'toolbox')
 
         self.config = None
         self.update()
