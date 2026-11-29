@@ -815,7 +815,7 @@ For tasks, `MeshStdio` connects standard I/O to `sd.task.stdin.<mesh_id>` and `s
 
 ### Tasklet callbacks and execution boundaries
 
-For the user-facing concepts and further examples, see [SlowMesh and SlowTask (Japanese)](SlowMesh_JP.md). SlowMesh is the communication layer (PubSub, RPC, and Registry); SlowTask is the independently running script; `Tasklet` is the adapter that supplies that script's lifecycle and Mesh connection. A standalone `Mesh` can communicate without becoming a managed task or publishing task specifications and heartbeats.
+For the user-facing concepts and further examples, see [SlowMesh](Mesh.md). SlowMesh is the communication layer (PubSub, RPC, and Registry); SlowTask is the independently running script; `Tasklet` is the adapter that supplies that script's lifecycle and Mesh connection. A standalone `Mesh` can communicate without becoming a managed task or publishing task specifications and heartbeats.
 
 | Decorator | Runtime behavior |
 |---|---|
@@ -930,7 +930,7 @@ value = V.get()     # sends SCPI "MEAS:VOLT:DC?" and returns the reply
 
 The asynchronous equivalents are `await node.aio_set(value)` and `value = await node.aio_get()`, available on every node through the sync/async model described below.
 
-Branches are added by plugins and are not limited to the root `ControlSystem`. A plugin can be loaded onto any node; for example, a protocol plugin loaded onto an Ethernet node creates a sub-branch that reuses the Ethernet node's `set()` (send) and `get()` (receive). For the full catalogue of built-in nodes (Ethernet/SCPI/Telnet, HTTP, Shell, Slowdash, Redis, and others) and their `set()` / `get()` semantics, see [Controls Script](ControlsScript.html).
+Branches are added by plugins and are not limited to the root `ControlSystem`. A plugin can be loaded onto any node; for example, a protocol plugin loaded onto an Ethernet node creates a sub-branch that reuses the Ethernet node's `set()` (send) and `get()` (receive). For the full catalogue of built-in nodes (Ethernet/SCPI/Telnet, HTTP, Shell, Slowdash, Redis, and others) and their `set()` / `get()` semantics, see [Scripting](Scripting.html).
 
 Control modules under `slowpy/control/control_*.py` provide concrete device, network, message, shell, HTTP, datastore, and protocol integrations.
 

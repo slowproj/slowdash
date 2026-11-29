@@ -10,9 +10,11 @@ slowdash_project:
         schema: slowdata [channel] @timestamp(unix) = value
 
 
+  mesh:
+    url: slowmq://localhost:18881
+
   tasks:
     - name: randomwalk
-      host: localhost
       auto_start: true
 
     - name: histogram

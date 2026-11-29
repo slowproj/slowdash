@@ -711,7 +711,7 @@ class UserModuleComponent(Component):
         return result
 
 
-    @slowlette.get('/api/config/contentlist')
+    @slowlette.get('/api/content/itemlist')
     async def get_usermodule_contentlist(self):
         result = []
         for usermodule in self.usermodule_list.values():
@@ -720,7 +720,7 @@ class UserModuleComponent(Component):
         return result
 
         
-    @slowlette.get('/api/config/content/{filename}')
+    @slowlette.get('/api/content/item/{filename}')
     async def get_usermodule_content(self, filename:str):
         for usermodule in self.usermodule_list.values():
             content_type, content = await usermodule.get_content(filename)

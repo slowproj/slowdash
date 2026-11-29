@@ -193,11 +193,11 @@ Slowlette
     |
     v
 SlowDash server components
-    - project/config handling
+    - project configuration handling
     - data source API
     - user module API and Mesh task proxies
     - export API
-    - user HTML/content API
+    - content API (project `sd_contents` directory) and user HTML
     - SlowMQ, WebMesh (SSE), and Mesh registry
     |
     v
@@ -228,8 +228,11 @@ WSGI/CGI entry points.</li>
 environment/command substitution, public project metadata.</li>
 <li><code>sd_component.py</code>: base classes for components and
 plugin-backed components.</li>
-<li><code>sd_content.py</code>: <code>/api/content</code>, content
-file/content APIs, transient content support.</li>
+<li><code>sd_content.py</code>: <code>/api/content/*</code> routes:
+listing and loading content items (including Python-generated items),
+and listing, reading, uploading, and deleting files in the project
+<code>sd_contents</code> directory. This replaces
+<code>sd_config.py</code> of earlier versions.</li>
 <li><code>sd_datasource.py</code>: data source plugin base class and
 <code>/api/channels</code>, <code>/api/data</code>,
 <code>/api/blob</code> routes.</li>
@@ -244,12 +247,12 @@ system.</li>
 discovery, and proxies for RPC, variables, and content.</li>
 <li><code>slowdash-task.py</code>: CLI that loads a task script and runs
 its <code>Tasklet</code> in a separate process.</li>
-<li><code>sd_userhtml.py</code>: user-provided HTML/content
-serving.</li>
+<li><code>sd_userhtml.py</code>: serving of user-provided HTML pages in
+the project <code>userhtml</code> directory.</li>
 <li><code>sd_console.py</code>: legacy console capture implementation
 (not included by the current <code>App</code>).</li>
-<li><code>sd_misc_api.py</code>: miscellaneous built-in API
-endpoints.</li>
+<li><code>sd_misc_api.py</code>: public project metadata for
+<code>/api/config</code>, and miscellaneous built-in API endpoints.</li>
 <li><code>sd_webmesh.py</code>: bridge between Mesh topics and browser
 SSE connections, plus streamed-data caching.</li>
 <li><code>sd_mesh_registry.py</code>: shared Mesh registry, latest
@@ -386,41 +389,69 @@ startup</h2>
 <code>App(project_dir=..., project_file=..., port=..., is_cgi=..., is_command=..., is_async=...)</code>.</li>
 <li><code>App</code> creates a <code>Project</code>.</li>
 <li><code>Project</code> finds the SlowDash system directory and project
-directory.</li>
-<li><code>Project</code> loads <code>slowdash.yaml</code> (or
-<code>SlowdashProject.yaml</code>), or creates an initial config from
-environment variables when configured that way.</li>
+directory, and sets the contents directory
+(<code>project.contents_dir</code>) to <code>sd_contents</code> under
+the project directory.</li>
+<li><code>Project</code> loads <code>slowdash.yaml</code>, or creates an
+initial config from environment variables when configured that way.</li>
 <li><code>App</code> changes the process working directory to the
 project directory when available.</li>
 <li><code>App</code> adds the system plugin directory, project
-directory, and project <code>sd_contents</code> directory to
-<code>sys.path</code>.</li>
+directory, and project contents directory to <code>sys.path</code>.</li>
 <li><code>App</code> includes all built-in components into its Slowlette
 router.</li>
 <li>The app is run as ASGI, WSGI, CGI, or command-line internal request
 depending on the selected mode.</li>
 </ol>
+<p>For backward compatibility, the old file and directory names are
+still accepted with a deprecation warning:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Current</th>
+<th>Old (deprecated)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Project file <code>slowdash.yaml</code></td>
+<td><code>SlowdashProject.yaml</code></td>
+</tr>
+<tr>
+<td>Contents directory <code>sd_contents</code></td>
+<td><code>config</code> (used only if <code>sd_contents</code> does not
+exist)</td>
+</tr>
+</tbody>
+</table>
 <h2 id="component-include-order">Component include order</h2>
 <p><code>slowdash.py</code> includes components in this order:</p>
 <pre class="text"><code>SlowMQComponent
 MeshRegistryComponent
 UserModuleComponent
 WebMeshComponent
+TaskComponent
 DataSourceComponent
 UserHtmlComponent
 ExportComponent
-ConfigComponent
-MiscApiComponent
-TaskComponent</code></pre>
+ContentComponent
+MiscApiComponent</code></pre>
 <p>This order matters because Slowlette merges matching responses from
 bottom to top.</p>
 <ul>
 <li><code>WebMeshComponent</code> precedes
 <code>DataSourceComponent</code> so it can fill channels missing from
 other responses using its cache.</li>
-<li><code>UserModuleComponent</code> is before data sources, but
-<code>TaskComponent</code> is last; the old ordering assumptions for
-in-process tasks no longer apply.</li>
+<li><code>UserModuleComponent</code> and <code>TaskComponent</code> are
+placed before <code>DataSourceComponent</code>; user modules and tasks
+might create the database that a data source reads.</li>
+<li><code>ContentComponent</code> (formerly
+<code>ConfigComponent</code>) and <code>MiscApiComponent</code> are
+placed at the end.</li>
 <li><code>ConsoleComponent</code> is not included. Task standard I/O and
 logging use <code>MeshStdio</code> and <code>MeshLogHandler</code>.</li>
 </ul>
@@ -502,6 +533,8 @@ them from bottom to top.</p>
 <ul>
 <li><code>/api/config</code> is assembled from multiple component
 <code>public_config()</code> responses.</li>
+<li><code>/api/content/itemlist</code> combines items from the
+<code>sd_contents</code> directory, user modules, and Mesh tasks.</li>
 <li><code>/api/channels</code> can combine channels from multiple
 sources.</li>
 <li><code>/api/data/{channels}</code> can merge data-source results with
@@ -541,9 +574,10 @@ $$</code></pre>
 <li><code>system.our_security_is_perfect</code> controls
 <code>project.is_secure</code>.</li>
 </ul>
-<p><code>MiscComponent</code> exposes public project metadata through
-<code>/api/config</code>, but avoids publishing raw project
-configuration because it can contain secrets.</p>
+<p><code>MiscApiComponent</code> exposes public project metadata
+(SlowDash version, project name and title, server URL, runtime flags,
+and <code>style</code>) through <code>/api/config</code>, but avoids
+publishing raw project configuration because it can contain secrets.</p>
 <p><code>project.mesh_url</code> comes from
 <code>slowdash_project.mesh.url</code>. If it is absent and a server
 port is available, it defaults to
@@ -575,17 +609,59 @@ form.</li>
 <p>When the app is not async, <code>_NoAsync</code> plugin files are
 preferred when available.</p>
 <h2 id="contentcomponent"><code>ContentComponent</code></h2>
-<p>Main responsibilities:</p>
+<p><code>sd_content.py</code> (formerly <code>sd_config.py</code> with
+<code>ConfigComponent</code>) manages the files in the project contents
+directory, <code>project.contents_dir</code> (normally
+<code>PROJECT_DIR/sd_contents</code>). Content files are named
+<code>TYPE-NAME.EXT</code>, such as <code>slowplot-Overview.json</code>,
+<code>slowcruise-Main.yaml</code>, and
+<code>html-Control.html</code>.</p>
+<p>Main routes:</p>
+<pre class="text"><code>GET    /api/content/itemlist
+GET    /api/content/item/{filename}
+GET    /api/content/filelist
+GET    /api/content/file/{filename}
+POST   /api/content/file/{filename}
+DELETE /api/content/file/{filename}</code></pre>
 <ul>
-<li>Expose <code>/api/content</code>.</li>
-<li>List and load project <code>sd_contents/*-*.*</code> content.</li>
-<li>Serve contents files when allowed.</li>
-<li>Manage transient content, such as generated plot content.</li>
+<li><code>itemlist</code> lists <code>sd_contents/*-*.*</code> files
+with the extension <code>.json</code>, <code>.yaml</code>,
+<code>.html</code>, or <code>.py</code>. Each entry has
+<code>type</code>, <code>name</code>, <code>mtime</code>,
+<code>title</code>, <code>description</code>, <code>content_file</code>,
+<code>content_error</code>, and <code>content_error_line</code>. For
+<code>slowdash</code>, <code>slowplot</code>, and
+<code>slowcruise</code> items, the file is parsed to obtain the title,
+description, and syntax errors.</li>
+<li><code>item/{filename}</code> returns the content. With the default
+<code>content_type=json</code>, JSON/YAML files are parsed and returned
+as JSON; with other content types, the raw file is returned. A
+<code>.py</code> file used in place of a static file (for example,
+<code>slowplot-XXX.py</code>) is executed by
+<code>ContentByPython</code> in a separate thread, and the return value
+of its <code>_setup(app)</code> is used as the content. For
+<code>content_type=html</code>, if no file matches the name, the
+<code>.py</code> and <code>.html</code> extensions are tried.</li>
+<li><code>filelist</code> and <code>file/{filename}</code> provide plain
+file access, used for file management and uploads from the web UI.
+Writing creates the contents directory if needed, and file modes and
+groups follow <code>system.file_mode</code> and
+<code>system.file_gid</code>. An existing file is overwritten only with
+<code>overwrite=yes</code>; otherwise status 202 is returned.</li>
+<li>Unless the project is marked secure, file access is limited to
+<code>.json</code>, <code>.yaml</code>, <code>.html</code>,
+<code>.csv</code>, <code>.svg</code>, <code>.png</code>,
+<code>.jpg</code>, and <code>.jpeg</code>. File names are sanity-checked
+so that only files directly under the contents directory are
+accessed.</li>
 </ul>
-<p>The <code>/api/content/itemlist</code> and
-<code>/api/content/item/{filename}</code> endpoints are used by UI
-components to discover dashboards, plots, cruises, and other user
-content.</p>
+<p>When a requested item is not a file in the contents directory,
+<code>ContentComponent</code> returns <code>None</code>, so that the
+same route provided by other components (<code>TaskComponent</code> and
+<code>UserModuleComponent</code>) can answer through response merging.
+The UI uses <code>/api/content/itemlist</code> and
+<code>/api/content/item/{filename}</code> to discover and load
+dashboards, plots, cruises, HTML forms, and other user content.</p>
 <h2
 id="datasourcecomponent-and-datasource"><code>DataSourceComponent</code>
 and <code>DataSource</code></h2>
@@ -665,8 +741,11 @@ GET  /api/content/item/{filename}
 GET  /api/content/file/{filename}</code></pre>
 <ul>
 <li>Builds a catalog from <code>task</code> / <code>tasks</code>
-configuration and <code>sd_contents/slowtask-*.py</code>. The default
-configured command is
+configuration and <code>sd_contents/slowtask-*.py</code>. If
+<code>file_path</code> is omitted in the configuration,
+<code>sd_contents/slowtask-&lt;name&gt;.py</code> is used (or the
+Toolbox script for names starting with <code>@toolbox/</code>). The
+default configured command is
 <code>slowdash-task &lt;file_path&gt; --name=&lt;name&gt;</code>, with
 the Mesh URL and JSON parameters added. <code>auto_start</code> (or the
 compatibility name <code>auto_load</code>) launches tasks using
@@ -687,9 +766,14 @@ values with
 processes tracked by this server; <code>purge</code> publishes exit
 notifications to remove registrations.</li>
 <li>Exported control nodes become channels and are read remotely for
-data requests covering the current time. Task content is exposed through
-configuration/content APIs using the
-<code>&lt;task&gt;._sd_get_content</code> RPC.</li>
+data requests covering the current time. Task content (generated by
+<code>@tasklet.content()</code>) is added to
+<code>/api/content/itemlist</code> and served through
+<code>/api/content/item/{filename}</code> and
+<code>/api/content/file/{filename}</code>, using the
+<code>&lt;task&gt;._sd_get_content</code> RPC. Content names with the
+old <code>config/</code> prefix are accepted for backward
+compatibility.</li>
 </ul>
 <p><code>slowdash-task.py</code> finds and runs a <code>Tasklet</code>
 in the script. If none is present, it creates
@@ -736,36 +820,36 @@ indicate a blocked task event loop.</p>
 <p>This example assumes SlowDash is running on port 18881 with its
 built-in SlowMQ available. The configured Mesh URL must point to a
 running broker.</p>
-<div class="sourceCode" id="cb14"><pre
-class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
-<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">name</span><span class="kw">:</span><span class="at"> MeshExample</span></span>
-<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">mesh</span><span class="kw">:</span></span>
-<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">url</span><span class="kw">:</span><span class="at"> slowmq://localhost:18881</span></span>
-<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">task</span><span class="kw">:</span></span>
-<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> sensor</span></span>
-<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">file_path</span><span class="kw">:</span><span class="at"> sd_contents/slowtask-sensor.py</span></span>
-<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">auto_start</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
-<p>Contents of <code>sd_contents/slowtask-sensor.py</code>:</p>
 <div class="sourceCode" id="cb15"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.mesh <span class="im">import</span> Tasklet, DataPacket</span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>task <span class="op">=</span> Tasklet()</span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>temperature <span class="op">=</span> <span class="fl">12.3</span></span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="at">@task.mesh.export</span></span>
-<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> set_temperature(value: <span class="bu">float</span>):</span>
-<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">global</span> temperature</span>
-<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>    temperature <span class="op">=</span> value</span>
-<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> temperature</span>
-<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a><span class="at">@task.loop</span>(interval<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> publish_temperature():</span>
-<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> task.mesh.aio_publish(</span>
-<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>        <span class="st">&#39;data.stream&#39;</span>, DataPacket(temperature, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>)</span>
-<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">&#39;__main__&#39;</span>:</span>
-<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a>    task.run(name<span class="op">=</span><span class="st">&#39;sensor&#39;</span>, mesh_url<span class="op">=</span><span class="st">&#39;slowmq://localhost:18881&#39;</span>)</span></code></pre></div>
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">name</span><span class="kw">:</span><span class="at"> MeshExample</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">mesh</span><span class="kw">:</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">url</span><span class="kw">:</span><span class="at"> slowmq://localhost:18881</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">task</span><span class="kw">:</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> sensor</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">file_path</span><span class="kw">:</span><span class="at"> sd_contents/slowtask-sensor.py</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">auto_start</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
+<p>Contents of <code>sd_contents/slowtask-sensor.py</code>:</p>
+<div class="sourceCode" id="cb16"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.mesh <span class="im">import</span> Tasklet, DataPacket</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>task <span class="op">=</span> Tasklet()</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>temperature <span class="op">=</span> <span class="fl">12.3</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="at">@task.mesh.export</span></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> set_temperature(value: <span class="bu">float</span>):</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">global</span> temperature</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    temperature <span class="op">=</span> value</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> temperature</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a><span class="at">@task.loop</span>(interval<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> publish_temperature():</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> task.mesh.aio_publish(</span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>        <span class="st">&#39;data.stream&#39;</span>, DataPacket(temperature, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>)</span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">&#39;__main__&#39;</span>:</span>
+<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a>    task.run(name<span class="op">=</span><span class="st">&#39;sensor&#39;</span>, mesh_url<span class="op">=</span><span class="st">&#39;slowmq://localhost:18881&#39;</span>)</span></code></pre></div>
 <p>When loaded by <code>slowdash-task</code>, the existing
 <code>task</code> is detected and executed through
 <code>run_module()</code>. When run directly with Python, the
@@ -784,11 +868,17 @@ inclusion in the task specification, annotate arguments with
 inferred. The implementation uses this information to construct the
 specification and convert arguments on the server.</p>
 <h2 id="userhtmlcomponent"><code>UserHtmlComponent</code></h2>
-<p><code>sd_userhtml.py</code> serves user-provided HTML and related
-content. It also redirects or maps user URLs to internal content/item
-APIs.</p>
-<p>This lets project-specific UI pages live in the project
-configuration/content area without changing the core server.</p>
+<p><code>sd_userhtml.py</code> serves user-provided HTML pages placed in
+the project <code>userhtml</code> directory under
+<code>/userhtml/</code>. It also makes SlowJS available at
+<code>/userhtml/slowjs</code>, redirects <code>/userhtml/api/*</code> to
+<code>/api/*</code>, and forwards <code>/userhtml/event/*</code> SSE
+requests to <code>/event/*</code>, so that these pages can use relative
+URLs.</p>
+<p>This lets project-specific UI pages live in the project directory
+without changing the core server. These are standalone pages, distinct
+from the HTML forms (<code>html-*.html</code>) in
+<code>sd_contents</code> that are embedded in SlowDash panels.</p>
 <h2 id="webmeshcomponent"><code>WebMeshComponent</code></h2>
 <p><code>sd_webmesh.py</code> bridges Mesh and browser clients. The
 current-data cache role of the removed <code>sd_mesh.py</code> is now
@@ -882,11 +972,11 @@ subscription counts are exposed under <code>slowmq</code> in
 field named <code>body</code>. The payload therefore has different field
 names at these boundaries. A scalar publication looks like this (with an
 illustrative timestamp):</p>
-<div class="sourceCode" id="cb19"><pre
-class="sourceCode json"><code class="sourceCode json"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
-<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;headers&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;topic&quot;</span><span class="fu">:</span> <span class="st">&quot;data.stream.temperature&quot;</span><span class="fu">},</span></span>
-<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;data&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;temperature&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;t&quot;</span><span class="fu">:</span> <span class="fl">1780000000.0</span><span class="fu">,</span> <span class="dt">&quot;x&quot;</span><span class="fu">:</span> <span class="fl">12.3</span><span class="fu">}}</span></span>
-<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb20"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;headers&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;topic&quot;</span><span class="fu">:</span> <span class="st">&quot;data.stream.temperature&quot;</span><span class="fu">},</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;data&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;temperature&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;t&quot;</span><span class="fu">:</span> <span class="fl">1780000000.0</span><span class="fu">,</span> <span class="dt">&quot;x&quot;</span><span class="fu">:</span> <span class="fl">12.3</span><span class="fu">}}</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
 <p>An omitted <code>action</code> means publish.
 <code>DataPacket(tag='temperature', ...)</code> uses the tag as both a
 topic suffix and a channel name in the body. <code>t</code> is a UNIX
@@ -998,7 +1088,11 @@ an in-memory entry without rewriting its persistent file.</p>
 <ul>
 <li><code>ConsoleComponent</code>: legacy console capture
 implementation, currently not included by <code>App</code>.</li>
-<li><code>MiscApiComponent</code>: miscellaneous utility APIs.</li>
+<li><code>MiscApiComponent</code>: public project metadata for
+<code>/api/config</code>, Slowlette request statistics,
+<code>/api/ping</code>, <code>/api/echo</code>, and
+<code>@api:&lt;path&gt;</code> data channels that expose other API
+results through <code>/api/data</code>.</li>
 <li><code>BlobStorage_File</code>: file-backed blob storage used by data
 sources.</li>
 </ul>
@@ -1006,20 +1100,20 @@ sources.</li>
 <p>Plugins are normal Python modules under <code>app/plugin</code>. They
 are loaded dynamically by filename and class name.</p>
 <p>For data sources:</p>
-<div class="sourceCode" id="cb21"><pre
-class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
-<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">data_source</span><span class="kw">:</span></span>
-<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">type</span><span class="kw">:</span><span class="at"> SQLite</span></span>
-<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">parameters</span><span class="kw">:</span></span>
-<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a><span class="at">      ...</span></span></code></pre></div>
+<div class="sourceCode" id="cb22"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">data_source</span><span class="kw">:</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">type</span><span class="kw">:</span><span class="at"> SQLite</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">parameters</span><span class="kw">:</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a><span class="at">      ...</span></span></code></pre></div>
 <p>resolves to:</p>
 <pre class="text"><code>datasource_SQLite.py
 DataSource_SQLite</code></pre>
 <p>For exports:</p>
-<div class="sourceCode" id="cb23"><pre
-class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
-<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">export</span><span class="kw">:</span></span>
-<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">type</span><span class="kw">:</span><span class="at"> CSV</span></span></code></pre></div>
+<div class="sourceCode" id="cb24"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">export</span><span class="kw">:</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">type</span><span class="kw">:</span><span class="at"> CSV</span></span></code></pre></div>
 <p>resolves to:</p>
 <pre class="text"><code>export_CSV.py
 Export_CSV</code></pre>
@@ -1041,8 +1135,9 @@ Slowlette dispatch -&gt; component tree
     +-- MeshRegistryComponent: @registry:&lt;key&gt; values
     +-- UserModuleComponent: user hooks
     +-- WebMeshComponent: streamed-data cache merge response
-    +-- DataSourceComponent: stored data
     +-- TaskComponent: remote exported control nodes
+    +-- DataSourceComponent: stored data
+    +-- MiscApiComponent: @api:&lt;path&gt; values
     |
     v
 Slowlette response merge -&gt; JSON response</code></pre>
@@ -1052,10 +1147,11 @@ registry values. <code>TaskComponent</code> and
 <code>WebMeshComponent</code> use <code>/api/data/{*}</code> to allow
 <code>/</code> in channel names.</p>
 <p>WebMesh only fills missing channels with cached single-timestamp
-records. Separately, <code>TaskComponent.DataMergerResponse</code> can
-append a newer current value to a scalar or the end of a time series.
-These are distinct merge implementations, and the final response also
-depends on component include order.</p>
+records. <code>TaskComponent</code> returns a current value read from
+the task node (“pull”) only when the requested time range includes the
+current time; it is an ordinary dict response, not a custom merge
+response. The final response also depends on component include
+order.</p>
 <h1 id="publish-and-current-data-flow">Publish and Current-Data
 Flow</h1>
 <pre class="text"><code>Tasklet / Mesh producer
@@ -1164,19 +1260,19 @@ dictionaries, and <code>TimeSeries</code> into Mesh bodies and appends
 generates <code>form.&lt;form&gt;.&lt;element&gt;</code> with a body
 containing <code>form</code>, <code>element</code>, and
 <code>value</code>.</p>
-<div class="sourceCode" id="cb28"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
-<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.mesh <span class="im">import</span> Mesh, DataPacket</span>
-<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> main():</span>
-<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    mesh <span class="op">=</span> Mesh(<span class="st">&#39;slowmq://localhost:18881&#39;</span>, name<span class="op">=</span><span class="st">&#39;producer&#39;</span>)</span>
-<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> mesh.aio_start()</span>
-<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
-<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_publish(<span class="st">&#39;data.stream&#39;</span>, DataPacket(<span class="fl">12.3</span>, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>))</span>
-<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">finally</span>:</span>
-<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_close()</span>
-<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a>asyncio.run(main())</span></code></pre></div>
+<div class="sourceCode" id="cb29"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.mesh <span class="im">import</span> Mesh, DataPacket</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> main():</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    mesh <span class="op">=</span> Mesh(<span class="st">&#39;slowmq://localhost:18881&#39;</span>, name<span class="op">=</span><span class="st">&#39;producer&#39;</span>)</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> mesh.aio_start()</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_publish(<span class="st">&#39;data.stream&#39;</span>, DataPacket(<span class="fl">12.3</span>, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>))</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">finally</span>:</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_close()</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>asyncio.run(main())</span></code></pre></div>
 <p><code>Tasklet</code> owns a Mesh and provides the task runtime.
 Callbacks are registered with <code>initialize()</code>,
 <code>finalize()</code>, <code>once()</code>, <code>loop()</code>,
@@ -1200,12 +1296,12 @@ provides reads from SlowDash’s HTTP API.</p>
 <h3 id="tasklet-callbacks-and-execution-boundaries">Tasklet callbacks
 and execution boundaries</h3>
 <p>For the user-facing concepts and further examples, see <a
-href="SlowMesh_JP.md">SlowMesh and SlowTask (Japanese)</a>. SlowMesh is
-the communication layer (PubSub, RPC, and Registry); SlowTask is the
-independently running script; <code>Tasklet</code> is the adapter that
-supplies that script’s lifecycle and Mesh connection. A standalone
-<code>Mesh</code> can communicate without becoming a managed task or
-publishing task specifications and heartbeats.</p>
+href="Mesh.md">SlowMesh</a>. SlowMesh is the communication layer
+(PubSub, RPC, and Registry); SlowTask is the independently running
+script; <code>Tasklet</code> is the adapter that supplies that script’s
+lifecycle and Mesh connection. A standalone <code>Mesh</code> can
+communicate without becoming a managed task or publishing task
+specifications and heartbeats.</p>
 <table>
 <colgroup>
 <col style="width: 50%" />
@@ -1284,26 +1380,26 @@ that publish current data.</p>
 objects</h3>
 <p>Data objects are created from the top-level <code>slowpy</code>
 package and populated incrementally, typically inside a task loop:</p>
-<div class="sourceCode" id="cb29"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> slowpy <span class="im">as</span> slp</span>
-<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>hist <span class="op">=</span> slp.Histogram(<span class="dv">100</span>, <span class="dv">0</span>, <span class="dv">10</span>)         <span class="co"># 100 bins over [0, 10]</span></span>
-<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>graph <span class="op">=</span> slp.Graph([<span class="st">&#39;channel&#39;</span>, <span class="st">&#39;value&#39;</span>])</span>
-<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="kw">not</span> ControlSystem.is_stop_requested():</span>
-<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>    value <span class="op">=</span> device.read(...)</span>
-<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>    hist.fill(value)</span>
-<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>    graph.fill(channel, value)</span></code></pre></div>
+<div class="sourceCode" id="cb30"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> slowpy <span class="im">as</span> slp</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>hist <span class="op">=</span> slp.Histogram(<span class="dv">100</span>, <span class="dv">0</span>, <span class="dv">10</span>)         <span class="co"># 100 bins over [0, 10]</span></span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>graph <span class="op">=</span> slp.Graph([<span class="st">&#39;channel&#39;</span>, <span class="st">&#39;value&#39;</span>])</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="kw">not</span> ControlSystem.is_stop_requested():</span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>    value <span class="op">=</span> device.read(...)</span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>    hist.fill(value)</span>
+<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a>    graph.fill(channel, value)</span></code></pre></div>
 <p>Each object implements <code>to_json()</code>, which is how the same
 object can be published as current data (through
 <code>ControlSystem.stream()</code> / <code>aio_publish()</code>) or
 written to a data store. Trend helpers such as
 <code>slp.RateTrend</code> accumulate values over a moving window and
 produce a <code>TimeSeries</code> suitable for storage:</p>
-<div class="sourceCode" id="cb30"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>rate_trend <span class="op">=</span> slp.RateTrend(length<span class="op">=</span><span class="dv">300</span>, tick<span class="op">=</span><span class="dv">10</span>)</span>
-<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>rate_trend.fill(time.time())</span>
-<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>datastore.append(rate_trend.time_series(<span class="st">&#39;rate&#39;</span>))</span></code></pre></div>
+<div class="sourceCode" id="cb31"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>rate_trend <span class="op">=</span> slp.RateTrend(length<span class="op">=</span><span class="dv">300</span>, tick<span class="op">=</span><span class="dv">10</span>)</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>rate_trend.fill(time.time())</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>datastore.append(rate_trend.time_series(<span class="st">&#39;rate&#39;</span>))</span></code></pre></div>
 <h2 id="control-nodes">Control nodes</h2>
 <p><code>ControlNode</code> in <code>slowpy/control/node.py</code> is
 the base abstraction for readable/writable control endpoints.</p>
@@ -1332,14 +1428,14 @@ methods with noun-like names return child nodes. A chain of these
 accessors describes the logical path to a specific endpoint.</p>
 <p>A typical starting point is a <code>ControlSystem</code> instance (or
 the shared <code>control_system</code> instance):</p>
-<div class="sourceCode" id="cb32"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.control <span class="im">import</span> ControlSystem</span>
-<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>ctrl <span class="op">=</span> ControlSystem()</span>
-<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Build a node chain: Ethernet connection -&gt; SCPI -&gt; a specific command</span></span>
-<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>device <span class="op">=</span> ctrl.ethernet(host<span class="op">=</span><span class="st">&#39;192.168.1.43&#39;</span>, port<span class="op">=</span><span class="dv">5025</span>)</span>
-<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>Vout <span class="op">=</span> device.scpi(append_opc<span class="op">=</span><span class="va">True</span>).command(<span class="st">&#39;VOLT&#39;</span>)</span>
-<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>V    <span class="op">=</span> device.scpi().command(<span class="st">&#39;MEAS:VOLT:DC&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb33"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.control <span class="im">import</span> ControlSystem</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>ctrl <span class="op">=</span> ControlSystem()</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Build a node chain: Ethernet connection -&gt; SCPI -&gt; a specific command</span></span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>device <span class="op">=</span> ctrl.ethernet(host<span class="op">=</span><span class="st">&#39;192.168.1.43&#39;</span>, port<span class="op">=</span><span class="dv">5025</span>)</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>Vout <span class="op">=</span> device.scpi(append_opc<span class="op">=</span><span class="va">True</span>).command(<span class="st">&#39;VOLT&#39;</span>)</span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>V    <span class="op">=</span> device.scpi().command(<span class="st">&#39;MEAS:VOLT:DC&#39;</span>)</span></code></pre></div>
 <p>Each call in the chain adds a branch:</p>
 <ul>
 <li><code>ctrl.ethernet(...)</code> opens (or reuses) a TCP connection
@@ -1351,9 +1447,9 @@ command.</li>
 </ul>
 <p>Once a leaf node is built, <code>set()</code> writes and
 <code>get()</code> reads:</p>
-<div class="sourceCode" id="cb33"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>Vout.<span class="bu">set</span>(<span class="dv">10</span>)        <span class="co"># sends SCPI &quot;VOLT 10;*OPC?&quot;</span></span>
-<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>value <span class="op">=</span> V.get()     <span class="co"># sends SCPI &quot;MEAS:VOLT:DC?&quot; and returns the reply</span></span></code></pre></div>
+<div class="sourceCode" id="cb34"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>Vout.<span class="bu">set</span>(<span class="dv">10</span>)        <span class="co"># sends SCPI &quot;VOLT 10;*OPC?&quot;</span></span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>value <span class="op">=</span> V.get()     <span class="co"># sends SCPI &quot;MEAS:VOLT:DC?&quot; and returns the reply</span></span></code></pre></div>
 <p><code>ControlNode</code> also defines several shortcuts:</p>
 <ul>
 <li><code>node(value)</code> is equivalent to
@@ -1376,7 +1472,7 @@ sub-branch that reuses the Ethernet node’s <code>set()</code> (send) and
 <code>get()</code> (receive). For the full catalogue of built-in nodes
 (Ethernet/SCPI/Telnet, HTTP, Shell, Slowdash, Redis, and others) and
 their <code>set()</code> / <code>get()</code> semantics, see <a
-href="ControlsScript.html">Controls Script</a>.</p>
+href="Scripting.html">Scripting</a>.</p>
 <p>Control modules under <code>slowpy/control/control_*.py</code>
 provide concrete device, network, message, shell, HTTP, datastore, and
 protocol integrations.</p>
@@ -1476,24 +1572,24 @@ close()</code></pre>
 <p>A store is created directly from its class, or from a URL through
 <code>create_datastore_from_url()</code> in
 <code>store/factory.py</code>:</p>
-<div class="sourceCode" id="cb39"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.store <span class="im">import</span> DataStore_PostgreSQL</span>
-<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a>datastore <span class="op">=</span> DataStore_PostgreSQL(</span>
-<span id="cb39-4"><a href="#cb39-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;postgresql://postgres:postgres@localhost:5432/SlowTestData&#39;</span>,</span>
-<span id="cb39-5"><a href="#cb39-5" aria-hidden="true" tabindex="-1"></a>    table<span class="op">=</span><span class="st">&#39;SlowData&#39;</span></span>
-<span id="cb39-6"><a href="#cb39-6" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb39-7"><a href="#cb39-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb39-8"><a href="#cb39-8" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="va">True</span>:</span>
-<span id="cb39-9"><a href="#cb39-9" aria-hidden="true" tabindex="-1"></a>    datastore.append(value, tag<span class="op">=</span><span class="st">&#39;voltmeter&#39;</span>)      <span class="co"># a single value under a channel tag</span></span>
-<span id="cb39-10"><a href="#cb39-10" aria-hidden="true" tabindex="-1"></a>    datastore.append({<span class="st">&#39;ch00&#39;</span>: v0, <span class="st">&#39;ch01&#39;</span>: v1})    <span class="co"># a dict of channel/value pairs</span></span></code></pre></div>
+<div class="sourceCode" id="cb40"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.store <span class="im">import</span> DataStore_PostgreSQL</span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>datastore <span class="op">=</span> DataStore_PostgreSQL(</span>
+<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;postgresql://postgres:postgres@localhost:5432/SlowTestData&#39;</span>,</span>
+<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a>    table<span class="op">=</span><span class="st">&#39;SlowData&#39;</span></span>
+<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-8"><a href="#cb40-8" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="va">True</span>:</span>
+<span id="cb40-9"><a href="#cb40-9" aria-hidden="true" tabindex="-1"></a>    datastore.append(value, tag<span class="op">=</span><span class="st">&#39;voltmeter&#39;</span>)      <span class="co"># a single value under a channel tag</span></span>
+<span id="cb40-10"><a href="#cb40-10" aria-hidden="true" tabindex="-1"></a>    datastore.append({<span class="st">&#39;ch00&#39;</span>: v0, <span class="st">&#39;ch01&#39;</span>: v1})    <span class="co"># a dict of channel/value pairs</span></span></code></pre></div>
 <p><code>append()</code> adds a new time-series record, while
 <code>update()</code> overwrites the previous value so that only the
 latest is kept. This distinction matters for data-element objects such
 as histograms:</p>
-<div class="sourceCode" id="cb40"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a>datastore.append(hist, tag<span class="op">=</span><span class="st">&#39;spectrum&#39;</span>)   <span class="co"># time-series of histograms (one per time point)</span></span>
-<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>datastore.update(hist, tag<span class="op">=</span><span class="st">&#39;spectrum&#39;</span>)   <span class="co"># keep only the latest histogram</span></span></code></pre></div>
+<div class="sourceCode" id="cb41"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a>datastore.append(hist, tag<span class="op">=</span><span class="st">&#39;spectrum&#39;</span>)   <span class="co"># time-series of histograms (one per time point)</span></span>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a>datastore.update(hist, tag<span class="op">=</span><span class="st">&#39;spectrum&#39;</span>)   <span class="co"># keep only the latest histogram</span></span></code></pre></div>
 <p>For SQL stores, a “long format” with UNIX timestamps is used by
 default. A user-defined <code>TableFormat</code> can override the schema
 and insert statements when a different table layout is required.</p>
@@ -1504,7 +1600,8 @@ That Matter to SlowDash</h1>
 can answer the same route</h3>
 <p>Slowlette intentionally calls all matching handlers in the app tree.
 This is why many components can provide <code>/api/config</code>,
-<code>/api/channels</code>, or <code>/api/data/{channels}</code>.</p>
+<code>/api/content/itemlist</code>, <code>/api/channels</code>, or
+<code>/api/data/{channels}</code>.</p>
 <h3 id="response-merging-is-part-of-the-application-model">Response
 merging is part of the application model</h3>
 <p>The merged response is not just a convenience. It is how SlowDash
@@ -1549,6 +1646,11 @@ separate communication path.</p>
 <pre class="text"><code>/api/config
   -&gt; each component public_config()
   -&gt; deep-merged JSON config</code></pre>
+<h3 id="content-read">Content read</h3>
+<pre class="text"><code>/api/content/itemlist, /api/content/item/{filename}
+  -&gt; ContentComponent: files in sd_contents (static or Python-generated)
+  -&gt; TaskComponent / UserModuleComponent: generated content
+  -&gt; merged item list / content</code></pre>
 <h3 id="current-data">Current data</h3>
 <pre class="text"><code>Mesh.aio_publish() / POST /api/webmesh/publish/{topic}
   -&gt; Mesh transport / broker

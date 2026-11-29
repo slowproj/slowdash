@@ -95,61 +95,35 @@ GET http://ADDRESS:PORT/api/echo/PATH?OPTIONS
 GET http://ADDRESS:PORT/api/config
 ```
 
-### Reply Example (ATDS Project)
+### Reply Example (ExampleProjects/SlowTask/PID)
 ```json
 {
-    "project": {
-        "name": "ATDS",
-        "title": "Atomic Tritium Demonstrator at UW (ATDS)"
+   "slowdash": {
+       "version": "261128 \"Mamquam\""
+   },
+   "project": {
+       "name": "PID Control",
+       "title": "PID Control",
+       "server_url": "http://vp13:18881",
+       "is_secure": true,
+       "is_cgi": false,
+       "is_command": true,
+       "is_async": true
     },
-    "style": {
-        "theme": "light"
+    "data_source": {
+        "SQLite": {
+            "schemata": {
+                "time_series": [
+                    "numeric_data[channel]@timestamp(unix)=value"
+                ],
+                "object": [],
+                "object_time_series": [
+                    "object_data[channel]@timestamp(unix)=value"
+                ]
+            }
+        }
     },
-    "contents": {
-        "slowdash": [
-            {
-                "name": "ATDS",
-                "mtime": 1677724206.5829866,
-                "title": "",
-                "description": "Atomic Tritium Demonstrator at UW Top Level",
-                "content_file": "slowdash-ATDS.json"
-            }
-        ],
-        "slowplot": [
-            {
-                "name": "RTD_ACC",
-                "mtime": 1678019620.6981564,
-                "title": "Accomodator RTDs",
-                "description": "Accomodator RTDs",
-                "content_file": "slowplot-RTD_ACC.json"
-            },
-            {
-                "name": "ATDS",
-                "mtime": 1677726950.1148098,
-                "title": "ATDS Overview",
-                "description": "ATDS Standard Plots",
-                "content_file": "slowplot-ATDS.json"
-            }
-        ],
-        "slowcruise": [
-            {
-                "name": "AllPlots",
-                "mtime": 1678019441.923559,
-                "title": "ATDS All Plots",
-                "description": "Loop over all Dashboards and Plots",
-                "content_file": "slowcruise-AllPlots.yaml"
-            }
-        ],
-        "alarms": [
-            {
-                "name": "normal",
-                "mtime": 1630663955.5648437,
-                "title": "",
-                "description": "",
-                "content_file": "alarms-normal.yaml"
-            }
-        ]
-    }
+    ...
 }
 ```
 

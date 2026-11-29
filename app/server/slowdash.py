@@ -60,7 +60,7 @@ class App(slowlette.App):
             sys.path.insert(1, os.path.join(self.project.sys_dir, 'app', 'plugin'))
         if self.project.project_dir is not None:
             sys.path.insert(1, self.project.project_dir)
-            sys.path.insert(1, os.path.join(self.project.project_dir, 'content'))
+            sys.path.insert(1, os.path.join(self.project.project_dir, 'sd_contents'))
             sys.path.insert(1, os.path.join(self.project.project_dir, 'config'))  # for backwards com
 
             

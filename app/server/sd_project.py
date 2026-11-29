@@ -52,6 +52,7 @@ class Project:
 
         self.config = None
         self.update()
+        logging.info(f'Mesh URL: {self.mesh_url}')
         
 
     @classmethod
@@ -173,7 +174,6 @@ class Project:
         if self.mesh_url is None:
             if self.port is not None:
                 self.mesh_url = f'slowmq://{self.hostname}:{self.port}'
-        print(f'Mesh URL: {self.mesh_url}')
             
 
             

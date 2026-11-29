@@ -815,7 +815,7 @@ asyncio.run(main())
 
 ### Tasklet コールバックと実行単位
 
-ユーザー向けの概念と詳しい使用例は [SlowMesh と SlowTask](SlowMesh_JP.md) を参照してください．SlowMesh は PubSub・RPC・Registry を提供する通信基盤，SlowTask は独立に実行されるスクリプト，`Tasklet` はスクリプトにライフサイクルと Mesh 接続を提供するアダプタです．`Mesh` 単体でも通信でき，その場合にタスク管理への登録やタスク仕様・ハートビートの送信が自動的に行われるわけではありません．
+ユーザー向けの概念と詳しい使用例は [SlowMesh](Mesh_JP.md) を参照してください．SlowMesh は PubSub・RPC・Registry を提供する通信基盤，SlowTask は独立に実行されるスクリプト，`Tasklet` はスクリプトにライフサイクルと Mesh 接続を提供するアダプタです．`Mesh` 単体でも通信でき，その場合にタスク管理への登録やタスク仕様・ハートビートの送信が自動的に行われるわけではありません．
 
 | デコレータ | ランタイムの動作 |
 |---|---|
@@ -930,7 +930,7 @@ value = V.get()     # SCPI "MEAS:VOLT:DC?" を送り，応答を返す
 
 非同期版は `await node.aio_set(value)` と `value = await node.aio_get()` で，後述の同期/非同期モデルを通じて，すべてのノードで利用できます．
 
-枝はプラグインによって追加され，ルートの `ControlSystem` に限られません．プラグインは任意のノードに読み込めます．たとえば，Ethernet ノードに読み込まれたプロトコルプラグインは，Ethernet ノードの `set()`（送信）と `get()`（受信）を再利用するサブ枝を作ります．組み込みノード（Ethernet/SCPI/Telnet，HTTP，Shell，Slowdash，Redis など）の一覧と，それぞれの `set()` / `get()` の意味については，[Controls Script](ControlsScript.html) を参照してください．
+枝はプラグインによって追加され，ルートの `ControlSystem` に限られません．プラグインは任意のノードに読み込めます．たとえば，Ethernet ノードに読み込まれたプロトコルプラグインは，Ethernet ノードの `set()`（送信）と `get()`（受信）を再利用するサブ枝を作ります．組み込みノード（Ethernet/SCPI/Telnet，HTTP，Shell，Slowdash，Redis など）の一覧と，それぞれの `set()` / `get()` の意味については，[Scripting](Scripting.html) を参照してください．
 
 `slowpy/control/control_*.py` 以下の制御モジュールは，デバイス，ネットワーク，メッセージ，シェル，HTTP，データストア，各種プロトコルとの具体的な連携を提供します．
 

@@ -186,11 +186,11 @@ Slowlette
     |
     v
 SlowDash サーバーコンポーネント
-    - プロジェクト/設定の処理
+    - プロジェクト設定の処理
     - データソース API
     - ユーザーモジュール API と Mesh タスクのプロキシ
     - エクスポート API
-    - ユーザー HTML/コンテンツ API
+    - コンテンツ API（プロジェクトの `sd_contents` ディレクトリ）とユーザー HTML
     - SlowMQ，WebMesh（SSE），Mesh レジストリ
     |
     v
@@ -222,9 +222,11 @@ API のヘルパー．</li>
 の読み込み，環境変数やコマンドの置換，公開用のプロジェクトメタデータ．</li>
 <li><code>sd_component.py</code>:
 コンポーネントおよびプラグインベースのコンポーネントの基底クラス．</li>
-<li><code>sd_content.py</code>:
-<code>/api/content</code>，設定ファイル/コンテンツ
-API，一時コンテンツのサポート．</li>
+<li><code>sd_content.py</code>: <code>/api/content/*</code>
+の各ルート．コンテンツアイテムの一覧と読み込み（Python
+による動的生成を含む），およびプロジェクトの <code>sd_contents</code>
+ディレクトリ内のファイルの一覧・読み出し・アップロード・削除．以前のバージョンの
+<code>sd_config.py</code> を置き換えたもの．</li>
 <li><code>sd_datasource.py</code>:
 データソースプラグインの基底クラスと，<code>/api/channels</code>，<code>/api/data</code>，<code>/api/blob</code>
 の各ルート．</li>
@@ -240,11 +242,12 @@ API，一時コンテンツのサポート．</li>
 <li><code>slowdash-task.py</code>:
 タスクスクリプトを読み込み，別プロセスで <code>Tasklet</code> を実行する
 CLI．</li>
-<li><code>sd_userhtml.py</code>: ユーザー提供の
-HTML/コンテンツの配信．</li>
+<li><code>sd_userhtml.py</code>: プロジェクトの <code>userhtml</code>
+ディレクトリにあるユーザー提供の HTML ページの配信．</li>
 <li><code>sd_console.py</code>: 従来のコンソールキャプチャ実装（現在の
 <code>App</code> には組み込まれない）．</li>
-<li><code>sd_misc_api.py</code>: その他の組み込み API
+<li><code>sd_misc_api.py</code>: <code>/api/config</code>
+用の公開プロジェクトメタデータ，およびその他の組み込み API
 エンドポイント．</li>
 <li><code>sd_webmesh.py</code>: Mesh トピックとブラウザの SSE
 接続の橋渡し，配信データのキャッシュ．</li>
@@ -374,19 +377,44 @@ id="コマンドラインまたはサーバーの起動">コマンドライン�
 を生成する．</li>
 <li><code>App</code> が <code>Project</code> を生成する．</li>
 <li><code>Project</code> が SlowDash
-のシステムディレクトリとプロジェクトディレクトリを探す．</li>
-<li><code>Project</code> が <code>slowdash.yaml</code> （または
-<code>SlowdashProject.yaml</code>）を読み込む．設定によっては，環境変数から初期設定を生成する．</li>
+のシステムディレクトリとプロジェクトディレクトリを探し，プロジェクトディレクトリ下の
+<code>sd_contents</code>
+をコンテンツディレクトリ（<code>project.contents_dir</code>）とする．</li>
+<li><code>Project</code> が <code>slowdash.yaml</code>
+を読み込む．設定によっては，環境変数から初期設定を生成する．</li>
 <li>プロジェクトディレクトリが存在する場合，<code>App</code>
 はプロセスの作業ディレクトリをプロジェクトディレクトリに移す．</li>
 <li><code>App</code>
-は，システムのプラグインディレクトリ，プロジェクトディレクトリ，プロジェクトの
-<code>sd_contents</code> ディレクトリを <code>sys.path</code>
-に追加する．</li>
+は，システムのプラグインディレクトリ，プロジェクトディレクトリ，プロジェクトのコンテンツディレクトリを
+<code>sys.path</code> に追加する．</li>
 <li><code>App</code> がすべての組み込みコンポーネントを，自身の
 Slowlette ルーターに組み込む．</li>
 <li>選択されたモードに応じて，ASGI，WSGI，CGI，またはコマンドラインの内部リクエストとして実行される．</li>
 </ol>
+<p>後方互換性のため，旧名のファイルやディレクトリも，非推奨の警告付きで引き続き使えます．</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>現在</th>
+<th>旧名（非推奨）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>プロジェクトファイル <code>slowdash.yaml</code></td>
+<td><code>SlowdashProject.yaml</code></td>
+</tr>
+<tr>
+<td>コンテンツディレクトリ <code>sd_contents</code></td>
+<td><code>config</code>（<code>sd_contents</code>
+が存在しない場合のみ使用）</td>
+</tr>
+</tbody>
+</table>
 <h2 id="コンポーネントの組み込み順序">コンポーネントの組み込み順序</h2>
 <p><code>slowdash.py</code>
 は，コンポーネントを次の順序で組み込みます．</p>
@@ -394,20 +422,23 @@ Slowlette ルーターに組み込む．</li>
 MeshRegistryComponent
 UserModuleComponent
 WebMeshComponent
+TaskComponent
 DataSourceComponent
 UserHtmlComponent
 ExportComponent
 ContentComponent
-MiscApiComponent
-TaskComponent</code></pre>
+MiscApiComponent</code></pre>
 <p>Slowlette
 は複数のハンドラの応答を後ろから前へマージするため，この順序には意味があります．</p>
 <ul>
 <li><code>WebMeshComponent</code> は <code>DataSourceComponent</code>
 より前にあり，他の応答に含まれないチャンネルをキャッシュから補います．</li>
-<li><code>UserModuleComponent</code>
-はデータソースより前ですが，<code>TaskComponent</code>
-は最後です．従来のプロセス内タスクを前提にした順序ではありません．</li>
+<li><code>UserModuleComponent</code> と <code>TaskComponent</code> は
+<code>DataSourceComponent</code>
+より前に置かれます．ユーザーモジュールやタスクが，データソースが読むデータベースを作成する場合があるためです．</li>
+<li><code>ContentComponent</code>（以前の
+<code>ConfigComponent</code>）と <code>MiscApiComponent</code>
+は最後に置かれます．</li>
 <li><code>ConsoleComponent</code>
 は組み込まれません．タスクの標準入出力とログには <code>MeshStdio</code>
 と <code>MeshLogHandler</code> を使います．</li>
@@ -492,6 +523,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a hr
 <ul>
 <li><code>/api/config</code> は，複数のコンポーネントの
 <code>public_config()</code> の応答から組み立てられる．</li>
+<li><code>/api/content/itemlist</code> は，<code>sd_contents</code>
+ディレクトリ，ユーザーモジュール，Mesh
+タスクからのアイテムを統合する．</li>
 <li><code>/api/channels</code>
 は，複数のソースからのチャンネルを統合できる．</li>
 <li><code>/api/data/{channels}</code>
@@ -530,8 +564,10 @@ $$</code></pre>
 <li><code>system.our_security_is_perfect</code> が
 <code>project.is_secure</code> を制御する．</li>
 </ul>
-<p><code>MiscComponent</code> は，公開用のプロジェクトメタデータを
-<code>/api/config</code>
+<p><code>MiscApiComponent</code>
+は，公開用のプロジェクトメタデータ（SlowDash
+のバージョン，プロジェクト名とタイトル，サーバー
+URL，実行モードのフラグ，<code>style</code>）を <code>/api/config</code>
 から提供します．ただし，生のプロジェクト設定は秘密情報を含む可能性があるため，そのまま公開しません．</p>
 <p><code>project.mesh_url</code> は
 <code>slowdash_project.mesh.url</code>
@@ -564,17 +600,54 @@ id="組み込みサーバーコンポーネント">組み込みサーバーコ�
 <p>アプリが非同期でない場合は，利用可能であれば <code>_NoAsync</code>
 版のプラグインファイルが優先されます．</p>
 <h2 id="contentcomponent"><code>ContentComponent</code></h2>
-<p>主な責務は次のとおりです．</p>
+<p><code>sd_content.py</code>（以前の <code>sd_config.py</code> と
+<code>ConfigComponent</code>）は，プロジェクトのコンテンツディレクトリ
+<code>project.contents_dir</code>（通常は
+<code>PROJECT_DIR/sd_contents</code>）にあるファイルを管理します．コンテンツファイルは
+<code>slowplot-Overview.json</code>，<code>slowcruise-Main.yaml</code>，<code>html-Control.html</code>
+のように <code>TYPE-NAME.EXT</code> という名前を持ちます．</p>
+<p>主なルート:</p>
+<pre class="text"><code>GET    /api/content/itemlist
+GET    /api/content/item/{filename}
+GET    /api/content/filelist
+GET    /api/content/file/{filename}
+POST   /api/content/file/{filename}
+DELETE /api/content/file/{filename}</code></pre>
 <ul>
-<li><code>/api/content</code> を提供する．</li>
-<li>プロジェクトの <code>sd_contents/*-*.*</code>
-コンテンツを一覧・読み込みする．</li>
-<li>許可されている場合に設定ファイルを配信する．</li>
-<li>生成されたプロット内容などの一時コンテンツを管理する．</li>
+<li><code>itemlist</code> は，拡張子が
+<code>.json</code>，<code>.yaml</code>，<code>.html</code>，<code>.py</code>
+の <code>sd_contents/*-*.*</code> ファイルを一覧にする．各エントリは
+<code>type</code>，<code>name</code>，<code>mtime</code>，<code>title</code>，<code>description</code>，<code>content_file</code>，<code>content_error</code>，<code>content_error_line</code>
+を持つ．<code>slowdash</code>，<code>slowplot</code>，<code>slowcruise</code>
+のアイテムについては，ファイルを解析してタイトル，説明，構文エラーを取得する．</li>
+<li><code>item/{filename}</code> はコンテンツを返す．デフォルトの
+<code>content_type=json</code> では JSON/YAML ファイルを解析して JSON
+として返し，それ以外の content type
+ではファイルをそのまま返す．静的ファイルの代わりに置かれた
+<code>.py</code> ファイル（たとえば
+<code>slowplot-XXX.py</code>）は，<code>ContentByPython</code>
+により別スレッドで実行され，その <code>_setup(app)</code>
+の戻り値がコンテンツとして使われる．<code>content_type=html</code>
+で名前に一致するファイルがない場合は，拡張子 <code>.py</code> と
+<code>.html</code> を補って探す．</li>
+<li><code>filelist</code> と <code>file/{filename}</code> は，Web UI
+からのファイル管理やアップロードに使われる単純なファイルアクセスを提供する．書き込み時には必要に応じてコンテンツディレクトリを作成し，ファイルのモードとグループは
+<code>system.file_mode</code> と <code>system.file_gid</code>
+に従う．既存のファイルは <code>overwrite=yes</code>
+の場合のみ上書きし，それ以外はステータス 202 を返す．</li>
+<li>プロジェクトが secure に設定されていない場合，ファイルアクセスは
+<code>.json</code>，<code>.yaml</code>，<code>.html</code>，<code>.csv</code>，<code>.svg</code>，<code>.png</code>，<code>.jpg</code>，<code>.jpeg</code>
+に限られる．ファイル名は検査され，コンテンツディレクトリ直下のファイルにだけアクセスする．</li>
 </ul>
-<p><code>/api/content/itemlist</code> と
-<code>/api/content/item/{filename}</code> のエンドポイントは，UI
-コンポーネントがダッシュボード，プロット，cruise，その他のユーザーコンテンツを見つけるために使われます．</p>
+<p>要求されたアイテムがコンテンツディレクトリ内のファイルでない場合，<code>ContentComponent</code>
+は <code>None</code>
+を返し，同じルートを提供する他のコンポーネント（<code>TaskComponent</code>
+や
+<code>UserModuleComponent</code>）がレスポンスマージを通じて応答できるようにします．UI
+は <code>/api/content/itemlist</code> と
+<code>/api/content/item/{filename}</code>
+を使って，ダッシュボード，プロット，cruise，HTML
+フォームなどのユーザーコンテンツを探し，読み込みます．</p>
 <h2
 id="datasourcecomponent-と-datasource"><code>DataSourceComponent</code>
 と <code>DataSource</code></h2>
@@ -652,8 +725,11 @@ GET  /api/content/item/{filename}
 GET  /api/content/file/{filename}</code></pre>
 <ul>
 <li><code>task</code> / <code>tasks</code> 設定と
-<code>sd_contents/slowtask-*.py</code>
-からカタログを作る．設定の既定コマンドは
+<code>sd_contents/slowtask-*.py</code> からカタログを作る．設定で
+<code>file_path</code> を省略すると
+<code>sd_contents/slowtask-&lt;name&gt;.py</code> が使われる（名前が
+<code>@toolbox/</code> で始まる場合は Toolbox
+のスクリプト）．設定の既定コマンドは
 <code>slowdash-task &lt;file_path&gt; --name=&lt;name&gt;</code>
 で，Mesh URL と JSON
 パラメータも渡される．<code>auto_start</code>（互換名
@@ -672,9 +748,13 @@ GET  /api/content/file/{filename}</code></pre>
 は <code>&lt;task&gt;._sd_stop</code> RPC，<code>kill</code>
 はこのサーバーが保持する子プロセス，<code>purge</code>
 は終了通知による登録解除を扱う．</li>
-<li>エクスポートされた制御ノードはチャンネルとなり，現在時刻を含むデータ要求でリモートから読まれる．タスクのコンテンツは
-<code>&lt;task&gt;._sd_get_content</code> RPC を通じて設定/コンテンツ
-API に公開される．</li>
+<li>エクスポートされた制御ノードはチャンネルとなり，現在時刻を含むデータ要求でリモートから読まれる．タスクのコンテンツ（<code>@tasklet.content()</code>
+で生成されるもの）は <code>/api/content/itemlist</code>
+に追加され，<code>&lt;task&gt;._sd_get_content</code> RPC を通じて
+<code>/api/content/item/{filename}</code> と
+<code>/api/content/file/{filename}</code>
+から提供される．後方互換性のため，旧形式の <code>config/</code>
+で始まるコンテンツ名も受け付ける．</li>
 </ul>
 <p><code>slowdash-task.py</code> はスクリプト内の <code>Tasklet</code>
 を探して実行します．見つからなければ
@@ -717,36 +797,36 @@ slowdash-task process
 <p>次の例では，SlowDash がポート 18881 で動作し，内蔵 SlowMQ
 が使えることを前提とします．設定中の Mesh URL
 は稼働中のブローカーを指します．</p>
-<div class="sourceCode" id="cb14"><pre
-class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
-<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">name</span><span class="kw">:</span><span class="at"> MeshExample</span></span>
-<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">mesh</span><span class="kw">:</span></span>
-<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">url</span><span class="kw">:</span><span class="at"> slowmq://localhost:18881</span></span>
-<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">task</span><span class="kw">:</span></span>
-<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> sensor</span></span>
-<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">file_path</span><span class="kw">:</span><span class="at"> sd_contents/slowtask-sensor.py</span></span>
-<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">auto_start</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
-<p><code>sd_contents/slowtask-sensor.py</code> の内容:</p>
 <div class="sourceCode" id="cb15"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.mesh <span class="im">import</span> Tasklet, DataPacket</span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>task <span class="op">=</span> Tasklet()</span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>temperature <span class="op">=</span> <span class="fl">12.3</span></span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="at">@task.mesh.export</span></span>
-<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> set_temperature(value: <span class="bu">float</span>):</span>
-<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">global</span> temperature</span>
-<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>    temperature <span class="op">=</span> value</span>
-<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> temperature</span>
-<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a><span class="at">@task.loop</span>(interval<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> publish_temperature():</span>
-<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> task.mesh.aio_publish(</span>
-<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>        <span class="st">&#39;data.stream&#39;</span>, DataPacket(temperature, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>)</span>
-<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">&#39;__main__&#39;</span>:</span>
-<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a>    task.run(name<span class="op">=</span><span class="st">&#39;sensor&#39;</span>, mesh_url<span class="op">=</span><span class="st">&#39;slowmq://localhost:18881&#39;</span>)</span></code></pre></div>
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">name</span><span class="kw">:</span><span class="at"> MeshExample</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">mesh</span><span class="kw">:</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">url</span><span class="kw">:</span><span class="at"> slowmq://localhost:18881</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">task</span><span class="kw">:</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> sensor</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">file_path</span><span class="kw">:</span><span class="at"> sd_contents/slowtask-sensor.py</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">auto_start</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
+<p><code>sd_contents/slowtask-sensor.py</code> の内容:</p>
+<div class="sourceCode" id="cb16"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.mesh <span class="im">import</span> Tasklet, DataPacket</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>task <span class="op">=</span> Tasklet()</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>temperature <span class="op">=</span> <span class="fl">12.3</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="at">@task.mesh.export</span></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> set_temperature(value: <span class="bu">float</span>):</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">global</span> temperature</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    temperature <span class="op">=</span> value</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> temperature</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a><span class="at">@task.loop</span>(interval<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> publish_temperature():</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> task.mesh.aio_publish(</span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>        <span class="st">&#39;data.stream&#39;</span>, DataPacket(temperature, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>)</span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">&#39;__main__&#39;</span>:</span>
+<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a>    task.run(name<span class="op">=</span><span class="st">&#39;sensor&#39;</span>, mesh_url<span class="op">=</span><span class="st">&#39;slowmq://localhost:18881&#39;</span>)</span></code></pre></div>
 <p><code>slowdash-task</code> が読み込むときは，既存の <code>task</code>
 を検出して <code>run_module()</code> を呼びます．直接 Python
 で実行するときは <code>__main__</code> の <code>task.run()</code>
@@ -762,11 +842,18 @@ Content-Type: application/json
 <code>int</code>，<code>float</code>，<code>str</code>，<code>bool</code>
 で注釈するか，これらの型を推定できる既定値を使います．実装は仕様の作成とサーバー側の型変換にこれらの情報を利用します．</p>
 <h2 id="userhtmlcomponent"><code>UserHtmlComponent</code></h2>
-<p><code>sd_userhtml.py</code> は，ユーザー提供の HTML
-と関連コンテンツを配信します．また，ユーザー URL を内部の設定/コンテンツ
-API へリダイレクトまたはマッピングします．</p>
+<p><code>sd_userhtml.py</code> は，プロジェクトの <code>userhtml</code>
+ディレクトリに置かれたユーザー提供の HTML ページを
+<code>/userhtml/</code> 以下で配信します．また，SlowJS を
+<code>/userhtml/slowjs</code>
+から使えるようにし，<code>/userhtml/api/*</code> を <code>/api/*</code>
+へリダイレクトし，<code>/userhtml/event/*</code> の SSE リクエストを
+<code>/event/*</code> へ転送するので，これらのページは相対 URL
+を使えます．</p>
 <p>これにより，プロジェクト固有の UI
-ページを，コアサーバーを変更することなく，プロジェクトの設定/コンテンツ領域に置けます．</p>
+ページを，コアサーバーを変更することなく，プロジェクトディレクトリに置けます．これらは独立したページであり，SlowDash
+のパネルに埋め込まれる <code>sd_contents</code> の HTML
+フォーム（<code>html-*.html</code>）とは別のものです．</p>
 <h2 id="webmeshcomponent"><code>WebMeshComponent</code></h2>
 <p><code>sd_webmesh.py</code> は Mesh
 とブラウザの橋渡しを行います．削除された <code>sd_mesh.py</code>
@@ -860,11 +947,11 @@ life-event/heartbeat/stdout，<code>log.&gt;</code>
 <code>(headers, body)</code> として受け取り，WebMesh の SSE は
 <code>body</code>
 というフィールド名でブラウザに渡します．同じメッセージでも境界ごとにボディの名前が異なります．スカラー値を配信した例は次のとおりです（時刻は例示）．</p>
-<div class="sourceCode" id="cb19"><pre
-class="sourceCode json"><code class="sourceCode json"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
-<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;headers&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;topic&quot;</span><span class="fu">:</span> <span class="st">&quot;data.stream.temperature&quot;</span><span class="fu">},</span></span>
-<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;data&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;temperature&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;t&quot;</span><span class="fu">:</span> <span class="fl">1780000000.0</span><span class="fu">,</span> <span class="dt">&quot;x&quot;</span><span class="fu">:</span> <span class="fl">12.3</span><span class="fu">}}</span></span>
-<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb20"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;headers&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;topic&quot;</span><span class="fu">:</span> <span class="st">&quot;data.stream.temperature&quot;</span><span class="fu">},</span></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;data&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;temperature&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;t&quot;</span><span class="fu">:</span> <span class="fl">1780000000.0</span><span class="fu">,</span> <span class="dt">&quot;x&quot;</span><span class="fu">:</span> <span class="fl">12.3</span><span class="fu">}}</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
 <p><code>action</code> を省略すると publish
 と解釈されます．<code>DataPacket</code> の
 <code>tag='temperature'</code>
@@ -980,7 +1067,11 @@ settings フォームの最新メッセージをサブツリーとして取得�
 <li><code>ConsoleComponent</code>:
 従来のコンソールキャプチャ実装で，現在の <code>App</code>
 には組み込まれない．</li>
-<li><code>MiscApiComponent</code>: その他のユーティリティ API．</li>
+<li><code>MiscApiComponent</code>: <code>/api/config</code>
+用の公開プロジェクトメタデータ，Slowlette
+のリクエスト統計，<code>/api/ping</code>，<code>/api/echo</code>，および他の
+API の結果を <code>/api/data</code> から読めるようにする
+<code>@api:&lt;path&gt;</code> データチャンネル．</li>
 <li><code>BlobStorage_File</code>: データソースが使う，ファイルベースの
 blob ストレージ．</li>
 </ul>
@@ -988,20 +1079,20 @@ blob ストレージ．</li>
 <p>プラグインは，<code>app/plugin</code> 以下にある通常の Python
 モジュールです．ファイル名とクラス名によって動的に読み込まれます．</p>
 <p>データソースの例:</p>
-<div class="sourceCode" id="cb21"><pre
-class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
-<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">data_source</span><span class="kw">:</span></span>
-<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">type</span><span class="kw">:</span><span class="at"> SQLite</span></span>
-<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">parameters</span><span class="kw">:</span></span>
-<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a><span class="at">      ...</span></span></code></pre></div>
+<div class="sourceCode" id="cb22"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">data_source</span><span class="kw">:</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">type</span><span class="kw">:</span><span class="at"> SQLite</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">parameters</span><span class="kw">:</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a><span class="at">      ...</span></span></code></pre></div>
 <p>これは次のように解決されます．</p>
 <pre class="text"><code>datasource_SQLite.py
 DataSource_SQLite</code></pre>
 <p>エクスポートの例:</p>
-<div class="sourceCode" id="cb23"><pre
-class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
-<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">export</span><span class="kw">:</span></span>
-<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">type</span><span class="kw">:</span><span class="at"> CSV</span></span></code></pre></div>
+<div class="sourceCode" id="cb24"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">export</span><span class="kw">:</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">type</span><span class="kw">:</span><span class="at"> CSV</span></span></code></pre></div>
 <p>これは次のように解決されます．</p>
 <pre class="text"><code>export_CSV.py
 Export_CSV</code></pre>
@@ -1021,8 +1112,9 @@ Slowlette dispatch -&gt; component tree
     +-- MeshRegistryComponent: @registry:&lt;key&gt; values
     +-- UserModuleComponent: user hooks
     +-- WebMeshComponent: streamed-data cache merge response
-    +-- DataSourceComponent: stored data
     +-- TaskComponent: remote exported control nodes
+    +-- DataSourceComponent: stored data
+    +-- MiscApiComponent: @api:&lt;path&gt; values
     |
     v
 Slowlette response merge -&gt; JSON response</code></pre>
@@ -1032,10 +1124,10 @@ Slowlette response merge -&gt; JSON response</code></pre>
 と <code>WebMeshComponent</code> は，チャンネル名に <code>/</code>
 を含められるよう <code>/api/data/{*}</code> を使います．</p>
 <p>WebMesh
-のキャッシュ補完は，欠けているチャンネルの単一時刻データだけを対象にします．一方，<code>TaskComponent.DataMergerResponse</code>
-には，より新しい現在値を単一値や時系列の末尾へ追加する処理があります．この
-2
-つのマージ処理は同じではなく，最終的な応答はコンポーネントの組み込み順序にも依存します．</p>
+のキャッシュ補完は，欠けているチャンネルの単一時刻データだけを対象にします．<code>TaskComponent</code>
+は，要求された時間範囲が現在時刻を含む場合に限り，タスクのノードから読んだ現在値（“pull”）を返します．これは通常の
+dict
+の応答で，独自のマージ処理は持ちません．最終的な応答はコンポーネントの組み込み順序にも依存します．</p>
 <h1 id="配信現在値データのフロー">配信・現在値データのフロー</h1>
 <pre class="text"><code>Tasklet / Mesh producer
     |  Mesh.aio_publish(&#39;data.stream&#39;, DataPacket(..., tag=&#39;channel&#39;))
@@ -1138,19 +1230,19 @@ Tasklet のループへ分離するなど，RPC が短時間で返るように�
 <code>form.&lt;form&gt;.&lt;element&gt;</code>
 と，<code>form</code>，<code>element</code>，<code>value</code>
 を含むボディを生成します．</p>
-<div class="sourceCode" id="cb28"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
-<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.mesh <span class="im">import</span> Mesh, DataPacket</span>
-<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> main():</span>
-<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    mesh <span class="op">=</span> Mesh(<span class="st">&#39;slowmq://localhost:18881&#39;</span>, name<span class="op">=</span><span class="st">&#39;producer&#39;</span>)</span>
-<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> mesh.aio_start()</span>
-<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
-<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_publish(<span class="st">&#39;data.stream&#39;</span>, DataPacket(<span class="fl">12.3</span>, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>))</span>
-<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">finally</span>:</span>
-<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_close()</span>
-<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a>asyncio.run(main())</span></code></pre></div>
+<div class="sourceCode" id="cb29"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.mesh <span class="im">import</span> Mesh, DataPacket</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> main():</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    mesh <span class="op">=</span> Mesh(<span class="st">&#39;slowmq://localhost:18881&#39;</span>, name<span class="op">=</span><span class="st">&#39;producer&#39;</span>)</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> mesh.aio_start()</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_publish(<span class="st">&#39;data.stream&#39;</span>, DataPacket(<span class="fl">12.3</span>, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>))</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">finally</span>:</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_close()</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>asyncio.run(main())</span></code></pre></div>
 <p><code>Tasklet</code> は Mesh
 を所有するタスクランタイムです．<code>initialize()</code>，<code>finalize()</code>，<code>once()</code>，<code>loop()</code>，<code>schedule()</code>，<code>content()</code>
 のデコレータで処理を登録し，<code>run()</code> または CLI からの
@@ -1171,8 +1263,8 @@ I/O を使い，Mesh の受信やハートビートを止めないようにし�
 を読み取るためのヘルパーです．</p>
 <h3 id="tasklet-コールバックと実行単位">Tasklet
 コールバックと実行単位</h3>
-<p>ユーザー向けの概念と詳しい使用例は <a href="SlowMesh_JP.md">SlowMesh
-と SlowTask</a> を参照してください．SlowMesh は PubSub・RPC・Registry
+<p>ユーザー向けの概念と詳しい使用例は <a href="Mesh_JP.md">SlowMesh</a>
+を参照してください．SlowMesh は PubSub・RPC・Registry
 を提供する通信基盤，SlowTask
 は独立に実行されるスクリプト，<code>Tasklet</code>
 はスクリプトにライフサイクルと Mesh
@@ -1252,26 +1344,26 @@ API で使われます．</p>
 id="データオブジェクトの生成とデータ追加">データオブジェクトの生成とデータ追加</h3>
 <p>データオブジェクトは，トップレベルの <code>slowpy</code>
 パッケージから生成し，通常はタスクのループ内で逐次データを追加していきます．</p>
-<div class="sourceCode" id="cb29"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> slowpy <span class="im">as</span> slp</span>
-<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>hist <span class="op">=</span> slp.Histogram(<span class="dv">100</span>, <span class="dv">0</span>, <span class="dv">10</span>)         <span class="co"># [0, 10] を 100 ビンに分割</span></span>
-<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>graph <span class="op">=</span> slp.Graph([<span class="st">&#39;channel&#39;</span>, <span class="st">&#39;value&#39;</span>])</span>
-<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="kw">not</span> ControlSystem.is_stop_requested():</span>
-<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>    value <span class="op">=</span> device.read(...)</span>
-<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>    hist.fill(value)</span>
-<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>    graph.fill(channel, value)</span></code></pre></div>
+<div class="sourceCode" id="cb30"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> slowpy <span class="im">as</span> slp</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>hist <span class="op">=</span> slp.Histogram(<span class="dv">100</span>, <span class="dv">0</span>, <span class="dv">10</span>)         <span class="co"># [0, 10] を 100 ビンに分割</span></span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>graph <span class="op">=</span> slp.Graph([<span class="st">&#39;channel&#39;</span>, <span class="st">&#39;value&#39;</span>])</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="kw">not</span> ControlSystem.is_stop_requested():</span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>    value <span class="op">=</span> device.read(...)</span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>    hist.fill(value)</span>
+<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a>    graph.fill(channel, value)</span></code></pre></div>
 <p>各オブジェクトは <code>to_json()</code>
 を実装しており，これにより同じオブジェクトを現在値データとして配信したり（<code>ControlSystem.stream()</code>
 / <code>aio_publish()</code>
 を通じて），データストアに書き込んだりできます．<code>slp.RateTrend</code>
 のようなトレンド用のヘルパーは，移動窓に値を蓄積し，保存に適した
 <code>TimeSeries</code> を生成します．</p>
-<div class="sourceCode" id="cb30"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>rate_trend <span class="op">=</span> slp.RateTrend(length<span class="op">=</span><span class="dv">300</span>, tick<span class="op">=</span><span class="dv">10</span>)</span>
-<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>rate_trend.fill(time.time())</span>
-<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>datastore.append(rate_trend.time_series(<span class="st">&#39;rate&#39;</span>))</span></code></pre></div>
+<div class="sourceCode" id="cb31"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>rate_trend <span class="op">=</span> slp.RateTrend(length<span class="op">=</span><span class="dv">300</span>, tick<span class="op">=</span><span class="dv">10</span>)</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>rate_trend.fill(time.time())</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>datastore.append(rate_trend.time_series(<span class="st">&#39;rate&#39;</span>))</span></code></pre></div>
 <h2 id="制御ノード">制御ノード</h2>
 <p><code>slowpy/control/node.py</code> の <code>ControlNode</code>
 は，読み書き可能な制御エンドポイントの基底となる抽象です．</p>
@@ -1300,14 +1392,14 @@ get()/set() の利用</h3>
 <p>起点となるのは，通常は <code>ControlSystem</code>
 のインスタンス（または共有インスタンスの
 <code>control_system</code>）です．</p>
-<div class="sourceCode" id="cb32"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.control <span class="im">import</span> ControlSystem</span>
-<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>ctrl <span class="op">=</span> ControlSystem()</span>
-<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a><span class="co"># ノードチェーンを構築する: Ethernet 接続 -&gt; SCPI -&gt; 特定のコマンド</span></span>
-<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>device <span class="op">=</span> ctrl.ethernet(host<span class="op">=</span><span class="st">&#39;192.168.1.43&#39;</span>, port<span class="op">=</span><span class="dv">5025</span>)</span>
-<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>Vout <span class="op">=</span> device.scpi(append_opc<span class="op">=</span><span class="va">True</span>).command(<span class="st">&#39;VOLT&#39;</span>)</span>
-<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>V    <span class="op">=</span> device.scpi().command(<span class="st">&#39;MEAS:VOLT:DC&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb33"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.control <span class="im">import</span> ControlSystem</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>ctrl <span class="op">=</span> ControlSystem()</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a><span class="co"># ノードチェーンを構築する: Ethernet 接続 -&gt; SCPI -&gt; 特定のコマンド</span></span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>device <span class="op">=</span> ctrl.ethernet(host<span class="op">=</span><span class="st">&#39;192.168.1.43&#39;</span>, port<span class="op">=</span><span class="dv">5025</span>)</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>Vout <span class="op">=</span> device.scpi(append_opc<span class="op">=</span><span class="va">True</span>).command(<span class="st">&#39;VOLT&#39;</span>)</span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>V    <span class="op">=</span> device.scpi().command(<span class="st">&#39;MEAS:VOLT:DC&#39;</span>)</span></code></pre></div>
 <p>チェーン中の各呼び出しが，1 つの枝を追加します．</p>
 <ul>
 <li><code>ctrl.ethernet(...)</code> は TCP
@@ -1318,9 +1410,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb32-1"><a h
 </ul>
 <p>末端のノードを構築したら，<code>set()</code>
 で書き込み，<code>get()</code> で読み取ります．</p>
-<div class="sourceCode" id="cb33"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>Vout.<span class="bu">set</span>(<span class="dv">10</span>)        <span class="co"># SCPI &quot;VOLT 10;*OPC?&quot; を送る</span></span>
-<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>value <span class="op">=</span> V.get()     <span class="co"># SCPI &quot;MEAS:VOLT:DC?&quot; を送り，応答を返す</span></span></code></pre></div>
+<div class="sourceCode" id="cb34"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>Vout.<span class="bu">set</span>(<span class="dv">10</span>)        <span class="co"># SCPI &quot;VOLT 10;*OPC?&quot; を送る</span></span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>value <span class="op">=</span> V.get()     <span class="co"># SCPI &quot;MEAS:VOLT:DC?&quot; を送り，応答を返す</span></span></code></pre></div>
 <p><code>ControlNode</code>
 には，次のショートカットも定義されています．</p>
 <ul>
@@ -1341,7 +1433,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb33-1"><a h
 <code>set()</code>（送信）と
 <code>get()</code>（受信）を再利用するサブ枝を作ります．組み込みノード（Ethernet/SCPI/Telnet，HTTP，Shell，Slowdash，Redis
 など）の一覧と，それぞれの <code>set()</code> / <code>get()</code>
-の意味については，<a href="ControlsScript.html">Controls Script</a>
+の意味については，<a href="Scripting.html">Scripting</a>
 を参照してください．</p>
 <p><code>slowpy/control/control_*.py</code>
 以下の制御モジュールは，デバイス，ネットワーク，メッセージ，シェル，HTTP，データストア，各種プロトコルとの具体的な連携を提供します．</p>
@@ -1439,23 +1531,23 @@ close()</code></pre>
 <p>ストアは，クラスから直接生成するか，<code>store/factory.py</code> の
 <code>create_datastore_from_url()</code> を使って URL
 から生成します．</p>
-<div class="sourceCode" id="cb39"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.store <span class="im">import</span> DataStore_PostgreSQL</span>
-<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a>datastore <span class="op">=</span> DataStore_PostgreSQL(</span>
-<span id="cb39-4"><a href="#cb39-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;postgresql://postgres:postgres@localhost:5432/SlowTestData&#39;</span>,</span>
-<span id="cb39-5"><a href="#cb39-5" aria-hidden="true" tabindex="-1"></a>    table<span class="op">=</span><span class="st">&#39;SlowData&#39;</span></span>
-<span id="cb39-6"><a href="#cb39-6" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb39-7"><a href="#cb39-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb39-8"><a href="#cb39-8" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="va">True</span>:</span>
-<span id="cb39-9"><a href="#cb39-9" aria-hidden="true" tabindex="-1"></a>    datastore.append(value, tag<span class="op">=</span><span class="st">&#39;voltmeter&#39;</span>)      <span class="co"># チャンネルタグを付けた単一の値</span></span>
-<span id="cb39-10"><a href="#cb39-10" aria-hidden="true" tabindex="-1"></a>    datastore.append({<span class="st">&#39;ch00&#39;</span>: v0, <span class="st">&#39;ch01&#39;</span>: v1})    <span class="co"># チャンネル/値のペアの辞書</span></span></code></pre></div>
+<div class="sourceCode" id="cb40"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.store <span class="im">import</span> DataStore_PostgreSQL</span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>datastore <span class="op">=</span> DataStore_PostgreSQL(</span>
+<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;postgresql://postgres:postgres@localhost:5432/SlowTestData&#39;</span>,</span>
+<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a>    table<span class="op">=</span><span class="st">&#39;SlowData&#39;</span></span>
+<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-8"><a href="#cb40-8" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="va">True</span>:</span>
+<span id="cb40-9"><a href="#cb40-9" aria-hidden="true" tabindex="-1"></a>    datastore.append(value, tag<span class="op">=</span><span class="st">&#39;voltmeter&#39;</span>)      <span class="co"># チャンネルタグを付けた単一の値</span></span>
+<span id="cb40-10"><a href="#cb40-10" aria-hidden="true" tabindex="-1"></a>    datastore.append({<span class="st">&#39;ch00&#39;</span>: v0, <span class="st">&#39;ch01&#39;</span>: v1})    <span class="co"># チャンネル/値のペアの辞書</span></span></code></pre></div>
 <p><code>append()</code>
 は新しい時系列レコードを追加し，<code>update()</code>
 は直前の値を上書きして最新の値だけを残します．この違いは，ヒストグラムのようなデータ要素オブジェクトを扱う際に意味を持ちます．</p>
-<div class="sourceCode" id="cb40"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a>datastore.append(hist, tag<span class="op">=</span><span class="st">&#39;spectrum&#39;</span>)   <span class="co"># ヒストグラムの時系列（時刻ごとに 1 つ）</span></span>
-<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>datastore.update(hist, tag<span class="op">=</span><span class="st">&#39;spectrum&#39;</span>)   <span class="co"># 最新のヒストグラムだけを残す</span></span></code></pre></div>
+<div class="sourceCode" id="cb41"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a>datastore.append(hist, tag<span class="op">=</span><span class="st">&#39;spectrum&#39;</span>)   <span class="co"># ヒストグラムの時系列（時刻ごとに 1 つ）</span></span>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a>datastore.update(hist, tag<span class="op">=</span><span class="st">&#39;spectrum&#39;</span>)   <span class="co"># 最新のヒストグラムだけを残す</span></span></code></pre></div>
 <p>SQL 系のストアでは，デフォルトで UNIX
 タイムスタンプを用いた「ロングフォーマット」が使われます．異なるテーブル構成が必要な場合は，ユーザー定義の
 <code>TableFormat</code> でスキーマや INSERT 文を上書きできます．</p>
@@ -1467,7 +1559,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb40-1"><a h
 id="同一ルートに複数のハンドラが応答できる">同一ルートに複数のハンドラが応答できる</h3>
 <p>Slowlette
 は，アプリツリー内の一致するすべてのハンドラを意図的に呼び出します．このため，複数のコンポーネントが
-<code>/api/config</code>，<code>/api/channels</code>，<code>/api/data/{channels}</code>
+<code>/api/config</code>，<code>/api/content/itemlist</code>，<code>/api/channels</code>，<code>/api/data/{channels}</code>
 を提供できます．</p>
 <h3
 id="レスポンスのマージはアプリケーションモデルの一部である">レスポンスのマージはアプリケーションモデルの一部である</h3>
@@ -1510,6 +1602,11 @@ pub/sub と RPC は，これとは別の通信経路です．</p>
 <pre class="text"><code>/api/config
   -&gt; each component public_config()
   -&gt; deep-merged JSON config</code></pre>
+<h3 id="コンテンツの読み取り">コンテンツの読み取り</h3>
+<pre class="text"><code>/api/content/itemlist, /api/content/item/{filename}
+  -&gt; ContentComponent: files in sd_contents (static or Python-generated)
+  -&gt; TaskComponent / UserModuleComponent: generated content
+  -&gt; merged item list / content</code></pre>
 <h3 id="現在値データ">現在値データ</h3>
 <pre class="text"><code>Mesh.aio_publish() / POST /api/webmesh/publish/{topic}
   -&gt; Mesh transport / broker

@@ -60,7 +60,7 @@ class UserHtmlComponent(Component):
         await self.app.slowlette.eventstream(request, eventstream)
 
     
-    @slowlette.get('/api/config/contentlist')
+    @slowlette.get('/api/content/itemlist')
     async def get_content_meta(self):
         if self.app.project_dir is None:
             return
