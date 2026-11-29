@@ -892,18 +892,20 @@ import slowpy as slp
 hist = slp.Histogram(100, 0, 10)         # 100 bins over [0, 10]
 graph = slp.Graph(['channel', 'value'])
 
-while not ControlSystem.is_stop_requested():
-    value = device.read(...)
+@tasklet.loop(interval=1)
+async def fill():
+    value = await device.aio_get()
     hist.fill(value)
     graph.fill(channel, value)
+    await ctrl.aio_stream('hist', hist)
 ```
 
-Each object implements `to_json()`, which is how the same object can be published as current data (through `ControlSystem.stream()` / `aio_publish()`) or written to a data store. Trend helpers such as `slp.RateTrend` accumulate values over a moving window and produce a `TimeSeries` suitable for storage:
+Each object implements `to_json()`, which is how the same object can be published as current data (through `ControlSystem.aio_stream()` / `aio_publish()`) or written to a data store. Trend helpers such as `slp.RateTrend` accumulate values over a moving window and produce a `TimeSeries` suitable for storage:
 
 ```python
 rate_trend = slp.RateTrend(length=300, tick=10)
 rate_trend.fill(time.time())
-datastore.append(rate_trend.time_series('rate'))
+datastore.append(rate_trend.timeseries(flush=True))
 ```
 
 ## Control nodes
@@ -958,12 +960,7 @@ Vout.set(10)        # sends SCPI "VOLT 10;*OPC?"
 value = V.get()     # sends SCPI "MEAS:VOLT:DC?" and returns the reply
 ```
 
-`ControlNode` also defines several shortcuts:
-
-- `node(value)` is equivalent to `node.set(value)`.
-- `node()` is equivalent to `node.get()`.
-- `node <= value` performs `node.set(value)`.
-- `float(node)`, `int(node)`, `str(node)`, and `print(node)` implicitly call `node.get()`.
+`ControlNode` does not define operators or type conversions that implicitly call `get()` / `set()` (earlier versions had shortcuts such as `node <= value` and `float(node)`); always call `get()` / `set()` explicitly. Comparison (`==`, `!=`) and truth-value testing (`if node:`) therefore apply to the node object, not to its value.
 
 The asynchronous equivalents are `await node.aio_set(value)` and `value = await node.aio_get()`, available on every node through the sync/async model described below.
 
@@ -1046,7 +1043,7 @@ update(values, tag=None, timestamp=None)
 close()
 ```
 
-Values can be scalars, dictionaries of fields, data elements, or `TimeSeries`.
+Values can be scalars, data elements, or `TimeSeries`.
 
 ### Writing data
 
@@ -1060,9 +1057,7 @@ datastore = DataStore_PostgreSQL(
     table='SlowData'
 )
 
-while True:
-    datastore.append(value, tag='voltmeter')      # a single value under a channel tag
-    datastore.append({'ch00': v0, 'ch01': v1})    # a dict of channel/value pairs
+datastore.append(value, tag='voltmeter')      # a single value under a channel tag
 ```
 
 `append()` adds a new time-series record, while `update()` overwrites the previous value so that only the latest is kept. This distinction matters for data-element objects such as histograms:

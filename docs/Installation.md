@@ -94,9 +94,12 @@ $ source PATH/TO/SLOWDASH/bin/slowdash-bashrc
 The contents of the file look like this:
 ```bash
 export SLOWDASH_DIR=/PATH/TO/SLOWDASH
-alias slowdash="$SLOWDASH_DIR/bin/slowdash"
+export PATH=$SLOWDASH_DIR/bin:$PATH
 alias slowdash-activate-venv="source $SLOWDASH_DIR/venv/bin/activate"
+unalias slowdash 2> /dev/null
 ```
+This adds `PATH/TO/SLOWDASH/bin` to `PATH`, which makes the `slowdash` and `slowdash-task` commands available. (The `unalias` line removes the `slowdash` alias defined by older versions.)
+
 For permanent installation, it might be convenient to include the `source` command in the `.bashrc` (or `.zshrc` on Mac) file at your home directory.
 
 ### System-wide Installation
@@ -120,24 +123,26 @@ usage:
   Web-Server Mode:      slowdash.py [Options]
   Command-line Mode:    slowdash.py [Options] COMMAND
 
-SlowDash Version 260823 "Mamquam"
+SlowDash Version 261129 "Mamquam"
 
 positional arguments:
-  COMMAND               API query string. Ex) "config", "channels", "data/CHANNELS?length=LENGTH"
+  COMMAND               API query string. Ex) "content", "channels", "data/CHANNELS?length=LENGTH"
 
 options:
   -h, --help            show this help message and exit
   -p PORT, --port PORT  port number for web connection; command-line mode without this option
   --project-dir PROJECT_DIR
-                        project directory (default: current dir if not specified by SLOWDASH_PROJECT environment variable)
+                        project directory (default: current dir if not specified by SLOWDASH_PROJECT environmental variable)
 ...
 ```
 
-Test the web interface by starting the server on a test port. You'll see a warning about undefined project settings, which is expected at this stage:
+Test the web interface by starting the server. Without the `--port` option, the server listens at the default port 18881. You'll see an error message about the missing project directory, which is expected at this stage:
 ```console
-$ slowdash --port=18881
-23-05-15 20:12:35 WARNING: unable to find SlowDash Project Dir: specify it with the --project-dir option, set the SLOWDASH_PROJECT environment variable, or run the slowdash commands at a project directory
-listening at port 18881
+$ slowdash
+Running in venv at /PATH/TO/SLOWDASH/venv
+26-11-29 05:18:11 ERROR: sd_project.py:105 update():   unable to find Slowdash Project Dir: specify it with the --project-dir option, set the SLOWDASH_PROJECT environmental variable, or run the slowdash command at a project directory
+26-11-29 05:18:11 INFO: sd_project.py:55 __init__():   Mesh URL: None
+Listening at port 18881 (ASGI HTTP)
 ```
 ```console
 $ firefox http://localhost:18881

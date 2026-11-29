@@ -892,18 +892,20 @@ import slowpy as slp
 hist = slp.Histogram(100, 0, 10)         # [0, 10] を 100 ビンに分割
 graph = slp.Graph(['channel', 'value'])
 
-while not ControlSystem.is_stop_requested():
-    value = device.read(...)
+@tasklet.loop(interval=1)
+async def fill():
+    value = await device.aio_get()
     hist.fill(value)
     graph.fill(channel, value)
+    await ctrl.aio_stream('hist', hist)
 ```
 
-各オブジェクトは `to_json()` を実装しており，これにより同じオブジェクトを現在値データとして配信したり（`ControlSystem.stream()` / `aio_publish()` を通じて），データストアに書き込んだりできます．`slp.RateTrend` のようなトレンド用のヘルパーは，移動窓に値を蓄積し，保存に適した `TimeSeries` を生成します．
+各オブジェクトは `to_json()` を実装しており，これにより同じオブジェクトを現在値データとして配信したり（`ControlSystem.aio_stream()` / `aio_publish()` を通じて），データストアに書き込んだりできます．`slp.RateTrend` のようなトレンド用のヘルパーは，移動窓に値を蓄積し，保存に適した `TimeSeries` を生成します．
 
 ```python
 rate_trend = slp.RateTrend(length=300, tick=10)
 rate_trend.fill(time.time())
-datastore.append(rate_trend.time_series('rate'))
+datastore.append(rate_trend.timeseries(flush=True))
 ```
 
 ## 制御ノード
@@ -958,12 +960,7 @@ Vout.set(10)        # SCPI "VOLT 10;*OPC?" を送る
 value = V.get()     # SCPI "MEAS:VOLT:DC?" を送り，応答を返す
 ```
 
-`ControlNode` には，次のショートカットも定義されています．
-
-- `node(value)` は `node.set(value)` と同じ．
-- `node()` は `node.get()` と同じ．
-- `node <= value` は `node.set(value)` を実行する．
-- `float(node)`，`int(node)`，`str(node)`，`print(node)` は，暗黙的に `node.get()` を呼び出す．
+`ControlNode` には，暗黙的に `get()` / `set()` を呼び出す演算子や型変換は定義されていません（以前のバージョンには `node <= value` や `float(node)` などのショートカットがありました）．常に `get()` / `set()` を明示的に呼んでください．このため，比較（`==`，`!=`）や真偽値評価（`if node:`）は，ノードの値ではなくノードのオブジェクトに対して行われます．
 
 非同期版は `await node.aio_set(value)` と `value = await node.aio_get()` で，後述の同期/非同期モデルを通じて，すべてのノードで利用できます．
 
@@ -1046,7 +1043,7 @@ update(values, tag=None, timestamp=None)
 close()
 ```
 
-値には，スカラー，フィールドの辞書，データ要素，`TimeSeries` を使えます．
+値には，スカラー，データ要素，`TimeSeries` を使えます．
 
 ### データの書き込み
 
@@ -1060,9 +1057,7 @@ datastore = DataStore_PostgreSQL(
     table='SlowData'
 )
 
-while True:
-    datastore.append(value, tag='voltmeter')      # チャンネルタグを付けた単一の値
-    datastore.append({'ch00': v0, 'ch01': v1})    # チャンネル/値のペアの辞書
+datastore.append(value, tag='voltmeter')      # チャンネルタグを付けた単一の値
 ```
 
 `append()` は新しい時系列レコードを追加し，`update()` は直前の値を上書きして最新の値だけを残します．この違いは，ヒストグラムのようなデータ要素オブジェクトを扱う際に意味を持ちます．
