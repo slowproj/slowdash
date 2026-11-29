@@ -1,5 +1,6 @@
 
 PYTHON_MIN_VERSION = 3.11
+PYTHON ?= python3
 
 # used by SlowDash App
 PIP_REQS = uvicorn hypercorn websockets pyyaml psutil bcrypt
@@ -69,14 +70,20 @@ slowdash:
 
 
 check-python:
-	@python3 -c 'import sys; v=tuple(map(int, "$(PYTHON_MIN_VERSION)".split("."))); sys.exit(0 if sys.version_info[:2] >= v else 1)' 2>/dev/null || { \
-		echo "ERROR: Python $(PYTHON_MIN_VERSION) or later is required (found: $$(python3 --version 2>&1))"; \
+	@$(PYTHON) -c 'import sys; v=tuple(map(int, "$(PYTHON_MIN_VERSION)".split("."))); sys.exit(0 if sys.version_info[:2] >= v else 1)' 2>/dev/null || { \
+		echo "ERROR: Python $(PYTHON_MIN_VERSION) or later is required (found: $$($(PYTHON) --version 2>&1))"; \
+		echo "  Update Python installation, or use pyenv (see Related Tools section of the SlowDash documentation)"; \
 		exit 255; \
 	}
 
 
 venv-install:
-	python3 -m venv venv
+	@$(PYTHON) -c 'import venv, ensurepip' 2>/dev/null || { \
+		echo "ERROR: Python venv module (with ensurepip) is not availble"; \
+		echo "  On Debin/Ubuntu, install it by e.g.: sudo apt install python3-venv"; \
+		exit 255; \
+	}
+	$(PYTHON) -m venv venv
 
 
 venv-setup:
