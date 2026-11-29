@@ -92,7 +92,7 @@ dockerを使わずに, 既存のPostgreSQLにinstallする方法は後述の[Ins
 
 
 ### 2. Slowdashの設定
-`SlowdashProject_example.yaml` の内容を, 自分のprojectの `SlowdashProject.yaml` にコピーします.
+`slowdash_example.yaml` の内容を, 自分のprojectの `slowdash.yaml` にコピーします.
 ```yaml
 slowdash_project:
   # name, title, etc. of your project
@@ -248,7 +248,7 @@ tableとviewの一覧です.
 ## PostgreSQL databaseの詳細仕様
 
 ### Install
-dockerを使わずに, 既存のPostgreSQL (16以降) にinstallする場合は, superuserで以下を実行します.
+dockerを使わずに, 既存のPostgreSQL (16以降. 古いserverでは `install.sql` が最初に止まります) にinstallする場合は, superuserで以下を実行します.
 ubuntuなら, `sudo apt install postgresql libpq-dev` して, `sudo -u postgres psql ...` と実行します.
 database `kldb` は先に作っておきます (`createdb kldb`). database名は自由です (この文書の例では `kldb`).
 ```bash
@@ -303,6 +303,7 @@ SELECT * FROM insert_records('[
 
 `insert_records(records jsonb, update_latest boolean DEFAULT true)` の `records` は, `name`, `ts`, `value` を持つobjectのJSON配列です.
 実行できるroleは admin と writer です.
+`jsonb` にできない文字列 (`\u0000` や, 対になっていないsurrogateを含むもの) は, 拒否ではなく, recordを調べる前に呼び出し全体のerrorになります. slowtaskはその場合, messageをspoolに書きます ([slowtaskの動作](#slowtaskの動作) を参照).
 
  - `ts` は日付, 時刻, timezoneを全て含むISO 8601の文字列 (`2026-10-10T01:10:01Z`, `2026-10-10 10:10:01.5+09:00` など) か, UNIX time (秒, 小数可) です.
    日付だけ (`2026-10-10`) やtimezoneの無い文字列は, 補わずに拒否します. 補うと, timezoneの解釈が設定によって変わったり, 同じ日の値が全て `duplicate` になったりするためです. 秒は省略できます.
@@ -367,7 +368,7 @@ JSONではNaNを表現できないので, slowtaskは非有限の値を文字列
 
 | `status`                 | 内容                                                                                      |
 | ------------------------ | ----------------------------------------------------------------------------------------- |
-| `invalid_record`         | 形式の不正 (objectでない, nameが空, `ts` が解釈できない, など)                            |
+| `invalid_record`         | 形式の不正 (objectでない, nameが空または1000 byteを超える, `ts` が解釈できない, など)     |
 | `invalid_value`          | `null`, NaN, ±Infinity                                                                    |
 | `type_mismatch`          | 上の表の ✗                                                                                |
 | `timestamp_out_of_range` | 受け付ける時間範囲の外                                                                    |
@@ -390,8 +391,8 @@ GROUP BY 1, 2 ORDER BY 3 DESC;
 ```
 
 受け付ける時間範囲は, `settings` tableの `max_past`, `max_future` で指定します.
-defaultは過去, 未来とも100年で, 実質的に制限しません.
-時計のずれた機器 (時計が1970年に戻った, など) からのデータが, 誰も見ない時期に散らばるのを防ぎたい場合は, 短く設定します (例: `UPDATE settings SET max_past = '2 months', max_future = '1 day';`). 負の値は指定できません.
+defaultは過去50年, 未来100年で, ほぼ制限しません. ただし, 時計が1970年に戻った機器や, UNIX timeの `0`, `1` などの値は拒否します.
+時計のずれた機器からのデータが, 誰も見ない時期に散らばるのをさらに防ぎたい場合は, 短く設定します (例: `UPDATE settings SET max_past = '2 months', max_future = '1 day';`). 負の値は指定できません.
 
 ### 過去データの一括投入
 他のsystemからの移行など, 過去のデータを大量に入れる場合も, `insert_records()` で入れます.
@@ -500,6 +501,7 @@ channelの期間は重ならないので, 同じnameで同じ `ts` の行が2つ
 `replace_channel()`, `rename_channel()`, `merge_channel()`, `drop_channel()` は, 実行中の書き込みが終わるのを待ち, 完了するまで新しい書き込みを待たせます.
 どのchannelにデータが入るかを変える操作なので, 途中の書き込みが古い定義で振り分けられないようにするためです.
 データを移さない場合は一瞬ですが, 大量のデータを移す場合や, 長い一括投入の最中に実行した場合は, その間, 通常の書き込みも止まるので注意してください.
+これらの関数同士も, 同時に呼ぶと1つずつ順に実行されます.
 `create_channel()` と `describe_channel()` は書き込みを止めません.
 
 過去のデータを移す操作は, 移す行数に比例して時間がかかります.
@@ -510,7 +512,7 @@ channelの期間は重ならないので, 同じnameで同じ `ts` の行が2つ
 | `replace_channel()` (過去の `valid_from`)  | 約5万行/秒   | 43 ~ 53 秒       | 約10分 (見込み)  |
 | `merge_channel()`                          | 約15万行/秒  | 17 秒            | 約4分 (見込み)   |
 
- - 止まっている間の書き込みは待たされ, 終わった後に書き込まれます. 試験では失われませんでした.
+ - 止まっている間の書き込みは待たされ, 終わった後に書き込まれます. ただしこのslowtaskは, 15秒を超えて待たされたmessageと, その後30秒間のmessageをspoolに回します (後述の[slowtaskの動作](#slowtaskの動作)).
  - WALも多く出ます (`replace_channel()` の30日分で 約13 GB).
  - `drop_channel()` は測っていませんが, 行を `rejections` に移すので, `replace_channel()` と同じかそれ以上かかります.
  - 大きな移動は, DAQを止められる時に行ってください.
@@ -625,7 +627,7 @@ roleの設定はmembershipでは継承されないので, 別のLOGIN roleを作
 | storeの関数の振る舞い       | `max_past`, `max_future`                            | `settings` table (`UPDATE settings SET ...`)    |
 | roleの設定                  | `statement_timeout`, 接続数の上限, `search_path`    | `ALTER ROLE ...`. 初期値は `install.sql` の変数 |
 | PostgreSQL serverの設定     | `max_locks_per_transaction`, `max_connections` など | `postgresql.conf`                               |
-| slowtask                    | `dsn`, `spool` など                                 | `SlowdashProject.yaml`                          |
+| slowtask                    | `dsn`, `spool` など                                 | `slowdash.yaml`                                 |
 
 storeの関数の振る舞いに関わる設定は, 全て `settings` table (1行) の列にします. 列ごとに型とCHECK制約を持つので, 不正な値は入りません.
 `settings.schema_version` はschemaのversionで, 変更しないでください.
@@ -646,7 +648,7 @@ PostgreSQL自体の設定は二重管理にならないよう, tableには写さ
 BEGIN;
 SET LOCAL ROLE kl_admin;
 SET LOCAL search_path = kl_store;
-LOCK TABLE ONLY raw_records IN SHARE MODE;   -- 書き込みを止める. replace_channel() などと同じ
+LOCK TABLE ONLY raw_records IN SHARE ROW EXCLUSIVE MODE;   -- 書き込みを止める. replace_channel() などと同じ
 
 -- ここで UPDATE / DELETE / INSERT
 
@@ -760,7 +762,7 @@ slowtaskは失敗したmessageをspoolに残すので, 再投入すれば失わ�
 ## Slowdashからの利用
 
 ### 配置
-`SlowdashProject.yaml` に加える設定の例は `SlowdashProject_example.yaml` です ([Dash start](#dash-start)の2).
+`slowdash.yaml` に加える設定の例は `slowdash_example.yaml` です ([Dash start](#dash-start)の2).
 
  - 数値のchannelは `records` の `value` を, json型のchannel (histogramなど) は `value_jsonb` を読みます.
  - `tags` を指定しないと, Slowdashはchannelの一覧を得るためにデータ全体を走査します. 必ず指定してください.
@@ -773,7 +775,7 @@ slowtaskは失敗したmessageをspoolに残すので, 再投入すれば失わ�
 DBはportを公開しているので, Slowdashのcontainerからも, 他のclientと同じく, host名 (またはIP address) と公開したport (default `15432`) で接続します.
 containerの中の `localhost` はcontainer自身なので, `localhost:15432` は使えません.
 
-自分のprojectのdirectory (`SlowdashProject.yaml` のあるところ) に, 以下の `docker-compose.yaml` を置きます.
+自分のprojectのdirectory (`slowdash.yaml` のあるところ) に, 以下の `docker-compose.yaml` を置きます.
 ```yaml
 services:
   slowdash:
@@ -821,6 +823,7 @@ slowtaskが動いていないと, `kl_channels` は選択肢に出ません.
 
 ページでできることは以下です.
 
+ - spoolの表示: DBに書き込めずspoolに残っているmessageがあれば, 先頭にspoolの大きさ (byte) と最後に書いた時刻を表示します. DBが止まっている時も表示します. 件数は, ファイル全体を読むことになるので数えません.
  - channelの作成: `create_channel()` を呼びます. 入力欄の値をそのまま書き込み, 空欄は `''` です. 既にあるnameを指定すると, 何も変えずにエラーを表示します (変える時は `Set` を使います).
  - channelの一覧: cid, name, `valid_from`, type, unit, description, 最新値 (doubleは有効数字6桁で表示), その `ts` と `inserted_at` を表示します. 最新値の時刻で, 更新の止まったchannelが分かります.
  - unit, descriptionの書き換え: `Set` で, その行の入力欄の値をそのまま書き込みます (`describe_channel()` をcidで呼びます). 空欄は `''` (unitなら単位の無い量) です. 未記入 (`NULL`) の欄には, 灰色で `unfilled` と表示されます.
@@ -847,15 +850,22 @@ slowtaskの `parameters` は以下です.
 1つのSlowMesh messageにつき, `insert_records()` を1回呼びます.
 `DataPacket` の値は, そのままJSONの値として送ります. 型の推定と変換はDB側が行います.
 numpyの値は, scalarはPythonの数値やboolに, 配列はlistに変換してから送ります (`np.float32(1.5)` は `1.5`, `np.array([1, 2])` は `[1, 2]`).
-TimeSeries形式の `DataPacket` は, 時刻ごとのrecordに展開して送ります. channelのnameは, fieldが `x` ならtagそのもの, それ以外なら `<tag>.<field>` です.
-これは文書の形 (`t` が配列) のmessageの場合です. 今のslowpyの `DataPacket(TimeSeries)` は `t` と `start` を落とすので, 時刻ごとには展開できません. fieldが `x` なら, 受信時刻に配列の値を持つ1つのrecordとして保存されます. それ以外のfieldだけなら, 次の `DataPacket` の形でないmessageとして扱います.
+TimeSeries形式 (`t` が配列) の `DataPacket` は, 時刻ごとのrecordに展開して送ります. channelのnameは, fieldが `x` ならtagそのもの, それ以外なら `<tag>.<field>` です.
+slowpyの `DataPacket(TimeSeries)` はこの形で, `t` をUNIX timeで送ります. `start` があれば, 各 `t` に足します.
+fieldの値が `t` と同じ長さの配列でない場合 (`"unit": "degC"` など), そのfieldは次の `DataPacket` の形でないmessageと同じく `rejections` に残します.
 
-`DataPacket` の形でないmessage (例えば `{"env.temp": 24.2}`. 正しくは `{"env.temp": {"t": ..., "x": 24.2}}`. dictでも, `x` も配列の `t` も無いもの) も捨てずに, `value` を持たないrecordとして送り, `invalid_record` として `rejections` に元の形のまま残します.
+`DataPacket` の形でないmessage (例えば `{"env.temp": 24.2}`. 正しくは `{"env.temp": {"t": ..., "x": 24.2}}`. dictでも, `x` も配列の `t` も無いもの, `t` が配列でないのに `t` と `x` 以外のfieldがあるもの) も捨てずに, `value` を持たないrecordとして送り, `invalid_record` として `rejections` に元の形のまま残します.
 
 拒否されたrecordは, (とりあえず今は) slowtaskのlogに出力します (DBの `rejections` にも保存されています).
 
+slowtaskは, DBへの書き込みを待たずにmessageを受け取り, queueからDBに書き込みます.
+受け取りがDBを待つと, SlowMQの接続がkeepaliveで切られ, 購読し直すまでに送られたmessageが失われるためです.
 DBに書き込めなかった場合 (DBの停止など), messageを `spool` に指定したファイルにJSON Linesで追記します.
-`t` の無い値は, spoolに書く時に受信時刻を `ts` として補います (補わないと, 再投入した時刻で保存されるためです).
+DBのhostが応答しない場合は, 接続を5秒で諦めます. 応答を待つ15秒 (`replace_channel()` などで書き込みが止まっている間を含む) を過ぎた場合も, spoolに書きます.
+書き込みに失敗すると, queueに残っているmessageと, その後30秒間に受け取ったmessageは, DBを試さずにspoolに書きます. DBが遅く, 書き込みを待つmessageが1000を超えた場合も, 新しいmessageはspoolに書きます.
+slowtaskが止まる時, queueに残っているmessageはspoolに書きます. queueはmemory上にだけあるので, slowtaskのprocessが強制終了されると, その中のmessageは失われます.
+spoolがあることは, channelのページに表示されます.
+`t` の無い値は, 受信時刻を `ts` として補います (補わないと, DBに書いた時刻で保存され, queueで待った場合や, spoolから再投入した場合に遅れるためです).
 DBの復旧後, 以下で再投入します.
 ```bash
 python3 utils/replay_spool.py postgresql://kl_writer:PASSWORD@localhost:15432/kldb kl_pg_store-spool.jsonl
@@ -863,9 +873,11 @@ python3 utils/replay_spool.py postgresql://kl_writer:PASSWORD@localhost:15432/kl
 再投入中もslowtaskはspoolへの追記を続けられます. 再投入に失敗したmessageはspoolに戻されます.
 slowtaskの追記と再投入の開始 (spoolのrename) は, `<spool>.lock` のファイルのロック (`flock`) で順番に行うので, 再投入の途中に追記されたmessageも失われません. このロックはlocalのfilesystem (dockerのbind mountを含む) で効きます. NFS上にspoolを置かないでください.
 spoolへの書き込み (再投入に失敗したmessageを戻す時も) は, `fsync` してから次に進むので, 電源断でも失われません.
+書き込みに失敗しても (diskが一杯など), spoolに途中までの行は残りません. slowtaskがspoolに書けない場合は, messageをspoolの1行ずつの形でlogに (`CRITICAL` で) 出力します. その行をspoolにコピーすれば再投入できます.
 再投入が途中で止まった場合に残るファイル (`<spool>.replaying-*`) は, 次の再投入で先に処理されます.
 同じデータを重複して再投入しても, `duplicate` として拒否されるだけで, 二重には保存されません.
 spoolの1行は `insert_records()` の入力そのもの (recordのJSON配列) なので, 必要なら直接編集してから再投入できます. DBが受け付けない行は, spoolに残り続けます.
+`jsonb` にできない文字列 (`\u0000` や, 対になっていないsurrogateを含むもの) があるmessageもspoolに書かれ, slowtaskはそのことをlogに出します. そのような行について, `replay_spool.py` はrecordと, 文字列の前後をspoolと同じescapeした形で表示します. spoolでそれを消すか直してから, 再投入し直してください.
 
 
 ## 採用しなかったこと

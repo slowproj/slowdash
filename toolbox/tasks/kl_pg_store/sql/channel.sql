@@ -2,10 +2,13 @@
 -- each function is for.
 --
 -- The functions that change which channel a record belongs to (by ts or by
--- name) take "LOCK TABLE ONLY raw_records IN SHARE MODE". It conflicts with
--- the ROW EXCLUSIVE lock taken by the insert functions: it waits for the
--- in-flight writers, and holds new writers until commit, so that no record
--- is routed by the old channel definitions after the change.
+-- name) take "LOCK TABLE ONLY raw_records IN SHARE ROW EXCLUSIVE MODE". It
+-- conflicts with the ROW EXCLUSIVE lock taken by the insert functions: it
+-- waits for the in-flight writers, and holds new writers until commit, so
+-- that no record is routed by the old channel definitions after the change.
+-- It also conflicts with itself, so these functions run one at a time (with
+-- SHARE, two of them could both hold it, and then deadlock on their own
+-- writes to raw_records).
 
 
 -- Serializes the management functions on channels sharing a name.
@@ -44,7 +47,7 @@ CREATE OR REPLACE TRIGGER channels_log
 -- converted, or if an integer is not exact in double precision (beyond
 -- 2**53) unless p_allow_rounding. A record whose ts already exists in p_to
 -- is moved to rejections as duplicate (the value in p_to wins, as for any
--- duplicate). The caller holds the SHARE lock on raw_records and updates
+-- duplicate). The caller holds the lock on raw_records and updates
 -- raw_latest.
 CREATE OR REPLACE FUNCTION move_records(
   p_from channels, p_to channels, p_ts_from timestamptz, p_ts_to timestamptz,
@@ -263,7 +266,7 @@ BEGIN
     RAISE EXCEPTION 'replace_channel: valid_from must be a finite timestamp';
   END IF;
   PERFORM lock_channel_name(v_name);
-  LOCK TABLE ONLY raw_records IN SHARE MODE;
+  LOCK TABLE ONLY raw_records IN SHARE ROW EXCLUSIVE MODE;
 
   -- the channel whose period contains valid_from
   SELECT * INTO v_prev FROM channels
@@ -319,7 +322,7 @@ BEGIN
   END IF;
   PERFORM lock_channel_name(least(v_old_name, v_new_name));
   PERFORM lock_channel_name(greatest(v_old_name, v_new_name));
-  LOCK TABLE ONLY raw_records IN SHARE MODE;
+  LOCK TABLE ONLY raw_records IN SHARE ROW EXCLUSIVE MODE;
 
   IF EXISTS (SELECT 1 FROM channels WHERE name = v_new_name) THEN
     RAISE EXCEPTION 'rename_channel: channel "%" already exists; use merge_channel() to move records into it', v_new_name;
@@ -357,7 +360,12 @@ BEGIN
   END IF;
   PERFORM lock_channel_name(least(v_channel.name, v_new_name));
   PERFORM lock_channel_name(greatest(v_channel.name, v_new_name));
-  LOCK TABLE ONLY raw_records IN SHARE MODE;
+  LOCK TABLE ONLY raw_records IN SHARE ROW EXCLUSIVE MODE;
+  -- read again: another session may have changed it while this one waited for the locks
+  SELECT * INTO v_channel FROM channels WHERE cid = p_cid AND name = v_channel.name;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'rename_channel: cid % was changed by another session; try again', p_cid;
+  END IF;
 
   IF EXISTS (SELECT 1 FROM channels WHERE name = v_new_name) THEN
     RAISE EXCEPTION 'rename_channel: channel "%" already exists; use merge_channel() to move records into it', v_new_name;
@@ -397,7 +405,12 @@ BEGIN
   END IF;
   PERFORM lock_channel_name(least(v_src.name, v_into));
   PERFORM lock_channel_name(greatest(v_src.name, v_into));
-  LOCK TABLE ONLY raw_records IN SHARE MODE;
+  LOCK TABLE ONLY raw_records IN SHARE ROW EXCLUSIVE MODE;
+  -- read again: another session may have changed it while this one waited for the locks
+  SELECT * INTO v_src FROM channels WHERE cid = p_cid AND name = v_src.name;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'merge_channel: cid % was changed by another session; try again', p_cid;
+  END IF;
 
   DELETE FROM channels WHERE cid = p_cid;
   SELECT min(valid_from) INTO v_first FROM channels WHERE name = v_into;
@@ -451,7 +464,12 @@ BEGIN
     RAISE EXCEPTION 'drop_channel: no channel with cid %', p_cid;
   END IF;
   PERFORM lock_channel_name(v_channel.name);
-  LOCK TABLE ONLY raw_records IN SHARE MODE;
+  LOCK TABLE ONLY raw_records IN SHARE ROW EXCLUSIVE MODE;
+  -- read again: another session may have changed it while this one waited for the locks
+  SELECT * INTO v_channel FROM channels WHERE cid = p_cid AND name = v_channel.name;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'drop_channel: cid % was changed by another session; try again', p_cid;
+  END IF;
 
   WITH d AS (
     DELETE FROM raw_records WHERE cid = p_cid RETURNING *

@@ -3,6 +3,15 @@
 
 \set ON_ERROR_STOP on
 
+DO $$
+BEGIN
+  IF current_setting('server_version_num')::integer < 160000 THEN
+    RAISE EXCEPTION 'kl_pg_store needs PostgreSQL 16 or later (for pg_input_is_valid()); this server is %',
+      current_setting('server_version');
+  END IF;
+END
+$$;
+
 \if :{?schema}
 \else
   \set schema kl_store

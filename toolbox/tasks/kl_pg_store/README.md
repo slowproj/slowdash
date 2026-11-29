@@ -92,7 +92,7 @@ To install into an existing PostgreSQL without docker, see [Install](#install).
 
 
 ### 2. Configure Slowdash
-Copy the contents of `SlowdashProject_example.yaml` into the `SlowdashProject.yaml` of your project.
+Copy the contents of `slowdash_example.yaml` into the `slowdash.yaml` of your project.
 ```yaml
 slowdash_project:
   # name, title, etc. of your project
@@ -248,7 +248,7 @@ Objects with `raw_` are the tables that hold the data, looked up by cid; they ar
 ## PostgreSQL database details
 
 ### Install
-To install into an existing PostgreSQL (16 or later) without docker, run the following as a superuser.
+To install into an existing PostgreSQL (16 or later; on an older server, `install.sql` stops at the start) without docker, run the following as a superuser.
 On Ubuntu, `sudo apt install postgresql libpq-dev`, and run as `sudo -u postgres psql ...`.
 Create the database `kldb` first (`createdb kldb`). The database name is free (this document uses `kldb`).
 ```bash
@@ -303,6 +303,7 @@ SELECT * FROM insert_records('[
 
 The `records` of `insert_records(records jsonb, update_latest boolean DEFAULT true)` is a JSON array of objects with `name`, `ts` and `value`.
 The admin and writer roles can execute it.
+A string that `jsonb` cannot hold (with `\u0000`, or an unpaired surrogate) is not a rejection: the whole call fails, before any record is checked. The slowtask then writes the message to the spool (see [How the slowtask works](#how-the-slowtask-works)).
 
  - `ts` is an ISO 8601 string with the date, the time and the timezone (`2026-10-10T01:10:01Z`, `2026-10-10 10:10:01.5+09:00`, etc.), or a UNIX time (seconds, may be fractional).
    A date only (`2026-10-10`) or a string without a timezone is rejected, not completed: completing it would make the timezone depend on the settings, or make all values of the same day `duplicate`. Seconds may be omitted.
@@ -367,7 +368,7 @@ Nobody reads `rejections` daily; it exists for the principle that received data 
 
 | `status`                 | Description                                                                                                  |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `invalid_record`         | Malformed (not an object, empty name, `ts` cannot be parsed, etc.)                                           |
+| `invalid_record`         | Malformed (not an object, name empty or over 1000 bytes, `ts` cannot be parsed, etc.)                        |
 | `invalid_value`          | `null`, NaN, ±Infinity                                                                                       |
 | `type_mismatch`          | ✗ in the table above                                                                                         |
 | `timestamp_out_of_range` | Outside the accepted time range                                                                              |
@@ -390,8 +391,8 @@ GROUP BY 1, 2 ORDER BY 3 DESC;
 ```
 
 The accepted time range is given by `max_past` and `max_future` in the `settings` table.
-The default is 100 years both into the past and the future, which effectively means no limit.
-To keep data from devices with a wrong clock (a clock that went back to 1970, etc.) from scattering over periods nobody looks at, make it shorter (e.g. `UPDATE settings SET max_past = '2 months', max_future = '1 day';`). Negative values are not allowed.
+The default is 50 years into the past and 100 years into the future, which is almost no limit, but rejects a device whose clock went back to 1970, and UNIX time values like `0` or `1`.
+To further keep data from devices with a wrong clock from scattering over periods nobody looks at, make it shorter (e.g. `UPDATE settings SET max_past = '2 months', max_future = '1 day';`). Negative values are not allowed.
 
 ### Bulk loading past data
 A large amount of past data (a migration from another system, etc.) is also loaded with `insert_records()`.
@@ -500,6 +501,7 @@ Channel periods never overlap, so a name never returns two rows with the same `t
 `replace_channel()`, `rename_channel()`, `merge_channel()` and `drop_channel()` wait for running writes to finish, and make new writes wait until they complete.
 They change which channel data goes to, so writes in progress must not be routed by the old definitions.
 Without moving data, this takes a moment; but when moving a lot of data, or when run during a long bulk load, normal writes also stop meanwhile.
+When called at the same time, these functions also run one at a time.
 `create_channel()` and `describe_channel()` do not block writes.
 
 Operations that move past data take time in proportion to the number of rows moved.
@@ -510,7 +512,7 @@ Estimates for a 1-second channel (a DB holding 2 years, 6 billion rows; Apple M4
 | `replace_channel()` (past `valid_from`) | about 50,000 rows/s  | 43 to 53 s           | about 10 min (estimated) |
 | `merge_channel()`                       | about 150,000 rows/s | 17 s                 | about 4 min (estimated)  |
 
- - Writes arriving meanwhile wait, and are written after it finishes. Nothing was lost in the test.
+ - Writes arriving meanwhile wait, and are written after it finishes. Nothing was lost in the test. The slowtask, however, sends a message that waits more than 15 seconds to the spool, and also the messages of the next 30 seconds (see [How the slowtask works](#how-the-slowtask-works)).
  - A lot of WAL is also written (about 13 GB for 30 days with `replace_channel()`).
  - `drop_channel()` was not measured; it moves the rows to `rejections`, so it takes as long as `replace_channel()` or longer.
  - Do large moves when the DAQ can be stopped.
@@ -625,7 +627,7 @@ The `settings_overview` view lists all settings (read only; change each in its o
 | Behavior of the store functions | `max_past`, `max_future`                             | The `settings` table (`UPDATE settings SET ...`)                     |
 | Role settings                   | `statement_timeout`, connection limit, `search_path` | `ALTER ROLE ...`. Initial values from the variables of `install.sql` |
 | PostgreSQL server settings      | `max_locks_per_transaction`, `max_connections` etc.  | `postgresql.conf`                                                    |
-| slowtask                        | `dsn`, `spool` etc.                                  | `SlowdashProject.yaml`                                               |
+| slowtask                        | `dsn`, `spool` etc.                                  | `slowdash.yaml`                                                      |
 
 All settings for the behavior of the store functions are columns of the `settings` table (one row). Each column has a type and a CHECK constraint, so invalid values cannot be stored.
 `settings.schema_version` is the version of the schema; do not change it.
@@ -646,7 +648,7 @@ A template:
 BEGIN;
 SET LOCAL ROLE kl_admin;
 SET LOCAL search_path = kl_store;
-LOCK TABLE ONLY raw_records IN SHARE MODE;   -- block writes, as replace_channel() etc. do
+LOCK TABLE ONLY raw_records IN SHARE ROW EXCLUSIVE MODE;   -- block writes, as replace_channel() etc. do
 
 -- UPDATE / DELETE / INSERT here
 
@@ -760,7 +762,7 @@ The slowtask keeps failed messages in the spool, so nothing is lost if they are 
 ## Using from Slowdash
 
 ### Setup
-An example of what to add to `SlowdashProject.yaml` is `SlowdashProject_example.yaml` (step 2 of [Dash start](#dash-start)).
+An example of what to add to `slowdash.yaml` is `slowdash_example.yaml` (step 2 of [Dash start](#dash-start)).
 
  - Numeric channels are read from `value` of `records`, and json channels (histograms etc.) from `value_jsonb`.
  - Without `tags`, Slowdash scans all data to get the list of channels. Always give it.
@@ -773,7 +775,7 @@ An example of what to add to `SlowdashProject.yaml` is `SlowdashProject_example.
 The DB publishes its port, so the Slowdash container connects to it like any other client, with the host name (or IP address) and the published port (default `15432`).
 `localhost` in a container is the container itself, so `localhost:15432` cannot be used.
 
-Put the following `docker-compose.yaml` in your project directory (where `SlowdashProject.yaml` is).
+Put the following `docker-compose.yaml` in your project directory (where `slowdash.yaml` is).
 ```yaml
 services:
   slowdash:
@@ -821,6 +823,7 @@ If the slowtask is not running, `kl_channels` is not in the choices.
 
 The page can:
 
+ - Show the spool: if messages that could not be written to the DB remain in the spool, the size of the spool (bytes) and the time of the last write are shown at the top, also while the DB is down. The number of messages is not counted, as that would read the whole file.
  - Create a channel: calls `create_channel()`. The values of the input fields are written as given; an empty field is `''`. An existing name changes nothing and shows an error (use `Set` to change it).
  - List the channels: shows cid, name, `valid_from`, type, unit, description, the latest value (doubles with 6 significant digits), and its `ts` and `inserted_at`. The time of the latest value shows the channels that stopped updating.
  - Change the unit and the description: `Set` writes the values of the input fields of the row as given (calls `describe_channel()` with the cid). An empty field is `''` (for a unit, a dimensionless quantity). A field not described yet (`NULL`) shows `unfilled` in gray.
@@ -847,15 +850,22 @@ The `parameters` of the slowtask:
 It calls `insert_records()` once per SlowMesh message.
 The values of a `DataPacket` are sent as they are, as JSON values. The DB does the type inference and the conversion.
 numpy values are converted before sending: scalars to Python numbers or bools, and arrays to lists (`np.float32(1.5)` to `1.5`, `np.array([1, 2])` to `[1, 2]`).
-A `DataPacket` in the TimeSeries format is expanded into one record per time. The channel name is the tag itself if the field is `x`, otherwise `<tag>.<field>`.
-This applies to messages in the documented form (`t` is an array). Currently, `DataPacket(TimeSeries)` of slowpy drops `t` and `start`, so it cannot be expanded per time. A field `x` is stored as one record with an array value at the receive time. A message with only other fields is treated as a message not in the form of a `DataPacket`, below.
+A `DataPacket` in the TimeSeries format (`t` is an array) is expanded into one record per time. The channel name is the tag itself if the field is `x`, otherwise `<tag>.<field>`.
+`DataPacket(TimeSeries)` of slowpy sends this form, with `t` in UNIX time. If `start` is given, it is added to each `t`.
+A field whose value is not an array as long as `t` (`"unit": "degC"`, etc.) is kept in `rejections`, like a message not in the form of a `DataPacket`, below.
 
-A message not in the form of a `DataPacket` (e.g. `{"env.temp": 24.2}`; it should be `{"env.temp": {"t": ..., "x": 24.2}}`; also a dict with neither `x` nor an array `t`) is not discarded either: it is sent as a record without `value`, and kept in `rejections` in its original form as `invalid_record`.
+A message not in the form of a `DataPacket` (e.g. `{"env.temp": 24.2}`; it should be `{"env.temp": {"t": ..., "x": 24.2}}`; also a dict with neither `x` nor an array `t`, or with fields other than `t` and `x` while `t` is not an array) is not discarded either: it is sent as a record without `value`, and kept in `rejections` in its original form as `invalid_record`.
 
 Rejected records are (for now) written to the log of the slowtask (they are also kept in `rejections` in the DB).
 
+The slowtask receives the messages without waiting for the DB, and writes them to the DB from a queue.
+If receiving waited for the DB, the SlowMQ connection would be dropped by its keepalive, and the messages sent until the slowtask subscribes again would be lost.
 If a message cannot be written (the DB is down, etc.), it is appended to the `spool` file as JSON Lines.
-Values without `t` get the receive time as `ts` when written to the spool (otherwise they would be stored with the replay time).
+If the DB host does not answer, connecting gives up after 5 seconds. A write waiting more than 15 seconds for the answer (including while writes are blocked by `replace_channel()` etc.) also goes to the spool.
+After a failed write, the messages in the queue and those received in the next 30 seconds go to the spool without trying the DB. When more than 1000 messages wait for the DB (a slow DB), new messages also go to the spool.
+When the slowtask stops, the messages left in the queue are written to the spool. The queue is only in memory: if the process of the slowtask is killed, the messages in it are lost.
+The channel page shows when there is a spool.
+Values without `t` get the receive time as `ts` (otherwise they would be stored with the time of writing to the DB, which is later after waiting in the queue, or at a replay of the spool).
 After the DB recovers, replay them with:
 ```bash
 python3 utils/replay_spool.py postgresql://kl_writer:PASSWORD@localhost:15432/kldb kl_pg_store-spool.jsonl
@@ -863,9 +873,11 @@ python3 utils/replay_spool.py postgresql://kl_writer:PASSWORD@localhost:15432/kl
 The slowtask can keep appending to the spool during a replay. Messages that fail to replay are put back into the spool.
 The appends of the slowtask and the start of a replay (the rename of the spool) are serialized by a file lock (`flock`) on `<spool>.lock`, so messages appended during a replay are not lost. The lock works on local filesystems (including docker bind mounts). Do not put the spool on NFS.
 Every write to the spool (including putting back the messages that failed to replay) is `fsync`ed before going on, so it survives a power loss.
+A failed write (a full disk, etc.) leaves no partial line in the spool. If the slowtask cannot write to the spool, it writes the messages to its log (`CRITICAL`), one spool line each; copy those lines into the spool to replay them.
 Files left by an interrupted replay (`<spool>.replaying-*`) are processed first by the next replay.
 Replaying the same data more than once only rejects them as `duplicate`; nothing is stored twice.
 Each line of the spool is exactly an input of `insert_records()` (a JSON array of records), so it can be edited directly before replaying if needed. Lines the DB does not accept stay in the spool.
+A message with a string that `jsonb` cannot hold (with `\u0000`, or an unpaired surrogate) is also written to the spool, and the slowtask says so in its log. For such a line, `replay_spool.py` shows the record and the part around the string, escaped as in the spool. Remove or fix it in the spool, and replay again.
 
 
 ## Not adopted

@@ -4,7 +4,10 @@
 # An HTML panel cannot keep a state (no JavaScript), so the filter, the sort
 # and the page are kept here, shared by all the viewers.
 
+import glob
 import html
+import os
+import time
 import urllib.parse
 
 
@@ -39,8 +42,8 @@ STYLE = """
 state = { 'name': '', 'show': 'unfilled', 'sort': 'name', 'page': 1 }
 
 
-def setup(tasklet, get_db):
-    """get_db() returns (asyncpg pool, quoted schema name)"""
+def setup(tasklet, get_db, get_spool):
+    """get_db() returns (asyncpg pool, quoted schema name); get_spool() returns the spool path"""
 
     # An exception is shown in the browser ("Command Failed"); the tasklet has stop_on_error=False.
 
@@ -72,13 +75,37 @@ def setup(tasklet, get_db):
         state['page'] = max(1, page)
         return 'ok'
 
-    @tasklet.content('config/html-kl_channels.html')
+    @tasklet.content('html-kl_channels.html')
     async def channel_page():
         pool, schema = get_db()
+        # shown also when the DB is down
+        spool = spool_status(get_spool())
         try:
-            return await render(pool, schema)
+            return spool + await render(pool, schema)
         except Exception as e:
-            return f'<p>kl_pg_store: DB error: {html.escape(str(e))}</p>'
+            return spool + f'<p>kl_pg_store: DB error: {html.escape(str(e))}</p>'
+
+
+def spool_status(path):
+    # Only the size: counting the lines would read the whole file at every view.
+    if path is None:
+        return ''
+    size, mtime = 0, None
+    for f in [ path ] + glob.glob(glob.escape(path) + '.replaying-*'):
+        try:
+            st = os.stat(f)
+        except OSError:
+            continue
+        size += st.st_size
+        mtime = st.st_mtime if mtime is None else max(mtime, st.st_mtime)
+    if mtime is None:
+        return ''
+    last = time.strftime('%Y-%m-%d %H:%M:%S %Z', time.localtime(mtime))
+    return (
+        '<p style="display: inline-block; padding: 0.4em 0.8em; border: 2px solid rgba(230,120,0,0.8); border-radius: 6px;">'
+        f'<b>Spool</b>: {size:,} bytes of messages not yet in the DB, in {html.escape(path)} (last written {last}).'
+        ' Replay them with utils/replay_spool.py.</p>\n'
+    )
 
 
 async def render(pool, schema):

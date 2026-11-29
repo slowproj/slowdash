@@ -38,7 +38,7 @@ DECLARE
   v_count integer;
 BEGIN
   -- See replace_channel()
-  LOCK TABLE ONLY raw_records IN SHARE MODE;
+  LOCK TABLE ONLY raw_records IN SHARE ROW EXCLUSIVE MODE;
 
   DELETE FROM raw_latest WHERE p_cid IS NULL OR cid = p_cid;
   INSERT INTO raw_latest (cid, ts, inserted_at, value, value_int, value_text, value_bool, value_jsonb)
