@@ -20,8 +20,7 @@ and enable the slowatsk in your `slowdash.yaml`:
 ```yaml
   task:
     name: DriplineConsole
-    use_main_event_loop: true
-    auto_load: true
+    auto_start: true
 ```
 The plot layout and HTML forms are included in the SlowTask.
 

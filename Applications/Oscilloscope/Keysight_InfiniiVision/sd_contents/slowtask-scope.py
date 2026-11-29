@@ -17,8 +17,6 @@ config = {
     'running': False,
     'next_readout': 0,
 }
-ctrl.export(config, name='config')
-
 
 
 from slowpy import Graph
@@ -50,6 +48,9 @@ def _initialize(params):
 
     config_scope()
     config['running'] = False
+
+    ctrl.expose('config', config)
+    
 
 
 def _loop():
