@@ -18,11 +18,11 @@ Slowlette
     |
     v
 SlowDash サーバーコンポーネント
-    - プロジェクト/設定の処理
+    - プロジェクト設定の処理
     - データソース API
     - ユーザーモジュール API と Mesh タスクのプロキシ
     - エクスポート API
-    - ユーザー HTML/コンテンツ API
+    - コンテンツ API（プロジェクトの `sd_contents` ディレクトリ）とユーザー HTML
     - SlowMQ，WebMesh（SSE），Mesh レジストリ
     |
     v
@@ -48,7 +48,7 @@ SlowDash サーバーコンポーネント
 - `slowdash_wsgi.py` と `slowdash.cgi`: WSGI/CGI のエントリーポイント．
 - `sd_project.py`: プロジェクトの探索，YAML の読み込み，環境変数やコマンドの置換，公開用のプロジェクトメタデータ．
 - `sd_component.py`: コンポーネントおよびプラグインベースのコンポーネントの基底クラス．
-- `sd_content.py`: `/api/content`，設定ファイル/コンテンツ API，一時コンテンツのサポート．
+- `sd_content.py`: `/api/content/*` の各ルート．コンテンツアイテムの一覧と読み込み（Python による動的生成を含む），およびプロジェクトの `sd_contents` ディレクトリ内のファイルの一覧・読み出し・アップロード・削除．以前のバージョンの `sd_config.py` を置き換えたもの．
 - `sd_datasource.py`: データソースプラグインの基底クラスと，`/api/channels`，`/api/data`，`/api/blob` の各ルート．
 - `sd_datasource_SQL.py`，`sd_datasource_TableStore.py`，`sd_dataschema.py`: データソース共通のヘルパー．
 - `sd_blobstorage.py`: blob ストレージのヘルパー．
@@ -56,9 +56,9 @@ SlowDash サーバーコンポーネント
 - `sd_usermodule.py`: プロセス内で動作するユーザーモジュールの拡張機構．
 - `sd_task.py`: タスクカタログ，プロセス制御，Mesh 上のタスク探索，RPC・変数・コンテンツのプロキシ．
 - `slowdash-task.py`: タスクスクリプトを読み込み，別プロセスで `Tasklet` を実行する CLI．
-- `sd_userhtml.py`: ユーザー提供の HTML/コンテンツの配信．
+- `sd_userhtml.py`: プロジェクトの `userhtml` ディレクトリにあるユーザー提供の HTML ページの配信．
 - `sd_console.py`: 従来のコンソールキャプチャ実装（現在の `App` には組み込まれない）．
-- `sd_misc_api.py`: その他の組み込み API エンドポイント．
+- `sd_misc_api.py`: `/api/config` 用の公開プロジェクトメタデータ，およびその他の組み込み API エンドポイント．
 - `sd_webmesh.py`: Mesh トピックとブラウザの SSE 接続の橋渡し，配信データのキャッシュ．
 - `sd_mesh_registry.py`: Mesh の共有レジストリ，pub/sub の最新値キャッシュ，ログの収集．
 - `sd_slowmq.py`: 組み込みの websocket ベースの pub/sub コンポーネント．
@@ -166,12 +166,19 @@ SlowPy は，データ型，制御の抽象化，ストレージへの書き込�
 1. コマンドラインオプションを解析する．
 2. `App(project_dir=..., project_file=..., port=..., is_cgi=..., is_command=..., is_async=...)` を生成する．
 3. `App` が `Project` を生成する．
-4. `Project` が SlowDash のシステムディレクトリとプロジェクトディレクトリを探す．
-5. `Project` が `slowdash.yaml` （または `SlowdashProject.yaml`）を読み込む．設定によっては，環境変数から初期設定を生成する．
+4. `Project` が SlowDash のシステムディレクトリとプロジェクトディレクトリを探し，プロジェクトディレクトリ下の `sd_contents` をコンテンツディレクトリ（`project.contents_dir`）とする．
+5. `Project` が `slowdash.yaml` を読み込む．設定によっては，環境変数から初期設定を生成する．
 6. プロジェクトディレクトリが存在する場合，`App` はプロセスの作業ディレクトリをプロジェクトディレクトリに移す．
-7. `App` は，システムのプラグインディレクトリ，プロジェクトディレクトリ，プロジェクトの `sd_contents` ディレクトリを `sys.path` に追加する．
+7. `App` は，システムのプラグインディレクトリ，プロジェクトディレクトリ，プロジェクトのコンテンツディレクトリを `sys.path` に追加する．
 8. `App` がすべての組み込みコンポーネントを，自身の Slowlette ルーターに組み込む．
 9. 選択されたモードに応じて，ASGI，WSGI，CGI，またはコマンドラインの内部リクエストとして実行される．
+
+後方互換性のため，旧名のファイルやディレクトリも，非推奨の警告付きで引き続き使えます．
+
+| 現在 | 旧名（非推奨） |
+|---|---|
+| プロジェクトファイル `slowdash.yaml` | `SlowdashProject.yaml` |
+| コンテンツディレクトリ `sd_contents` | `config`（`sd_contents` が存在しない場合のみ使用） |
 
 ## コンポーネントの組み込み順序
 
@@ -182,18 +189,19 @@ SlowMQComponent
 MeshRegistryComponent
 UserModuleComponent
 WebMeshComponent
+TaskComponent
 DataSourceComponent
 UserHtmlComponent
 ExportComponent
 ContentComponent
 MiscApiComponent
-TaskComponent
 ```
 
 Slowlette は複数のハンドラの応答を後ろから前へマージするため，この順序には意味があります．
 
 - `WebMeshComponent` は `DataSourceComponent` より前にあり，他の応答に含まれないチャンネルをキャッシュから補います．
-- `UserModuleComponent` はデータソースより前ですが，`TaskComponent` は最後です．従来のプロセス内タスクを前提にした順序ではありません．
+- `UserModuleComponent` と `TaskComponent` は `DataSourceComponent` より前に置かれます．ユーザーモジュールやタスクが，データソースが読むデータベースを作成する場合があるためです．
+- `ContentComponent`（以前の `ConfigComponent`）と `MiscApiComponent` は最後に置かれます．
 - `ConsoleComponent` は組み込まれません．タスクの標準入出力とログには `MeshStdio` と `MeshLogHandler` を使います．
 
 `MeshRegistryComponent`，`WebMeshComponent`，`TaskComponent` は `post_startup` で Mesh に接続します．ASGI の `post_startup` は `lifespan.startup.complete` の送信後に呼ばれるため，内蔵 SlowMQ の WebSocket を受け付けられる段階で接続できます．Mesh を利用する構成では，有効な `project.mesh_url` と稼働中のトランスポートが必要です．WebMesh の起動は `app.is_async` によって制御されます．
@@ -276,6 +284,7 @@ Slowlette のディスパッチは，最初に一致したハンドラで止ま�
 SlowDash は，集約型のエンドポイントのためにこの仕組みを利用しています．
 
 - `/api/config` は，複数のコンポーネントの `public_config()` の応答から組み立てられる．
+- `/api/content/itemlist` は，`sd_contents` ディレクトリ，ユーザーモジュール，Mesh タスクからのアイテムを統合する．
 - `/api/channels` は，複数のソースからのチャンネルを統合できる．
 - `/api/data/{channels}` は，データソースの結果と現在値データのキャッシュをマージできる．
 
@@ -309,7 +318,7 @@ $$
 - `authentication.key` は `project.auth_list` になる．
 - `system.our_security_is_perfect` が `project.is_secure` を制御する．
 
-`MiscComponent` は，公開用のプロジェクトメタデータを `/api/config` から提供します．ただし，生のプロジェクト設定は秘密情報を含む可能性があるため，そのまま公開しません．
+`MiscApiComponent` は，公開用のプロジェクトメタデータ（SlowDash のバージョン，プロジェクト名とタイトル，サーバー URL，実行モードのフラグ，`style`）を `/api/config` から提供します．ただし，生のプロジェクト設定は秘密情報を含む可能性があるため，そのまま公開しません．
 
 `project.mesh_url` は `slowdash_project.mesh.url` から取得します．未指定でサーバーポートがある場合は，`slowmq://{hostname}:{port}` を使います．`Mesh.connect()` は SlowMQ に加えて NATS，MQTT，Redis，RabbitMQ のトランスポートを選択できます．URL を与えない `Mesh` はローカルの pub/sub を使います．
 
@@ -336,14 +345,25 @@ $$
 
 ## `ContentComponent`
 
-主な責務は次のとおりです．
+`sd_content.py`（以前の `sd_config.py` と `ConfigComponent`）は，プロジェクトのコンテンツディレクトリ `project.contents_dir`（通常は `PROJECT_DIR/sd_contents`）にあるファイルを管理します．コンテンツファイルは `slowplot-Overview.json`，`slowcruise-Main.yaml`，`html-Control.html` のように `TYPE-NAME.EXT` という名前を持ちます．
 
-- `/api/content` を提供する．
-- プロジェクトの `sd_contents/*-*.*` コンテンツを一覧・読み込みする．
-- 許可されている場合に設定ファイルを配信する．
-- 生成されたプロット内容などの一時コンテンツを管理する．
+主なルート:
 
-`/api/content/itemlist` と `/api/content/item/{filename}` のエンドポイントは，UI コンポーネントがダッシュボード，プロット，cruise，その他のユーザーコンテンツを見つけるために使われます．
+```text
+GET    /api/content/itemlist
+GET    /api/content/item/{filename}
+GET    /api/content/filelist
+GET    /api/content/file/{filename}
+POST   /api/content/file/{filename}
+DELETE /api/content/file/{filename}
+```
+
+- `itemlist` は，拡張子が `.json`，`.yaml`，`.html`，`.py` の `sd_contents/*-*.*` ファイルを一覧にする．各エントリは `type`，`name`，`mtime`，`title`，`description`，`content_file`，`content_error`，`content_error_line` を持つ．`slowdash`，`slowplot`，`slowcruise` のアイテムについては，ファイルを解析してタイトル，説明，構文エラーを取得する．
+- `item/{filename}` はコンテンツを返す．デフォルトの `content_type=json` では JSON/YAML ファイルを解析して JSON として返し，それ以外の content type ではファイルをそのまま返す．静的ファイルの代わりに置かれた `.py` ファイル（たとえば `slowplot-XXX.py`）は，`ContentByPython` により別スレッドで実行され，その `_setup(app)` の戻り値がコンテンツとして使われる．`content_type=html` で名前に一致するファイルがない場合は，拡張子 `.py` と `.html` を補って探す．
+- `filelist` と `file/{filename}` は，Web UI からのファイル管理やアップロードに使われる単純なファイルアクセスを提供する．書き込み時には必要に応じてコンテンツディレクトリを作成し，ファイルのモードとグループは `system.file_mode` と `system.file_gid` に従う．既存のファイルは `overwrite=yes` の場合のみ上書きし，それ以外はステータス 202 を返す．
+- プロジェクトが secure に設定されていない場合，ファイルアクセスは `.json`，`.yaml`，`.html`，`.csv`，`.svg`，`.png`，`.jpg`，`.jpeg` に限られる．ファイル名は検査され，コンテンツディレクトリ直下のファイルにだけアクセスする．
+
+要求されたアイテムがコンテンツディレクトリ内のファイルでない場合，`ContentComponent` は `None` を返し，同じルートを提供する他のコンポーネント（`TaskComponent` や `UserModuleComponent`）がレスポンスマージを通じて応答できるようにします．UI は `/api/content/itemlist` と `/api/content/item/{filename}` を使って，ダッシュボード，プロット，cruise，HTML フォームなどのユーザーコンテンツを探し，読み込みます．
 
 ## `DataSourceComponent` と `DataSource`
 
@@ -435,11 +455,11 @@ GET  /api/content/item/{filename}
 GET  /api/content/file/{filename}
 ```
 
-- `task` / `tasks` 設定と `sd_contents/slowtask-*.py` からカタログを作る．設定の既定コマンドは `slowdash-task <file_path> --name=<name>` で，Mesh URL と JSON パラメータも渡される．`auto_start`（互換名 `auto_load`）に従って `subprocess.Popen` で起動する．
+- `task` / `tasks` 設定と `sd_contents/slowtask-*.py` からカタログを作る．設定で `file_path` を省略すると `sd_contents/slowtask-<name>.py` が使われる（名前が `@toolbox/` で始まる場合は Toolbox のスクリプト）．設定の既定コマンドは `slowdash-task <file_path> --name=<name>` で，Mesh URL と JSON パラメータも渡される．`auto_start`（互換名 `auto_load`）に従って `subprocess.Popen` で起動する．
 - `sd.task.spec.>`，`sd.task.exit.>`，`sd.task.heartbeat.>`，`sd.task.life_event.>` を購読し，`mesh_id` ごとの `TaskProxy` を管理する．`sd.task.control.introduce` でタスク仕様の再通知を要求するため，別途起動されたタスクも登録できる．
 - `TaskFunctionProxy` は通知された引数仕様に基づき RPC 引数を整える．`TaskVariableProxy` は `mesh.remote_node('<task>.<variable>')` を使って値を読む．
 - タスク制御の `action` は `start`，`stop`，`kill`，`purge`．`stop` は `<task>._sd_stop` RPC，`kill` はこのサーバーが保持する子プロセス，`purge` は終了通知による登録解除を扱う．
-- エクスポートされた制御ノードはチャンネルとなり，現在時刻を含むデータ要求でリモートから読まれる．タスクのコンテンツは `<task>._sd_get_content` RPC を通じて設定/コンテンツ API に公開される．
+- エクスポートされた制御ノードはチャンネルとなり，現在時刻を含むデータ要求でリモートから読まれる．タスクのコンテンツ（`@tasklet.content()` で生成されるもの）は `/api/content/itemlist` に追加され，`<task>._sd_get_content` RPC を通じて `/api/content/item/{filename}` と `/api/content/file/{filename}` から提供される．後方互換性のため，旧形式の `config/` で始まるコンテンツ名も受け付ける．
 
 `slowdash-task.py` はスクリプト内の `Tasklet` を探して実行します．見つからなければ `Tasklet(use_oldstyle_callbacks=True)` を作り，従来のコールバックを読み込みます．スクリプト読み込み時から標準入出力とログを Mesh に接続し，`RetainerAutocide` により親プロセス消失時の終了も扱います．
 
@@ -519,9 +539,9 @@ Content-Type: application/json
 
 ## `UserHtmlComponent`
 
-`sd_userhtml.py` は，ユーザー提供の HTML と関連コンテンツを配信します．また，ユーザー URL を内部の設定/コンテンツ API へリダイレクトまたはマッピングします．
+`sd_userhtml.py` は，プロジェクトの `userhtml` ディレクトリに置かれたユーザー提供の HTML ページを `/userhtml/` 以下で配信します．また，SlowJS を `/userhtml/slowjs` から使えるようにし，`/userhtml/api/*` を `/api/*` へリダイレクトし，`/userhtml/event/*` の SSE リクエストを `/event/*` へ転送するので，これらのページは相対 URL を使えます．
 
-これにより，プロジェクト固有の UI ページを，コアサーバーを変更することなく，プロジェクトの設定/コンテンツ領域に置けます．
+これにより，プロジェクト固有の UI ページを，コアサーバーを変更することなく，プロジェクトディレクトリに置けます．これらは独立したページであり，SlowDash のパネルに埋め込まれる `sd_contents` の HTML フォーム（`html-*.html`）とは別のものです．
 
 ## `WebMeshComponent`
 
@@ -636,7 +656,7 @@ GET /api/log
 その他のサーバーコンポーネントは次のとおりです．
 
 - `ConsoleComponent`: 従来のコンソールキャプチャ実装で，現在の `App` には組み込まれない．
-- `MiscApiComponent`: その他のユーティリティ API．
+- `MiscApiComponent`: `/api/config` 用の公開プロジェクトメタデータ，Slowlette のリクエスト統計，`/api/ping`，`/api/echo`，および他の API の結果を `/api/data` から読めるようにする `@api:<path>` データチャンネル．
 - `BlobStorage_File`: データソースが使う，ファイルベースの blob ストレージ．
 
 # プラグインアーキテクチャ
@@ -692,8 +712,9 @@ Slowlette dispatch -> component tree
     +-- MeshRegistryComponent: @registry:<key> values
     +-- UserModuleComponent: user hooks
     +-- WebMeshComponent: streamed-data cache merge response
-    +-- DataSourceComponent: stored data
     +-- TaskComponent: remote exported control nodes
+    +-- DataSourceComponent: stored data
+    +-- MiscApiComponent: @api:<path> values
     |
     v
 Slowlette response merge -> JSON response
@@ -701,7 +722,7 @@ Slowlette response merge -> JSON response
 
 `/api/data` の結果には，保存済みデータ，タスクのリモートノードの現在値，WebMesh の配信キャッシュ，レジストリ値が参加できます．`TaskComponent` と `WebMeshComponent` は，チャンネル名に `/` を含められるよう `/api/data/{*}` を使います．
 
-WebMesh のキャッシュ補完は，欠けているチャンネルの単一時刻データだけを対象にします．一方，`TaskComponent.DataMergerResponse` には，より新しい現在値を単一値や時系列の末尾へ追加する処理があります．この 2 つのマージ処理は同じではなく，最終的な応答はコンポーネントの組み込み順序にも依存します．
+WebMesh のキャッシュ補完は，欠けているチャンネルの単一時刻データだけを対象にします．`TaskComponent` は，要求された時間範囲が現在時刻を含む場合に限り，タスクのノードから読んだ現在値（"pull"）を返します．これは通常の dict の応答で，独自のマージ処理は持ちません．最終的な応答はコンポーネントの組み込み順序にも依存します．
 
 # 配信・現在値データのフロー
 
@@ -1022,7 +1043,7 @@ SlowDash のいくつかの挙動は，Slowlette の設計に直接依存して�
 
 ### 同一ルートに複数のハンドラが応答できる
 
-Slowlette は，アプリツリー内の一致するすべてのハンドラを意図的に呼び出します．このため，複数のコンポーネントが `/api/config`，`/api/channels`，`/api/data/{channels}` を提供できます．
+Slowlette は，アプリツリー内の一致するすべてのハンドラを意図的に呼び出します．このため，複数のコンポーネントが `/api/config`，`/api/content/itemlist`，`/api/channels`，`/api/data/{channels}` を提供できます．
 
 ### レスポンスのマージはアプリケーションモデルの一部である
 
@@ -1078,6 +1099,15 @@ HTTP request
 /api/config
   -> each component public_config()
   -> deep-merged JSON config
+```
+
+### コンテンツの読み取り
+
+```text
+/api/content/itemlist, /api/content/item/{filename}
+  -> ContentComponent: files in sd_contents (static or Python-generated)
+  -> TaskComponent / UserModuleComponent: generated content
+  -> merged item list / content
 ```
 
 ### 現在値データ

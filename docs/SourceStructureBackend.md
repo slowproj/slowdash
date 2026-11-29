@@ -18,11 +18,11 @@ Slowlette
     |
     v
 SlowDash server components
-    - project/config handling
+    - project configuration handling
     - data source API
     - user module API and Mesh task proxies
     - export API
-    - user HTML/content API
+    - content API (project `sd_contents` directory) and user HTML
     - SlowMQ, WebMesh (SSE), and Mesh registry
     |
     v
@@ -48,7 +48,7 @@ Key files:
 - `slowdash_wsgi.py` and `slowdash.cgi`: WSGI/CGI entry points.
 - `sd_project.py`: project discovery, YAML loading, environment/command substitution, public project metadata.
 - `sd_component.py`: base classes for components and plugin-backed components.
-- `sd_content.py`: `/api/content`, content file/content APIs, transient content support.
+- `sd_content.py`: `/api/content/*` routes: listing and loading content items (including Python-generated items), and listing, reading, uploading, and deleting files in the project `sd_contents` directory. This replaces `sd_config.py` of earlier versions.
 - `sd_datasource.py`: data source plugin base class and `/api/channels`, `/api/data`, `/api/blob` routes.
 - `sd_datasource_SQL.py`, `sd_datasource_TableStore.py`, `sd_dataschema.py`: common data-source helpers.
 - `sd_blobstorage.py`: blob storage helpers.
@@ -56,9 +56,9 @@ Key files:
 - `sd_usermodule.py`: in-process user module extension system.
 - `sd_task.py`: task catalog, process control, Mesh task discovery, and proxies for RPC, variables, and content.
 - `slowdash-task.py`: CLI that loads a task script and runs its `Tasklet` in a separate process.
-- `sd_userhtml.py`: user-provided HTML/content serving.
+- `sd_userhtml.py`: serving of user-provided HTML pages in the project `userhtml` directory.
 - `sd_console.py`: legacy console capture implementation (not included by the current `App`).
-- `sd_misc_api.py`: miscellaneous built-in API endpoints.
+- `sd_misc_api.py`: public project metadata for `/api/config`, and miscellaneous built-in API endpoints.
 - `sd_webmesh.py`: bridge between Mesh topics and browser SSE connections, plus streamed-data caching.
 - `sd_mesh_registry.py`: shared Mesh registry, latest pub/sub values, and log collection.
 - `sd_slowmq.py`: built-in websocket-based pub/sub component.
@@ -166,12 +166,19 @@ The normal startup sequence is:
 1. Parse command-line options.
 2. Create `App(project_dir=..., project_file=..., port=..., is_cgi=..., is_command=..., is_async=...)`.
 3. `App` creates a `Project`.
-4. `Project` finds the SlowDash system directory and project directory.
-5. `Project` loads `slowdash.yaml` (or `SlowdashProject.yaml`), or creates an initial config from environment variables when configured that way.
+4. `Project` finds the SlowDash system directory and project directory, and sets the contents directory (`project.contents_dir`) to `sd_contents` under the project directory.
+5. `Project` loads `slowdash.yaml`, or creates an initial config from environment variables when configured that way.
 6. `App` changes the process working directory to the project directory when available.
-7. `App` adds the system plugin directory, project directory, and project `sd_contents` directory to `sys.path`.
+7. `App` adds the system plugin directory, project directory, and project contents directory to `sys.path`.
 8. `App` includes all built-in components into its Slowlette router.
 9. The app is run as ASGI, WSGI, CGI, or command-line internal request depending on the selected mode.
+
+For backward compatibility, the old file and directory names are still accepted with a deprecation warning:
+
+| Current | Old (deprecated) |
+|---|---|
+| Project file `slowdash.yaml` | `SlowdashProject.yaml` |
+| Contents directory `sd_contents` | `config` (used only if `sd_contents` does not exist) |
 
 ## Component include order
 
@@ -182,18 +189,19 @@ SlowMQComponent
 MeshRegistryComponent
 UserModuleComponent
 WebMeshComponent
+TaskComponent
 DataSourceComponent
 UserHtmlComponent
 ExportComponent
-ConfigComponent
+ContentComponent
 MiscApiComponent
-TaskComponent
 ```
 
 This order matters because Slowlette merges matching responses from bottom to top.
 
 - `WebMeshComponent` precedes `DataSourceComponent` so it can fill channels missing from other responses using its cache.
-- `UserModuleComponent` is before data sources, but `TaskComponent` is last; the old ordering assumptions for in-process tasks no longer apply.
+- `UserModuleComponent` and `TaskComponent` are placed before `DataSourceComponent`; user modules and tasks might create the database that a data source reads.
+- `ContentComponent` (formerly `ConfigComponent`) and `MiscApiComponent` are placed at the end.
 - `ConsoleComponent` is not included. Task standard I/O and logging use `MeshStdio` and `MeshLogHandler`.
 
 `MeshRegistryComponent`, `WebMeshComponent`, and `TaskComponent` connect to Mesh during `post_startup`. In ASGI, this event runs after `lifespan.startup.complete` has been sent, allowing connections to the built-in SlowMQ WebSocket service. Mesh-based operation requires a valid `project.mesh_url` and a running transport. WebMesh startup is gated by `app.is_async`.
@@ -276,6 +284,7 @@ Default merge behavior in `Response.merge_response()`:
 SlowDash relies on this for aggregate endpoints:
 
 - `/api/config` is assembled from multiple component `public_config()` responses.
+- `/api/content/itemlist` combines items from the `sd_contents` directory, user modules, and Mesh tasks.
 - `/api/channels` can combine channels from multiple sources.
 - `/api/data/{channels}` can merge data-source results with current-data caches.
 
@@ -309,7 +318,7 @@ After loading:
 - `authentication.key` becomes `project.auth_list`.
 - `system.our_security_is_perfect` controls `project.is_secure`.
 
-`MiscComponent` exposes public project metadata through `/api/config`, but avoids publishing raw project configuration because it can contain secrets.
+`MiscApiComponent` exposes public project metadata (SlowDash version, project name and title, server URL, runtime flags, and `style`) through `/api/config`, but avoids publishing raw project configuration because it can contain secrets.
 
 `project.mesh_url` comes from `slowdash_project.mesh.url`. If it is absent and a server port is available, it defaults to `slowmq://{hostname}:{port}`. `Mesh.connect()` can select NATS, MQTT, Redis, and RabbitMQ transports as well as SlowMQ. A `Mesh` without a URL uses local pub/sub.
 
@@ -336,14 +345,25 @@ When the app is not async, `_NoAsync` plugin files are preferred when available.
 
 ## `ContentComponent`
 
-Main responsibilities:
+`sd_content.py` (formerly `sd_config.py` with `ConfigComponent`) manages the files in the project contents directory, `project.contents_dir` (normally `PROJECT_DIR/sd_contents`). Content files are named `TYPE-NAME.EXT`, such as `slowplot-Overview.json`, `slowcruise-Main.yaml`, and `html-Control.html`.
 
-- Expose `/api/content`.
-- List and load project `sd_contents/*-*.*` content.
-- Serve contents files when allowed.
-- Manage transient content, such as generated plot content.
+Main routes:
 
-The `/api/content/itemlist` and `/api/content/item/{filename}` endpoints are used by UI components to discover dashboards, plots, cruises, and other user content.
+```text
+GET    /api/content/itemlist
+GET    /api/content/item/{filename}
+GET    /api/content/filelist
+GET    /api/content/file/{filename}
+POST   /api/content/file/{filename}
+DELETE /api/content/file/{filename}
+```
+
+- `itemlist` lists `sd_contents/*-*.*` files with the extension `.json`, `.yaml`, `.html`, or `.py`. Each entry has `type`, `name`, `mtime`, `title`, `description`, `content_file`, `content_error`, and `content_error_line`. For `slowdash`, `slowplot`, and `slowcruise` items, the file is parsed to obtain the title, description, and syntax errors.
+- `item/{filename}` returns the content. With the default `content_type=json`, JSON/YAML files are parsed and returned as JSON; with other content types, the raw file is returned. A `.py` file used in place of a static file (for example, `slowplot-XXX.py`) is executed by `ContentByPython` in a separate thread, and the return value of its `_setup(app)` is used as the content. For `content_type=html`, if no file matches the name, the `.py` and `.html` extensions are tried.
+- `filelist` and `file/{filename}` provide plain file access, used for file management and uploads from the web UI. Writing creates the contents directory if needed, and file modes and groups follow `system.file_mode` and `system.file_gid`. An existing file is overwritten only with `overwrite=yes`; otherwise status 202 is returned.
+- Unless the project is marked secure, file access is limited to `.json`, `.yaml`, `.html`, `.csv`, `.svg`, `.png`, `.jpg`, and `.jpeg`. File names are sanity-checked so that only files directly under the contents directory are accessed.
+
+When a requested item is not a file in the contents directory, `ContentComponent` returns `None`, so that the same route provided by other components (`TaskComponent` and `UserModuleComponent`) can answer through response merging. The UI uses `/api/content/itemlist` and `/api/content/item/{filename}` to discover and load dashboards, plots, cruises, HTML forms, and other user content.
 
 ## `DataSourceComponent` and `DataSource`
 
@@ -435,11 +455,11 @@ GET  /api/content/item/{filename}
 GET  /api/content/file/{filename}
 ```
 
-- Builds a catalog from `task` / `tasks` configuration and `sd_contents/slowtask-*.py`. The default configured command is `slowdash-task <file_path> --name=<name>`, with the Mesh URL and JSON parameters added. `auto_start` (or the compatibility name `auto_load`) launches tasks using `subprocess.Popen`.
+- Builds a catalog from `task` / `tasks` configuration and `sd_contents/slowtask-*.py`. If `file_path` is omitted in the configuration, `sd_contents/slowtask-<name>.py` is used (or the Toolbox script for names starting with `@toolbox/`). The default configured command is `slowdash-task <file_path> --name=<name>`, with the Mesh URL and JSON parameters added. `auto_start` (or the compatibility name `auto_load`) launches tasks using `subprocess.Popen`.
 - Subscribes to `sd.task.spec.>`, `sd.task.exit.>`, `sd.task.heartbeat.>`, and `sd.task.life_event.>` and maintains `TaskProxy` objects by `mesh_id`. Publishing `sd.task.control.introduce` requests task specifications, so independently launched tasks can also register.
 - `TaskFunctionProxy` prepares RPC arguments using the advertised argument specification. `TaskVariableProxy` reads values with `mesh.remote_node('<task>.<variable>')`.
 - Task-control actions are `start`, `stop`, `kill`, and `purge`. `stop` calls the `<task>._sd_stop` RPC; `kill` acts on child processes tracked by this server; `purge` publishes exit notifications to remove registrations.
-- Exported control nodes become channels and are read remotely for data requests covering the current time. Task content is exposed through configuration/content APIs using the `<task>._sd_get_content` RPC.
+- Exported control nodes become channels and are read remotely for data requests covering the current time. Task content (generated by `@tasklet.content()`) is added to `/api/content/itemlist` and served through `/api/content/item/{filename}` and `/api/content/file/{filename}`, using the `<task>._sd_get_content` RPC. Content names with the old `config/` prefix are accepted for backward compatibility.
 
 `slowdash-task.py` finds and runs a `Tasklet` in the script. If none is present, it creates `Tasklet(use_oldstyle_callbacks=True)` to load legacy callbacks. It connects standard I/O and logging to Mesh from script-loading time and uses `RetainerAutocide` to handle parent-process death.
 
@@ -519,9 +539,9 @@ The command name is a JSON key; other fields supply arguments. For inclusion in 
 
 ## `UserHtmlComponent`
 
-`sd_userhtml.py` serves user-provided HTML and related content. It also redirects or maps user URLs to internal content/item APIs.
+`sd_userhtml.py` serves user-provided HTML pages placed in the project `userhtml` directory under `/userhtml/`. It also makes SlowJS available at `/userhtml/slowjs`, redirects `/userhtml/api/*` to `/api/*`, and forwards `/userhtml/event/*` SSE requests to `/event/*`, so that these pages can use relative URLs.
 
-This lets project-specific UI pages live in the project configuration/content area without changing the core server.
+This lets project-specific UI pages live in the project directory without changing the core server. These are standalone pages, distinct from the HTML forms (`html-*.html`) in `sd_contents` that are embedded in SlowDash panels.
 
 ## `WebMeshComponent`
 
@@ -636,7 +656,7 @@ Use `await` for these asynchronous calls. Revisions detect conflicts within the 
 Other server components include:
 
 - `ConsoleComponent`: legacy console capture implementation, currently not included by `App`.
-- `MiscApiComponent`: miscellaneous utility APIs.
+- `MiscApiComponent`: public project metadata for `/api/config`, Slowlette request statistics, `/api/ping`, `/api/echo`, and `@api:<path>` data channels that expose other API results through `/api/data`.
 - `BlobStorage_File`: file-backed blob storage used by data sources.
 
 # Plugin Architecture
@@ -692,8 +712,9 @@ Slowlette dispatch -> component tree
     +-- MeshRegistryComponent: @registry:<key> values
     +-- UserModuleComponent: user hooks
     +-- WebMeshComponent: streamed-data cache merge response
-    +-- DataSourceComponent: stored data
     +-- TaskComponent: remote exported control nodes
+    +-- DataSourceComponent: stored data
+    +-- MiscApiComponent: @api:<path> values
     |
     v
 Slowlette response merge -> JSON response
@@ -701,7 +722,7 @@ Slowlette response merge -> JSON response
 
 The `/api/data` response can involve stored data, current values from remote task nodes, WebMesh's streamed-data cache, and registry values. `TaskComponent` and `WebMeshComponent` use `/api/data/{*}` to allow `/` in channel names.
 
-WebMesh only fills missing channels with cached single-timestamp records. Separately, `TaskComponent.DataMergerResponse` can append a newer current value to a scalar or the end of a time series. These are distinct merge implementations, and the final response also depends on component include order.
+WebMesh only fills missing channels with cached single-timestamp records. `TaskComponent` returns a current value read from the task node ("pull") only when the requested time range includes the current time; it is an ordinary dict response, not a custom merge response. The final response also depends on component include order.
 
 # Publish and Current-Data Flow
 
@@ -1022,7 +1043,7 @@ Several SlowDash behaviors depend directly on Slowlette's design:
 
 ### Multiple handlers can answer the same route
 
-Slowlette intentionally calls all matching handlers in the app tree. This is why many components can provide `/api/config`, `/api/channels`, or `/api/data/{channels}`.
+Slowlette intentionally calls all matching handlers in the app tree. This is why many components can provide `/api/config`, `/api/content/itemlist`, `/api/channels`, or `/api/data/{channels}`.
 
 ### Response merging is part of the application model
 
@@ -1078,6 +1099,15 @@ HTTP request
 /api/config
   -> each component public_config()
   -> deep-merged JSON config
+```
+
+### Content read
+
+```text
+/api/content/itemlist, /api/content/item/{filename}
+  -> ContentComponent: files in sd_contents (static or Python-generated)
+  -> TaskComponent / UserModuleComponent: generated content
+  -> merged item list / content
 ```
 
 ### Current data

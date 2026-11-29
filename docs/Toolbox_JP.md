@@ -7,7 +7,7 @@ Slow Task および User Module の Python スクリプトは，Toolbox に入�
 SlowDash パッケージには，すでにいくつかの汎用の Slow Task スクリプトが含まれています．
 
 Toolbox にあるスクリプトを使用するには，`slowdash.yaml` の `task` エントリで，タスク名の前に `@toolbox/` を付加します．
-その他は，プロジェクトディレクトリの `config` にあるスクリプトと同様の振る舞いになります．
+その他は，プロジェクトディレクトリの `sd_contents` にあるスクリプトと同様の振る舞いになります．
 
 以下は，Toolbox にある `data_request_redis` という Slow Task を使用する例です．
 
