@@ -17,6 +17,13 @@ class Project:
         
         if self.port is not None:
             self.hostname = socket.gethostname()
+            if '.' not in self.hostname: # not FQDN
+                try:
+                    fqdn = socket.getfqdn(self.hostname)
+                    if '.' in fqdn and not fqdn.startswith('localhost'):
+                        self.hostname = fqdn
+                except Exception:
+                    pass
             self.server_url = f'http://{self.hostname}:{self.port}'
         else:
             self.server_url = None
@@ -163,6 +170,7 @@ class Project:
         if self.mesh_url is None:
             if self.port is not None:
                 self.mesh_url = f'slowmq://{self.hostname}:{self.port}'
+        print(f'Mesh URL: {self.mesh_url}')
             
 
             

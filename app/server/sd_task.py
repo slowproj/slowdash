@@ -494,7 +494,7 @@ class TaskComponent(Component):
                         
             self._task_catalog[task_name] = {
                 'name': task_name,
-                'file_path': file_path,
+                'file_path': shlex.quote(file_path),   # shlex for spaces in file_path
                 'command': command,
                 'host': host,
                 'auto_start': node.get('auto_start', node.get('auto_load', False)),
@@ -511,7 +511,7 @@ class TaskComponent(Component):
                     command += f' --mesh={self.project.mesh_url}'
                 self._task_catalog[task_name] = {
                     'name': task_name,
-                    'file_path': f'{self.project.contents_dir}/slowtask-{file_name}.py',
+                    'file_path': shlex.quote(f'{self.project.contents_dir}/slowtask-{file_name}.py'),
                     'command': command,
                     'host': None,
                     'auto_start': False,
@@ -963,6 +963,7 @@ def run_command(command:str, host:str=None, cwd=None, **kwargs):
 
     remote_command = [
         'ssh', host,
+        '-o', 'BatchMode=yes',   # do not block on password prompt
         f'cd {shlex.quote(cwd)} && exec env PYTHONUNBUFFERED=1 {command}'
     ]
 
