@@ -512,7 +512,7 @@ Estimates for a 1-second channel (a DB holding 2 years, 6 billion rows; Apple M4
 | `replace_channel()` (past `valid_from`) | about 50,000 rows/s  | 43 to 53 s           | about 10 min (estimated) |
 | `merge_channel()`                       | about 150,000 rows/s | 17 s                 | about 4 min (estimated)  |
 
- - Writes arriving meanwhile wait, and are written after it finishes. Nothing was lost in the test. The slowtask, however, sends a message that waits more than 15 seconds to the spool (see [How the slowtask works](#how-the-slowtask-works)).
+ - Writes arriving meanwhile wait, and are written after it finishes. Nothing was lost in the test. The slowtask, however, sends a message that waits more than 15 seconds to the spool, and also the messages of the next 30 seconds (see [How the slowtask works](#how-the-slowtask-works)).
  - A lot of WAL is also written (about 13 GB for 30 days with `replace_channel()`).
  - `drop_channel()` was not measured; it moves the rows to `rejections`, so it takes as long as `replace_channel()` or longer.
  - Do large moves when the DAQ can be stopped.
@@ -858,10 +858,14 @@ A message not in the form of a `DataPacket` (e.g. `{"env.temp": 24.2}`; it shoul
 
 Rejected records are (for now) written to the log of the slowtask (they are also kept in `rejections` in the DB).
 
+The slowtask receives the messages without waiting for the DB, and writes them to the DB from a queue.
+If receiving waited for the DB, the SlowMQ connection would be dropped by its keepalive, and the messages sent until the slowtask subscribes again would be lost.
 If a message cannot be written (the DB is down, etc.), it is appended to the `spool` file as JSON Lines.
 If the DB host does not answer, connecting gives up after 5 seconds. A write waiting more than 15 seconds for the answer (including while writes are blocked by `replace_channel()` etc.) also goes to the spool.
+After a failed write, the messages in the queue and those received in the next 30 seconds go to the spool without trying the DB. When more than 1000 messages wait for the DB (a slow DB), new messages also go to the spool.
+When the slowtask stops, the messages left in the queue are written to the spool. The queue is only in memory: if the process of the slowtask is killed, the messages in it are lost.
 The channel page shows when there is a spool.
-Values without `t` get the receive time as `ts` when written to the spool (otherwise they would be stored with the replay time).
+Values without `t` get the receive time as `ts` (otherwise they would be stored with the time of writing to the DB, which is later after waiting in the queue, or at a replay of the spool).
 After the DB recovers, replay them with:
 ```bash
 python3 utils/replay_spool.py postgresql://kl_writer:PASSWORD@localhost:15432/kldb kl_pg_store-spool.jsonl
@@ -869,6 +873,7 @@ python3 utils/replay_spool.py postgresql://kl_writer:PASSWORD@localhost:15432/kl
 The slowtask can keep appending to the spool during a replay. Messages that fail to replay are put back into the spool.
 The appends of the slowtask and the start of a replay (the rename of the spool) are serialized by a file lock (`flock`) on `<spool>.lock`, so messages appended during a replay are not lost. The lock works on local filesystems (including docker bind mounts). Do not put the spool on NFS.
 Every write to the spool (including putting back the messages that failed to replay) is `fsync`ed before going on, so it survives a power loss.
+A failed write (a full disk, etc.) leaves no partial line in the spool. If the slowtask cannot write to the spool, it writes the messages to its log (`CRITICAL`), one spool line each; copy those lines into the spool to replay them.
 Files left by an interrupted replay (`<spool>.replaying-*`) are processed first by the next replay.
 Replaying the same data more than once only rejects them as `duplicate`; nothing is stored twice.
 Each line of the spool is exactly an input of `insert_records()` (a JSON array of records), so it can be edited directly before replaying if needed. Lines the DB does not accept stay in the spool.

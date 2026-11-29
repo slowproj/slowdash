@@ -512,7 +512,7 @@ channelの期間は重ならないので, 同じnameで同じ `ts` の行が2つ
 | `replace_channel()` (過去の `valid_from`)  | 約5万行/秒   | 43 ~ 53 秒       | 約10分 (見込み)  |
 | `merge_channel()`                          | 約15万行/秒  | 17 秒            | 約4分 (見込み)   |
 
- - 止まっている間の書き込みは待たされ, 終わった後に書き込まれます. 試験では失われませんでした. ただしslowtaskは, 15秒を超えて待たされたmessageをspoolに回します (後述の[slowtaskの動作](#slowtaskの動作)).
+ - 止まっている間の書き込みは待たされ, 終わった後に書き込まれます. ただしこのslowtaskは, 15秒を超えて待たされたmessageと, その後30秒間のmessageをspoolに回します (後述の[slowtaskの動作](#slowtaskの動作)).
  - WALも多く出ます (`replace_channel()` の30日分で 約13 GB).
  - `drop_channel()` は測っていませんが, 行を `rejections` に移すので, `replace_channel()` と同じかそれ以上かかります.
  - 大きな移動は, DAQを止められる時に行ってください.
@@ -858,10 +858,14 @@ fieldの値が `t` と同じ長さの配列でない場合 (`"unit": "degC"` な
 
 拒否されたrecordは, (とりあえず今は) slowtaskのlogに出力します (DBの `rejections` にも保存されています).
 
+slowtaskは, DBへの書き込みを待たずにmessageを受け取り, queueからDBに書き込みます.
+受け取りがDBを待つと, SlowMQの接続がkeepaliveで切られ, 購読し直すまでに送られたmessageが失われるためです.
 DBに書き込めなかった場合 (DBの停止など), messageを `spool` に指定したファイルにJSON Linesで追記します.
 DBのhostが応答しない場合は, 接続を5秒で諦めます. 応答を待つ15秒 (`replace_channel()` などで書き込みが止まっている間を含む) を過ぎた場合も, spoolに書きます.
+書き込みに失敗すると, queueに残っているmessageと, その後30秒間に受け取ったmessageは, DBを試さずにspoolに書きます. DBが遅く, 書き込みを待つmessageが1000を超えた場合も, 新しいmessageはspoolに書きます.
+slowtaskが止まる時, queueに残っているmessageはspoolに書きます. queueはmemory上にだけあるので, slowtaskのprocessが強制終了されると, その中のmessageは失われます.
 spoolがあることは, channelのページに表示されます.
-`t` の無い値は, spoolに書く時に受信時刻を `ts` として補います (補わないと, 再投入した時刻で保存されるためです).
+`t` の無い値は, 受信時刻を `ts` として補います (補わないと, DBに書いた時刻で保存され, queueで待った場合や, spoolから再投入した場合に遅れるためです).
 DBの復旧後, 以下で再投入します.
 ```bash
 python3 utils/replay_spool.py postgresql://kl_writer:PASSWORD@localhost:15432/kldb kl_pg_store-spool.jsonl
@@ -869,6 +873,7 @@ python3 utils/replay_spool.py postgresql://kl_writer:PASSWORD@localhost:15432/kl
 再投入中もslowtaskはspoolへの追記を続けられます. 再投入に失敗したmessageはspoolに戻されます.
 slowtaskの追記と再投入の開始 (spoolのrename) は, `<spool>.lock` のファイルのロック (`flock`) で順番に行うので, 再投入の途中に追記されたmessageも失われません. このロックはlocalのfilesystem (dockerのbind mountを含む) で効きます. NFS上にspoolを置かないでください.
 spoolへの書き込み (再投入に失敗したmessageを戻す時も) は, `fsync` してから次に進むので, 電源断でも失われません.
+書き込みに失敗しても (diskが一杯など), spoolに途中までの行は残りません. slowtaskがspoolに書けない場合は, messageをspoolの1行ずつの形でlogに (`CRITICAL` で) 出力します. その行をspoolにコピーすれば再投入できます.
 再投入が途中で止まった場合に残るファイル (`<spool>.replaying-*`) は, 次の再投入で先に処理されます.
 同じデータを重複して再投入しても, `duplicate` として拒否されるだけで, 二重には保存されません.
 spoolの1行は `insert_records()` の入力そのもの (recordのJSON配列) なので, 必要なら直接編集してから再投入できます. DBが受け付けない行は, spoolに残り続けます.

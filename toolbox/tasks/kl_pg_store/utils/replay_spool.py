@@ -60,10 +60,17 @@ def append_spool(spool, lines):
     with open(spool + '.lock', 'a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         created = not os.path.exists(spool)
-        with open(spool, 'a') as out:
-            out.writelines(line + '\n' for line in lines)
-            out.flush()
-            os.fsync(out.fileno())
+        with open(spool, 'ab', buffering=0) as out:
+            end = out.seek(0, os.SEEK_END)
+            try:
+                data = ''.join(line + '\n' for line in lines).encode()
+                while len(data) > 0:
+                    data = data[out.write(data):]
+                os.fsync(out.fileno())
+            except OSError:
+                # no partial line (e.g. on a full disk): it would also break the next line appended
+                out.truncate(end)
+                raise
         if created:
             fd = os.open(os.path.dirname(os.path.abspath(spool)), os.O_RDONLY)
             try:
