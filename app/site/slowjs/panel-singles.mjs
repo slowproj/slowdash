@@ -33,7 +33,7 @@ class SingleDisplayItem {
         this.elem = this.configure_this(config).appendTo(this.parent);
 
         this.currentDataTime = -1;
-        this.update_this(null, null, '---', '---');
+        this.update_this(null, null, '---', '---', '');
 
         if (this.config.channel) {
             this.metric = Transformer.decompose(this.config.channel);
@@ -69,22 +69,16 @@ class SingleDisplayItem {
         }
         this.currentDataTime = time;
         
-        let time_text = (new JGDateTime(time)).asString(this.panelConfig.time_format || '%b %d, %H:%M:%S %Z');
-        let value_text;
-        if (value === null) {
-            value_text = '---';
+        const time_text = (new JGDateTime(time)).asString(this.panelConfig.time_format || '%b %d, %H:%M:%S %Z');
+        let value_text = value;
+        if (this.text_transformer) {
+            value_text = this.text_transformer.apply(value_text);
         }
-        else if (this.config.format) {
-            value_text = $.sprintf(this.config.format, value);
-        }
-        else if (this.text_transformer) {
-            value_text = this.text_transformer.apply(value);
-        }
-        else {
-            value_text = value;
+        if (this.config.format) {
+            value_text = $.sprintf(this.config.format, value_text);
         }
         
-        this.update_this(time, value, time_text, value_text);
+        this.update_this(time, value, time_text, value_text, this.config.unit??'');
     }
 };
 
@@ -113,7 +107,7 @@ class SquareItem extends SingleDisplayItem {
               <tr><td>Channel</td><td><input list="sd-numeric-datalist"></td></tr>
               <tr><td>Label</td><td><input placeholder="auto"></td></tr>
               <tr><td>Text Transform</td><td><input placeholder="ex) gt(0.5)->replace(true,'ON')->replace(false,'OFF')"></td></tr>
-              <tr><td>Text Format</td><td><input placeholder="%f"></td></tr>
+              <tr><td>Text Display</td><td>Format: <input placeholder="%f">, Unit: <input></td></tr>
               <tr><td>Gauge</td><td>min: <input type="number" step="any">, max: <input type="number" step="any"></td></tr>
               <tr><td>Ranges</td><td>[1] min: <input type="number" step="any">, max: <input type="number" step="any"></td></tr>
               <tr><td></td><td>[2] min: <input type="number" step="any">, max: <input type="number" step="any"></td></tr>
@@ -126,7 +120,8 @@ class SquareItem extends SingleDisplayItem {
         bindInput(this.config, 'channel', div.find('input').at(k++).css('width', '20em'));
         bindInput(this.config, 'label', div.find('input').at(k++).css('width', '20em'));
         bindInput(this.config, 'text_transform', div.find('input').at(k++).css('width', '20em'));
-        bindInput(this.config, 'format', div.find('input').at(k++).css('width', '8em'));
+        bindInput(this.config, 'format', div.find('input').at(k++).css('width', '5em'));
+        bindInput(this.config, 'unit', div.find('input').at(k++).css('width', '7em'));
         bindInput(this.config.gauge, 'min', div.find('input').at(k++).css('width', '5em'));
         bindInput(this.config.gauge, 'max', div.find('input').at(k++).css('width', '5em'));
         bindInput(this.config.ranges.normal, 'min', div.find('input').at(k++).css('width', '5em'));
@@ -151,14 +146,20 @@ class SquareItem extends SingleDisplayItem {
             "font-size": 10,
             'dy': '0.75em',  // instead of dominant-baseline: hanging
         });
-        this.value_label = $('<text>', 'svg').appendTo(g).text('---').attr({
+        this.text_label = $('<text>', 'svg').appendTo(g).attr({
             "x": 10, "y": 35,
             "fill": this.panelConfig.color.base,
             "fill-opacity": this.panelConfig.color?.value_opacity ?? 1.0,
-            "font-size": 18,
             "font-weight": 'bold',
             'text-anchor': 'begin',
             'dy': '0.75em',  // instead of dominant-baseline: hanging
+        });
+        this.value_label = $('<tspan>', 'svg').appendTo(this.text_label).text('---').attr({
+            "font-size": 18,
+        });
+        this.unit_label = $('<tspan>', 'svg').appendTo(this.text_label).attr({
+            "font-size": 12,
+            "dx": 5,
         });
         this.time_label = $('<text>', 'svg').appendTo(g).text('---').attr({
             "x": 10, "y": 90,
@@ -231,8 +232,9 @@ class SquareItem extends SingleDisplayItem {
     }
 
     
-    update_this(time, value, time_text, value_text) {
+    update_this(time, value, time_text, value_text, unit_text) {
         this.value_label.text(value_text);
+        this.unit_label.text(unit_text);
         this.time_label.text(time_text);
         if (value === null) {
             if (this.gauge) {
@@ -535,7 +537,7 @@ export class SinglesPanel extends Panel {
         bindInput(this.config.margin, 'left', panelDiv.find('input').at(k++).css('width', '3em'));
         bindInput(this.config.grid, 'rows', panelDiv.find('input').at(k++).css('width', '5em'));
         bindInput(this.config.grid, 'columns', panelDiv.find('input').at(k++).css('width', '5em'));
-        bindInput(this.config, 'time_format', div.find('input').at(k++).css('width', '10em'));
+        bindInput(this.config, 'time_format', div.find('input').at(k++).css('width', '7em'));
         bindInput(this.config.color, 'base', panelDiv.find('input').at(k++));
         bindInput(this.config.color, 'normal', div.find('input').at(k++));
         bindInput(this.config.color, 'warn', div.find('input').at(k++));

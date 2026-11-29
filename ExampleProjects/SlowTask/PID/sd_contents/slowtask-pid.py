@@ -80,14 +80,14 @@ def html_control():
       <form name="pid_control">
         <table>
           <tr><th>PID Setpoint</th>
-            <td><input type="number" name="setpoint" step="any" value="0" style="width:8em"></td>
+            <td><input type="number" name="setpoint" step="any" value="0" style="width:8em"> K</td>
             <td>
               <button name="pid.start()">Set</button>
               <button name="pid.stop()" sd-enabled="pid_status['running']">Stop</button>
             </td>
           </tr>
           <tr><th>Manual Output</th>
-            <td><input type="number" name="output" step="any" value="0" style="width:8em"></td>
+            <td><input type="number" name="output" step="any" value="0" style="width:8em"> mA</td>
             <td><button name="pid.set_output()">Set</button></td>
           </tr>
         </table>
