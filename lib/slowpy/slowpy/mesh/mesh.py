@@ -77,6 +77,7 @@ class Mesh:
         self._name = name
         self._mesh_id = None
         self._is_running = False
+        self._event_loop = None   # main event loop; used to schedule coroutines from worker threads
         
         self._rpc_count = 0
         self._reply_queues = {}  # CorrelationID(str) -> asyncio.Queue
@@ -84,6 +85,7 @@ class Mesh:
         self._max_rpc_parallel_tasks = 100
         
         self._callback_tasks = set()
+        self._background_tasks = set()
         self._subscription_callbacks = [] # tuple(topic:str, func:Callable)
         self._function_table = {  # FunctionName:str -> func:CallbackFunction
             '_sd_node_call': CallbackFunction(self._handle_node_call, '_sd_node_call')
@@ -207,6 +209,8 @@ class Mesh:
         - The created tasks can be stopped by aio_stop().
         """
         
+        self._event_loop = asyncio.get_running_loop()
+        
         if self._mesh_id is None:
             logging.info('Mesh: Local loopback mesh is used')
             return
@@ -273,9 +277,47 @@ class Mesh:
     def publish(self, packet:MeshPacket, /) -> None: ...
     def publish(self, target, value=None, *, headers:dict|None=None):
         '''no-async direct publish; this needs an eventloop somewhere
+        - can be called from the event loop thread or from a worker thread (e.g., sync RPC callbacks)
         '''
-        loop = asyncio.get_running_loop()
-        loop.create_task(self.aio_publish(target, value, headers=headers))
+        self.schedule_coroutine(self.aio_publish(target, value, headers=headers))
+
+
+    def schedule_coroutine(self, coro):
+        '''schedules a coroutine without waiting (fire and forget)
+        - On the event-loop thread: scheduled as a task on the running loop.
+        - On a worker thread (e.g., sync RPC callbacks run by asyncio.to_thread()):
+          scheduled on the Mesh main loop by run_coroutine_threadsafe().
+        '''
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = None
+            
+        if loop is not None:
+            task = loop.create_task(coro)
+            self._background_tasks.add(task)   # keep a reference until done
+            task.add_done_callback(self._on_background_task_done)
+            return
+        
+        main_loop = self._event_loop
+        if main_loop is None or main_loop.is_closed() or not main_loop.is_running():
+            coro.close()
+            raise RuntimeError('Mesh: no running event loop to schedule the coroutine (Mesh not started?)')
+        
+        future = asyncio.run_coroutine_threadsafe(coro, main_loop)
+        future.add_done_callback(self._on_background_task_done)
+
+        
+    def _on_background_task_done(self, task):
+        self._background_tasks.discard(task)
+        try:
+            if task.cancelled():
+                return
+            e = task.exception()
+        except BaseException:
+            return
+        if e is not None:
+            logging.error(f'Mesh: error in background task: {e}')
 
     
     async def aio_subscribe(self, topic:str, func):
@@ -587,6 +629,8 @@ class Mesh:
         
     async def _execute_rpc_function(self, func, args, kwargs):
         try:
+            if self._event_loop is None:
+                self._event_loop = asyncio.get_running_loop()
             if inspect.iscoroutinefunction(func.func):
                 result = func.func(*args, **kwargs)
             else:

@@ -71,8 +71,14 @@ class ControlSystem(spc.ControlNode):
     
     @classmethod
     def stream(cls, name:str, value):  # needs a loop somewhere: e.g., running from Tasklet etc.
-        loop = asyncio.get_running_loop()
-        loop.create_task(cls.aio_publish(value, name=name))
+        # This can be called from a worker thread (sync RPC callbacks are run by asyncio.to_thread()),
+        # where there is no running event loop; Mesh.schedule_coroutine() takes care of it.
+        if cls._tasklet is None:
+            if not cls._mesh_error_shown:
+                logging.error('ControlSysten: Tasklet not attached (stream)')
+                cls._mesh_error_shown = True
+            return
+        cls._tasklet.mesh.schedule_coroutine(cls.aio_publish(value, name=name))
 
     
     # keep this for backwards compatibility...
