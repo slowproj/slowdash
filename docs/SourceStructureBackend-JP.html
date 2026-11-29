@@ -733,8 +733,10 @@ GET  /api/content/file/{filename}</code></pre>
 <code>slowdash-task &lt;file_path&gt; --name=&lt;name&gt;</code>
 で，Mesh URL と JSON
 パラメータも渡される．<code>auto_start</code>（互換名
-<code>auto_load</code>）に従って <code>subprocess.Popen</code>
-で起動する．</li>
+<code>auto_load</code>）が指定されたタスクは起動時に開始される．タスクは
+<code>subprocess.Popen</code> により，ローカルで，または
+<code>host</code> が指定されていればリモートホスト上で <code>ssh</code>
+を通じて起動される（後述）．</li>
 <li><code>sd.task.spec.&gt;</code>，<code>sd.task.exit.&gt;</code>，<code>sd.task.heartbeat.&gt;</code>，<code>sd.task.life_event.&gt;</code>
 を購読し，<code>mesh_id</code> ごとの <code>TaskProxy</code>
 を管理する．<code>sd.task.control.introduce</code>
@@ -746,7 +748,8 @@ GET  /api/content/file/{filename}</code></pre>
 <li>タスク制御の <code>action</code> は
 <code>start</code>，<code>stop</code>，<code>kill</code>，<code>purge</code>．<code>stop</code>
 は <code>&lt;task&gt;._sd_stop</code> RPC，<code>kill</code>
-はこのサーバーが保持する子プロセス，<code>purge</code>
+はこのサーバーが保持する子プロセス（リモートのタスクではローカルの
+<code>ssh</code> プロセス），<code>purge</code>
 は終了通知による登録解除を扱う．</li>
 <li>エクスポートされた制御ノードはチャンネルとなり，現在時刻を含むデータ要求でリモートから読まれる．タスクのコンテンツ（<code>@tasklet.content()</code>
 で生成されるもの）は <code>/api/content/itemlist</code>
@@ -841,6 +844,82 @@ Content-Type: application/json
 のキーで指定し，残りのフィールドを引数にします．タスク仕様への掲載には，引数を
 <code>int</code>，<code>float</code>，<code>str</code>，<code>bool</code>
 で注釈するか，これらの型を推定できる既定値を使います．実装は仕様の作成とサーバー側の型変換にこれらの情報を利用します．</p>
+<h3 id="ssh-によるリモート実行">ssh によるリモート実行</h3>
+<p>プロジェクト設定のタスクのエントリには <code>host</code>
+パラメータを指定できます．指定されたタスクは，そのホスト上で
+<code>ssh</code>
+を通じて起動されます．起動後の扱いはローカルのタスクと同じで，リモートのタスクは同じ
+Mesh に接続し，タスク仕様とハートビートを通知し，RPC
+で制御されます．</p>
+<div class="sourceCode" id="cb18"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">task</span><span class="kw">:</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> sensor</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">host</span><span class="kw">:</span><span class="at"> daq01.example.org</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">auto_start</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
+<p><code>host</code> の値はそのまま <code>ssh</code>
+に渡されるので，<code>user@host</code> や <code>~/.ssh/config</code>
+で定義した別名も使えます．<code>sd_contents/slowtask-*.py</code>
+ファイルとしてのみ見つかったタスクには <code>host</code>
+がなく，常にローカルで実行されます．カタログ（<code>/api/task/catalog</code>）には
+<code>host</code> が含まれ，タスクパネルでは Host 列に表示されます．</p>
+<p>プロセスは <code>sd_task.py</code> の末尾にある
+<code>run_command()</code> で作られます．</p>
+<pre class="text"><code>host なし:  /bin/sh -c &#39;exec &lt;command&gt;&#39;           (cwd: サーバーの作業ディレクトリ)
+host あり:  ssh &lt;host&gt; -o BatchMode=yes \
+              &#39;cd &lt;サーバーの作業ディレクトリ&gt; &amp;&amp; exec env PYTHONUNBUFFERED=1 &lt;command&gt;&#39;</code></pre>
+<p>ここで <code>&lt;command&gt;</code> は，<code>--mesh</code> や
+<code>--parameters</code>
+を含め，ローカルのタスクと同じコマンドラインです．このため，リモートホストには次の条件が必要です．</p>
+<ul>
+<li>非対話的なログイン: <code>BatchMode=yes</code>
+により，<code>ssh</code> はパスワードを尋ねずに失敗します．SlowDash
+を実行しているユーザーで鍵認証（または ssh
+エージェント）が使え，ホスト鍵が登録済みである必要があります．</li>
+<li>同じパス:
+リモートのコマンドはサーバーの作業ディレクトリ（プロジェクトディレクトリ）に移動し，サーバー上で解決したスクリプトのパスを使います．プロジェクトディレクトリは，共有ファイルシステムなどにより，リモートホストでも同じパスに存在する必要があります．なお，カタログ作成時のスクリプトファイルの存在確認はサーバー側でしか行われません．</li>
+<li>非対話的なリモートシェルの <code>PATH</code> で
+<code>slowdash-task</code> が見つかり，SlowPy
+とスクリプトが使うパッケージがインストールされている必要があります．</li>
+<li>Mesh への到達性: リモートのタスクは <code>project.mesh_url</code>
+に接続します．<code>mesh.url</code> を設定しない場合のデフォルト
+<code>slowmq://{hostname}:{port}</code> では，可能であればサーバーの
+FQDN が使われます．<code>localhost</code> を指す <code>mesh.url</code>
+はリモートのタスクでは使えません．</li>
+</ul>
+<p>プロセスの扱い:</p>
+<ul>
+<li>標準入力は <code>/dev/null</code> です．<code>ssh</code>
+の標準出力と標準エラーはサーバーから引き継がれ，<code>PYTHONUNBUFFERED=1</code>
+によりリモートの出力がバッファされずに表示されます．ローカルのタスクと同様に，タスクの標準入出力とログは
+Mesh（<code>MeshStdio</code> と
+<code>MeshLogHandler</code>）からも利用できます．</li>
+<li>Linux（WSL を含む）では，ローカルのプロセスも <code>ssh</code>
+のプロセスも独自のプロセスグループ（<code>process_group=0</code>）で起動されるので，サーバーの端末での
+Ctrl-C
+はこれらに伝わりません．サーバーの終了時には，<code>pre_shutdown</code>
+が実行中のタスクを <code>_sd_stop</code> RPC で停止し，最大 5
+秒程度待ちます．この正常停止はリモートのタスクにも同じように働きます．</li>
+<li>サーバーのプロセスが異常終了した場合，<code>preexec_fn</code>
+で設定した <code>PR_SET_PDEATHSIG</code>（Linux
+のみ）により，<code>ssh</code>
+のプロセスがカーネルによって終了されます．接続が閉じるとリモートの ssh
+セッションが終わり，そのセッションを親とするリモートの
+<code>slowdash-task</code> は <code>RetainerAutocide</code>
+により自ら終了します．</li>
+<li><code>kill</code> はローカルの <code>ssh</code> プロセスに SIGKILL
+を送り，リモートのタスクは同じ連鎖で終了します．リモートのタスクについて
+<code>/api/task/status</code> に表示される
+PID（<code>proc_id</code>）は，リモートのプロセスではなく，ローカルの
+<code>ssh</code> プロセスのものです．</li>
+<li>macOS では <code>PR_SET_PDEATHSIG</code>
+が使えません．端末を閉じたときに <code>ssh</code> が終了するよう SIGHUP
+をデフォルト動作に戻し，また Ctrl-C で直接 <code>ssh</code>
+が止まるよう，<code>ssh</code>
+を独自のプロセスグループに置きません（この場合は正常停止の手順を経ません）．ネイティブの
+Windows では，SlowDash が異常終了しても <code>ssh</code>
+が終了しない旨のエラーが出力されます．WSL を使ってください．</li>
+</ul>
 <h2 id="userhtmlcomponent"><code>UserHtmlComponent</code></h2>
 <p><code>sd_userhtml.py</code> は，プロジェクトの <code>userhtml</code>
 ディレクトリに置かれたユーザー提供の HTML ページを
@@ -947,11 +1026,11 @@ life-event/heartbeat/stdout，<code>log.&gt;</code>
 <code>(headers, body)</code> として受け取り，WebMesh の SSE は
 <code>body</code>
 というフィールド名でブラウザに渡します．同じメッセージでも境界ごとにボディの名前が異なります．スカラー値を配信した例は次のとおりです（時刻は例示）．</p>
-<div class="sourceCode" id="cb20"><pre
-class="sourceCode json"><code class="sourceCode json"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
-<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;headers&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;topic&quot;</span><span class="fu">:</span> <span class="st">&quot;data.stream.temperature&quot;</span><span class="fu">},</span></span>
-<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;data&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;temperature&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;t&quot;</span><span class="fu">:</span> <span class="fl">1780000000.0</span><span class="fu">,</span> <span class="dt">&quot;x&quot;</span><span class="fu">:</span> <span class="fl">12.3</span><span class="fu">}}</span></span>
-<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb22"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;headers&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;topic&quot;</span><span class="fu">:</span> <span class="st">&quot;data.stream.temperature&quot;</span><span class="fu">},</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;data&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;temperature&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;t&quot;</span><span class="fu">:</span> <span class="fl">1780000000.0</span><span class="fu">,</span> <span class="dt">&quot;x&quot;</span><span class="fu">:</span> <span class="fl">12.3</span><span class="fu">}}</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
 <p><code>action</code> を省略すると publish
 と解釈されます．<code>DataPacket</code> の
 <code>tag='temperature'</code>
@@ -1079,20 +1158,20 @@ blob ストレージ．</li>
 <p>プラグインは，<code>app/plugin</code> 以下にある通常の Python
 モジュールです．ファイル名とクラス名によって動的に読み込まれます．</p>
 <p>データソースの例:</p>
-<div class="sourceCode" id="cb22"><pre
-class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
-<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">data_source</span><span class="kw">:</span></span>
-<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">type</span><span class="kw">:</span><span class="at"> SQLite</span></span>
-<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">parameters</span><span class="kw">:</span></span>
-<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a><span class="at">      ...</span></span></code></pre></div>
+<div class="sourceCode" id="cb24"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">data_source</span><span class="kw">:</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">type</span><span class="kw">:</span><span class="at"> SQLite</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">parameters</span><span class="kw">:</span></span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a><span class="at">      ...</span></span></code></pre></div>
 <p>これは次のように解決されます．</p>
 <pre class="text"><code>datasource_SQLite.py
 DataSource_SQLite</code></pre>
 <p>エクスポートの例:</p>
-<div class="sourceCode" id="cb24"><pre
-class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
-<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">export</span><span class="kw">:</span></span>
-<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">type</span><span class="kw">:</span><span class="at"> CSV</span></span></code></pre></div>
+<div class="sourceCode" id="cb26"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">export</span><span class="kw">:</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">type</span><span class="kw">:</span><span class="at"> CSV</span></span></code></pre></div>
 <p>これは次のように解決されます．</p>
 <pre class="text"><code>export_CSV.py
 Export_CSV</code></pre>
@@ -1230,19 +1309,19 @@ Tasklet のループへ分離するなど，RPC が短時間で返るように�
 <code>form.&lt;form&gt;.&lt;element&gt;</code>
 と，<code>form</code>，<code>element</code>，<code>value</code>
 を含むボディを生成します．</p>
-<div class="sourceCode" id="cb29"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
-<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.mesh <span class="im">import</span> Mesh, DataPacket</span>
-<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> main():</span>
-<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    mesh <span class="op">=</span> Mesh(<span class="st">&#39;slowmq://localhost:18881&#39;</span>, name<span class="op">=</span><span class="st">&#39;producer&#39;</span>)</span>
-<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> mesh.aio_start()</span>
-<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
-<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_publish(<span class="st">&#39;data.stream&#39;</span>, DataPacket(<span class="fl">12.3</span>, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>))</span>
-<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">finally</span>:</span>
-<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_close()</span>
-<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>asyncio.run(main())</span></code></pre></div>
+<div class="sourceCode" id="cb31"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.mesh <span class="im">import</span> Mesh, DataPacket</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> main():</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>    mesh <span class="op">=</span> Mesh(<span class="st">&#39;slowmq://localhost:18881&#39;</span>, name<span class="op">=</span><span class="st">&#39;producer&#39;</span>)</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> mesh.aio_start()</span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_publish(<span class="st">&#39;data.stream&#39;</span>, DataPacket(<span class="fl">12.3</span>, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>))</span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">finally</span>:</span>
+<span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_close()</span>
+<span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-12"><a href="#cb31-12" aria-hidden="true" tabindex="-1"></a>asyncio.run(main())</span></code></pre></div>
 <p><code>Tasklet</code> は Mesh
 を所有するタスクランタイムです．<code>initialize()</code>，<code>finalize()</code>，<code>once()</code>，<code>loop()</code>，<code>schedule()</code>，<code>content()</code>
 のデコレータで処理を登録し，<code>run()</code> または CLI からの
@@ -1344,26 +1423,26 @@ API で使われます．</p>
 id="データオブジェクトの生成とデータ追加">データオブジェクトの生成とデータ追加</h3>
 <p>データオブジェクトは，トップレベルの <code>slowpy</code>
 パッケージから生成し，通常はタスクのループ内で逐次データを追加していきます．</p>
-<div class="sourceCode" id="cb30"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> slowpy <span class="im">as</span> slp</span>
-<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>hist <span class="op">=</span> slp.Histogram(<span class="dv">100</span>, <span class="dv">0</span>, <span class="dv">10</span>)         <span class="co"># [0, 10] を 100 ビンに分割</span></span>
-<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>graph <span class="op">=</span> slp.Graph([<span class="st">&#39;channel&#39;</span>, <span class="st">&#39;value&#39;</span>])</span>
-<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="kw">not</span> ControlSystem.is_stop_requested():</span>
-<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>    value <span class="op">=</span> device.read(...)</span>
-<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>    hist.fill(value)</span>
-<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a>    graph.fill(channel, value)</span></code></pre></div>
+<div class="sourceCode" id="cb32"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> slowpy <span class="im">as</span> slp</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>hist <span class="op">=</span> slp.Histogram(<span class="dv">100</span>, <span class="dv">0</span>, <span class="dv">10</span>)         <span class="co"># [0, 10] を 100 ビンに分割</span></span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>graph <span class="op">=</span> slp.Graph([<span class="st">&#39;channel&#39;</span>, <span class="st">&#39;value&#39;</span>])</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="kw">not</span> ControlSystem.is_stop_requested():</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>    value <span class="op">=</span> device.read(...)</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>    hist.fill(value)</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a>    graph.fill(channel, value)</span></code></pre></div>
 <p>各オブジェクトは <code>to_json()</code>
 を実装しており，これにより同じオブジェクトを現在値データとして配信したり（<code>ControlSystem.stream()</code>
 / <code>aio_publish()</code>
 を通じて），データストアに書き込んだりできます．<code>slp.RateTrend</code>
 のようなトレンド用のヘルパーは，移動窓に値を蓄積し，保存に適した
 <code>TimeSeries</code> を生成します．</p>
-<div class="sourceCode" id="cb31"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>rate_trend <span class="op">=</span> slp.RateTrend(length<span class="op">=</span><span class="dv">300</span>, tick<span class="op">=</span><span class="dv">10</span>)</span>
-<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>rate_trend.fill(time.time())</span>
-<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>datastore.append(rate_trend.time_series(<span class="st">&#39;rate&#39;</span>))</span></code></pre></div>
+<div class="sourceCode" id="cb33"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>rate_trend <span class="op">=</span> slp.RateTrend(length<span class="op">=</span><span class="dv">300</span>, tick<span class="op">=</span><span class="dv">10</span>)</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>rate_trend.fill(time.time())</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>datastore.append(rate_trend.time_series(<span class="st">&#39;rate&#39;</span>))</span></code></pre></div>
 <h2 id="制御ノード">制御ノード</h2>
 <p><code>slowpy/control/node.py</code> の <code>ControlNode</code>
 は，読み書き可能な制御エンドポイントの基底となる抽象です．</p>
@@ -1392,14 +1471,14 @@ get()/set() の利用</h3>
 <p>起点となるのは，通常は <code>ControlSystem</code>
 のインスタンス（または共有インスタンスの
 <code>control_system</code>）です．</p>
-<div class="sourceCode" id="cb33"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.control <span class="im">import</span> ControlSystem</span>
-<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>ctrl <span class="op">=</span> ControlSystem()</span>
-<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a><span class="co"># ノードチェーンを構築する: Ethernet 接続 -&gt; SCPI -&gt; 特定のコマンド</span></span>
-<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>device <span class="op">=</span> ctrl.ethernet(host<span class="op">=</span><span class="st">&#39;192.168.1.43&#39;</span>, port<span class="op">=</span><span class="dv">5025</span>)</span>
-<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>Vout <span class="op">=</span> device.scpi(append_opc<span class="op">=</span><span class="va">True</span>).command(<span class="st">&#39;VOLT&#39;</span>)</span>
-<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>V    <span class="op">=</span> device.scpi().command(<span class="st">&#39;MEAS:VOLT:DC&#39;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb35"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.control <span class="im">import</span> ControlSystem</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>ctrl <span class="op">=</span> ControlSystem()</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a><span class="co"># ノードチェーンを構築する: Ethernet 接続 -&gt; SCPI -&gt; 特定のコマンド</span></span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>device <span class="op">=</span> ctrl.ethernet(host<span class="op">=</span><span class="st">&#39;192.168.1.43&#39;</span>, port<span class="op">=</span><span class="dv">5025</span>)</span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>Vout <span class="op">=</span> device.scpi(append_opc<span class="op">=</span><span class="va">True</span>).command(<span class="st">&#39;VOLT&#39;</span>)</span>
+<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a>V    <span class="op">=</span> device.scpi().command(<span class="st">&#39;MEAS:VOLT:DC&#39;</span>)</span></code></pre></div>
 <p>チェーン中の各呼び出しが，1 つの枝を追加します．</p>
 <ul>
 <li><code>ctrl.ethernet(...)</code> は TCP
@@ -1410,9 +1489,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb33-1"><a h
 </ul>
 <p>末端のノードを構築したら，<code>set()</code>
 で書き込み，<code>get()</code> で読み取ります．</p>
-<div class="sourceCode" id="cb34"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>Vout.<span class="bu">set</span>(<span class="dv">10</span>)        <span class="co"># SCPI &quot;VOLT 10;*OPC?&quot; を送る</span></span>
-<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>value <span class="op">=</span> V.get()     <span class="co"># SCPI &quot;MEAS:VOLT:DC?&quot; を送り，応答を返す</span></span></code></pre></div>
+<div class="sourceCode" id="cb36"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>Vout.<span class="bu">set</span>(<span class="dv">10</span>)        <span class="co"># SCPI &quot;VOLT 10;*OPC?&quot; を送る</span></span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>value <span class="op">=</span> V.get()     <span class="co"># SCPI &quot;MEAS:VOLT:DC?&quot; を送り，応答を返す</span></span></code></pre></div>
 <p><code>ControlNode</code>
 には，次のショートカットも定義されています．</p>
 <ul>
@@ -1531,23 +1610,23 @@ close()</code></pre>
 <p>ストアは，クラスから直接生成するか，<code>store/factory.py</code> の
 <code>create_datastore_from_url()</code> を使って URL
 から生成します．</p>
-<div class="sourceCode" id="cb40"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.store <span class="im">import</span> DataStore_PostgreSQL</span>
-<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>datastore <span class="op">=</span> DataStore_PostgreSQL(</span>
-<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;postgresql://postgres:postgres@localhost:5432/SlowTestData&#39;</span>,</span>
-<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a>    table<span class="op">=</span><span class="st">&#39;SlowData&#39;</span></span>
-<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-8"><a href="#cb40-8" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="va">True</span>:</span>
-<span id="cb40-9"><a href="#cb40-9" aria-hidden="true" tabindex="-1"></a>    datastore.append(value, tag<span class="op">=</span><span class="st">&#39;voltmeter&#39;</span>)      <span class="co"># チャンネルタグを付けた単一の値</span></span>
-<span id="cb40-10"><a href="#cb40-10" aria-hidden="true" tabindex="-1"></a>    datastore.append({<span class="st">&#39;ch00&#39;</span>: v0, <span class="st">&#39;ch01&#39;</span>: v1})    <span class="co"># チャンネル/値のペアの辞書</span></span></code></pre></div>
+<div class="sourceCode" id="cb42"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.store <span class="im">import</span> DataStore_PostgreSQL</span>
+<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a>datastore <span class="op">=</span> DataStore_PostgreSQL(</span>
+<span id="cb42-4"><a href="#cb42-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;postgresql://postgres:postgres@localhost:5432/SlowTestData&#39;</span>,</span>
+<span id="cb42-5"><a href="#cb42-5" aria-hidden="true" tabindex="-1"></a>    table<span class="op">=</span><span class="st">&#39;SlowData&#39;</span></span>
+<span id="cb42-6"><a href="#cb42-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb42-7"><a href="#cb42-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-8"><a href="#cb42-8" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="va">True</span>:</span>
+<span id="cb42-9"><a href="#cb42-9" aria-hidden="true" tabindex="-1"></a>    datastore.append(value, tag<span class="op">=</span><span class="st">&#39;voltmeter&#39;</span>)      <span class="co"># チャンネルタグを付けた単一の値</span></span>
+<span id="cb42-10"><a href="#cb42-10" aria-hidden="true" tabindex="-1"></a>    datastore.append({<span class="st">&#39;ch00&#39;</span>: v0, <span class="st">&#39;ch01&#39;</span>: v1})    <span class="co"># チャンネル/値のペアの辞書</span></span></code></pre></div>
 <p><code>append()</code>
 は新しい時系列レコードを追加し，<code>update()</code>
 は直前の値を上書きして最新の値だけを残します．この違いは，ヒストグラムのようなデータ要素オブジェクトを扱う際に意味を持ちます．</p>
-<div class="sourceCode" id="cb41"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a>datastore.append(hist, tag<span class="op">=</span><span class="st">&#39;spectrum&#39;</span>)   <span class="co"># ヒストグラムの時系列（時刻ごとに 1 つ）</span></span>
-<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a>datastore.update(hist, tag<span class="op">=</span><span class="st">&#39;spectrum&#39;</span>)   <span class="co"># 最新のヒストグラムだけを残す</span></span></code></pre></div>
+<div class="sourceCode" id="cb43"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a>datastore.append(hist, tag<span class="op">=</span><span class="st">&#39;spectrum&#39;</span>)   <span class="co"># ヒストグラムの時系列（時刻ごとに 1 つ）</span></span>
+<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>datastore.update(hist, tag<span class="op">=</span><span class="st">&#39;spectrum&#39;</span>)   <span class="co"># 最新のヒストグラムだけを残す</span></span></code></pre></div>
 <p>SQL 系のストアでは，デフォルトで UNIX
 タイムスタンプを用いた「ロングフォーマット」が使われます．異なるテーブル構成が必要な場合は，ユーザー定義の
 <code>TableFormat</code> でスキーマや INSERT 文を上書きできます．</p>

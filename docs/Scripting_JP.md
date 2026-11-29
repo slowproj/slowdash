@@ -671,12 +671,14 @@ slowdash_project:
 | `auto_start` | サーバー開始時にタスクを自動で開始するか（旧名 `auto_load` も使用可） | `false` |
 | `parameters` | スクリプトに渡すパラメータ | なし |
 | `file_path` | スクリプトファイルのパス | `sd_contents/slowtask-{name}.py` |
-| `command` | タスクの開始コマンド | `slowdash-task {file_path} --name={name}` |
+| `host` | タスクを実行するホスト | なし（ローカル） |
+
+同じスクリプトを異なる名前で複数のエントリに書けば，同じスクリプトを複数同時に走らせることもできます．
 
 `parameters` は省略可能で，指定した場合は SlowTask スクリプトの initialize コールバック（後述）に渡されます．また，Tasklet の `parameters` プロパティにも保持され，デコレーターなど `initialize` 前でも使用できます．
 
-`command` を変更すると，例えば `ssh` を使って別の PC 上でタスクを実行することもできます．
-同じスクリプトを異なる名前で複数のエントリに書けば，同じスクリプトを複数同時に走らせることもできます．
+`host` を設定すると，タスクをリモートホスト上で実行できます．
+詳しくは，以下のリモートタスクの節を参照してください．
 
 SlowDash の配布パッケージに含まれている汎用 SlowTask を使用する場合は，`name` に `@toolbox/` を付加します．
 詳しくは [Toolbox の章](Toolbox_JP.html) を参照してください．
@@ -734,6 +736,42 @@ $ python sd_contents/slowtask-mytask.py
 これらの文字が含まれる場合は，`_` に置き換えられます．
 例えば，`slowtask-my-device.py` のタスク名は `my_device` になります．
 
+## リモートタスク
+`slowdash.yaml` の task 設定の `host` を指定することにより，タスクを指定のリモートホスト上で実行することができます．
+一度タスクプロセスが開始すれば，ローカルホスト上のタスクと全く同じようにアクセスすることができます．
+
+リモートタスクの実行には，ssh が使用されます．
+これが正しく動作するには，以下の条件が必要です．
+
+- サーバー側は Linux （または WSL）
+  - サーバー OS に macOS を使用の場合は，SlowDash クラッシュ時のリモートタスクのクリーンアップがきれいに動作しない
+  - サーバーが Windows native 環境ではリモートタスクは使用できない
+- サーバーのネットワーク名が外部参照可能な形 (FQDN) で取得できる
+  - サーバー上の `hostname -f` コマンドで確認
+  - リモートホストからサーバーの FQDN を解決可能であることを確認する
+- SlowMQ を使用している場合（デフォルト），サーバーの SlowDash ポート（デフォルト 18881）がリモートからアクセス可能
+- リモートホストにも同じバージョンの SlowDash がインストールされている
+  - Toolbox を使用する場合は，サーバーと同じディレクトリに SlowDash がインストールされていること
+- リモートホストに SlowDash のユーザープロジェクトが同じディレクトリ構造で構成されている
+- リモートホストにログイン直後に slowdash-task コマンドが利用可能
+  - 通常は，`.bashrc` の先頭付近に `source PATH/TO/SLOWDASH/bin/slowdash-bashrc` を書けば良い．
+  - Debian/Ubuntu などでは，デフォルトの `.bashrc` の先頭で「インタラクティブでない場合ば何もしない」ようにする行があるので，その前に書く．
+- リモートホストにパスワードなしでログイン可能
+  - `authorized_keys` や ssh エージェントなどを設定
+  - サーバー上の `ssh REMOTE_HOST which slowdash-task` コマンドでエラーを出さないことを確認
+
+サーバー上の `hostname -f` コマンドの結果が `localhost` だったり，`slowpc` のような短い名前だったりする場合は，リモート側からサーバーのアドレスを解決できません．
+この場合は，外部参照可能なアドレス(IP アドレスなど)を `slowdash.yaml` の `mesh_url` に明示的に設定してください．
+```yaml
+slowdash_project:
+  mesh:
+    url: slowmq://192.168.1.10/18881
+```
+
+サーバー OS が Linux (または WSL) であれば，SlowDash クラッシュなどの異常終了時でも，リモートプロセスは自動で強制終了します．
+サーバー OS が macOS の場合はこの機構が動作しませんが．SlowDash を走らせた端末を閉じれば，ssh のハングアップを経由してリモートプロセスが強制終了するようになっています．
+WSL でない Windows native 環境では，クリーンアップが保証できないため，リモートタスクは使用できません．
+
 ## 関数のエクスポート
 SlowTask スクリプト中のユーザー関数は，Web GUI をはじめとする外部から呼び出すことができます．
 
@@ -770,11 +808,58 @@ SlowTask は全体がシングルスレッドの非同期処理で並行に動�
 呼び出し側はデフォルトで 5 秒でタイムアウトします．
 時間がかかる処理は，以下の方法を検討してください：
 
-- 処理要求を変数にセットするか `asyncio.Queue` に入れて，`@tasklet.loop()` のコールバックでそれを見て処理を開始する
-- `asyncio.create_task()` で別のタスクとして実行する
-- ランピングや PID などのように，スレッドや async タスクを持つ SlowPy のノードを使う
+- ステートマシンを作る: コールバックでは処理要求を変数にセットして，`@tasklet.loop()` ループでそれを見て処理を開始する
+- バックグランド実行: エクスポート関数に同時実行オプション（`concurrency`）を指定してバックグランド実行をする
+- ControlNode の並行・並列実行: ランピングや PID などのように，スレッドや async タスクを持つ SlowPy のノードを使う
 
 処理の状況や結果は，ストリーミングなどでブラウザに送ったり，ログに書いたりするのが想定です．
+
+##### バックグランド実行
+処理に時間がかかる場合は，`export` に concurrency オプションを指定することにより関数をバックグランド実行できます．
+```python
+@tasklet.mesh.export(concurrency='parallel')
+async def work(line, *, sender=None):
+    ....
+```
+
+`concurrency` には，以下の値を使用できます．
+
+| 値 | 動作 |
+|--|---|
+| `sync` (default) | 関数を実行し，終了を待ち，正常終了なら `{ "status": "ok","return_value": result }` を返す　|
+| `single` | 関数をバックグランド実行し，終了を待たずに `{ "status": "accepted" }` を返す．<br>関数実行中に同じ関数が呼ばれた場合は，実行は行わず，`{ "status": "notice", "message": "already running" }` を返す |
+| `parallel` | 関数をバックグランド実行し，終了を待たずに `{ "status": "accepted" }` を返す．<br>関数実行中に同じ関数が呼ばれた場合は，並列または並行実行する．（上限100まで） |
+
+非同期 (async) でない通常の関数に対してバックグランド実行（`single` または `parallel`）を指定すると，関数実行のために専用のスレッドが作成されます．
+関数の中がスレッドセーフでなければ問題を引き起こします．
+バックグランド実行にはなるべく async 関数を使用してください．
+（そしてその中でのスリープは `ctrl.aio_sleep()` または `asyncio.sleep()` を使用してください．）
+
+##### ステートマシン実装
+コントロールに長時間の継続動作が必要な場合でも，以下の例のようにステートマシンを作って，RPC コマンドは状態遷移を引き起こすだけのような設計にすれば，多くの場合でバックグランドタスクを使用せずに，かつ単純に記述することができます．
+
+```python
+ramp_target = None
+
+@tasklet.loop(interval=1.0)
+async def loop_ramping():
+    if ramp_target is not None:
+        ... step_ramping()
+
+@tasklet.mesh.export
+async def start_ramping(target:float):
+    global ramp_target
+    ramp_target = target
+
+@tasklet.mesh.export
+async def stop_ramping():
+    global ramp_target
+    ramp_target = None
+```
+
+`@tasklet.loop()` は繰り返し呼び出しをするためのもので，一つのスクリプトの中に複数個を作成でき，async 関数であればそのまま並行動作します．
+上記の例では，ランピング動作中に別の target が指定されても，そのまま新しい目標値に対して動作を続けることに着目してください．
+このような動作は，バックグランド実行を組み合わせで実装すると，とても複雑になります．
 
 ## Web GUI からの関数呼び出し
 エクスポートした関数は，SlowDash の GUI からいくつかの方法で呼び出すことができます．

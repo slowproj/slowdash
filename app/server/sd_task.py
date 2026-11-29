@@ -909,10 +909,6 @@ if sys.platform.startswith('linux'):
     _libc.prctl.restype = ctypes.c_int
 
 
-def _make_preexec(parent_pid):
-    return preexec
-
-
 def run_command(command:str, host:str=None, cwd=None, **kwargs):
     '''
     launches the command on either local (if host is None) or remote.
@@ -938,8 +934,8 @@ def run_command(command:str, host:str=None, cwd=None, **kwargs):
         )
     
     if sys.platform == 'win32':
-        logging.error('on Windows, remote shell (ssh) is not killed on SlowDash crash')
-    elif not sys.platform.startswith('linux'):  # e.g., macOS
+        raise Exception('Remote task is not supported for native Windows platform. Use WSL instead')
+    if not sys.platform.startswith('linux'):  # e.g., macOS
         logging.warning('on non-Linux platforms, remote shell (ssh) is not killed on SlowDash crash; closing the terminal might terminate it by SIGHUP.')
 
     parent_pid = os.getpid()
