@@ -66,7 +66,7 @@ class Check(slowlette.App):
         print('SHUTDOWN_COMPLETE', flush=True)
 
 with tempfile.TemporaryDirectory() as project:
-    Path(project, 'SlowdashProject.yaml').write_text(
+    Path(project, 'slowdash.yaml').write_text(
         f'slowdash_project:\n  name: ShutdownTest\n  mesh:\n    url: slowmq://127.0.0.1:{port}\n')
     app = App(project_dir=project, port=port)
     app.slowlette.include(Check())

@@ -38,7 +38,7 @@ async def _setup(slowdash):
     channels = await slowdash.request_channels()
 
     
-@webapi.get('/api/config/contentlist')
+@webapi.get('/api/content/itemlist')
 def add_slowplot_PlotLayoutOverride():
     # this entry will be "injected" into the list, through Slowlette's response aggregation
     entries = [{
@@ -51,7 +51,7 @@ def add_slowplot_PlotLayoutOverride():
     return entries
 
 
-@webapi.get('/api/config/content/slowplot-PlotLayoutOverride.json')
+@webapi.get('/api/content/item/slowplot-PlotLayoutOverride.json')
 def generate_slowplot_PlotLayoutOverride(request:slowlette.Request):
     request.abort()   # stop propagation, in order not to be handled by SlowDash (disable aggregation)
 

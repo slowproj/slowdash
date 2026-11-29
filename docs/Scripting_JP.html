@@ -1291,7 +1291,7 @@ class="sourceCode console"><code class="sourceCode highlightconsole"><span id="c
 <code>source PATH/TO/SLOWDASH/bin/slowdash-bashrc</code>
 を書けば良い．</li>
 <li>Debian/Ubuntu などでは，デフォルトの <code>.bashrc</code>
-の先頭で「インタラクティブでない場合ば何もしない」ようにする行があるので，その前に書く．</li>
+の先頭で「インタラクティブでない場合は何もしない」ようにする行があるので，その前に書く．</li>
 </ul></li>
 <li>リモートホストにパスワードなしでログイン可能
 <ul>
@@ -1304,15 +1304,15 @@ class="sourceCode console"><code class="sourceCode highlightconsole"><span id="c
 <code>localhost</code> だったり，<code>slowpc</code>
 のような短い名前だったりする場合は，リモート側からサーバーのアドレスを解決できません．
 この場合は，外部参照可能なアドレス(IP アドレスなど)を
-<code>slowdash.yaml</code> の <code>mesh_url</code>
+<code>slowdash.yaml</code> の <code>mesh: url:</code>
 に明示的に設定してください．</p>
 <div class="sourceCode" id="cb30"><pre
 class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
 <span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">mesh</span><span class="kw">:</span></span>
-<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">url</span><span class="kw">:</span><span class="at"> slowmq://192.168.1.10/18881</span></span></code></pre></div>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">url</span><span class="kw">:</span><span class="at"> slowmq://192.168.1.10:18881</span></span></code></pre></div>
 <p>サーバー OS が Linux (または WSL) であれば，SlowDash
 クラッシュなどの異常終了時でも，リモートプロセスは自動で強制終了します．
-サーバー OS が macOS の場合はこの機構が動作しませんが．SlowDash
+サーバー OS が macOS の場合はこの機構が動作しませんが，SlowDash
 を走らせた端末を閉じれば，ssh
 のハングアップを経由してリモートプロセスが強制終了するようになっています．
 WSL でない Windows native

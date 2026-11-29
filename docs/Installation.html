@@ -219,8 +219,13 @@ class="sourceCode console"><code class="sourceCode highlightconsole"><span id="c
 <p>The contents of the file look like this:</p>
 <div class="sourceCode" id="cb8"><pre
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">SLOWDASH_DIR</span><span class="op">=</span>/PATH/TO/SLOWDASH</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="bu">alias</span> slowdash=<span class="st">&quot;</span><span class="va">$SLOWDASH_DIR</span><span class="st">/bin/slowdash&quot;</span></span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="bu">alias</span> slowdash-activate-venv=<span class="st">&quot;source </span><span class="va">$SLOWDASH_DIR</span><span class="st">/venv/bin/activate&quot;</span></span></code></pre></div>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">PATH</span><span class="op">=</span><span class="va">$SLOWDASH_DIR</span>/bin:<span class="va">$PATH</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="bu">alias</span> slowdash-activate-venv=<span class="st">&quot;source </span><span class="va">$SLOWDASH_DIR</span><span class="st">/venv/bin/activate&quot;</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="bu">unalias</span> slowdash <span class="dv">2</span><span class="op">&gt;</span> /dev/null</span></code></pre></div>
+<p>This adds <code>PATH/TO/SLOWDASH/bin</code> to <code>PATH</code>,
+which makes the <code>slowdash</code> and <code>slowdash-task</code>
+commands available. (The <code>unalias</code> line removes the
+<code>slowdash</code> alias defined by older versions.)</p>
 <p>For permanent installation, it might be convenient to include the
 <code>source</code> command in the <code>.bashrc</code> (or
 <code>.zshrc</code> on Mac) file at your home directory.</p>
@@ -242,24 +247,27 @@ class="sourceCode console"><code class="sourceCode highlightconsole"><span id="c
 <span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>  Web-Server Mode:      slowdash.py [Options]</span>
 <span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>  Command-line Mode:    slowdash.py [Options] COMMAND</span>
 <span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>SlowDash Version 260823 &quot;Mamquam&quot;</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>SlowDash Version 261129 &quot;Mamquam&quot;</span>
 <span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>positional arguments:</span>
-<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>  COMMAND               API query string. Ex) &quot;config&quot;, &quot;channels&quot;, &quot;data/CHANNELS?length=LENGTH&quot;</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>  COMMAND               API query string. Ex) &quot;content&quot;, &quot;channels&quot;, &quot;data/CHANNELS?length=LENGTH&quot;</span>
 <span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>options:</span>
 <span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>  -h, --help            show this help message and exit</span>
 <span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>  -p PORT, --port PORT  port number for web connection; command-line mode without this option</span>
 <span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>  --project-dir PROJECT_DIR</span>
-<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>                        project directory (default: current dir if not specified by SLOWDASH_PROJECT environment variable)</span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>                        project directory (default: current dir if not specified by SLOWDASH_PROJECT environmental variable)</span>
 <span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>...</span></code></pre></div>
-<p>Test the web interface by starting the server on a test port. You’ll
-see a warning about undefined project settings, which is expected at
-this stage:</p>
+<p>Test the web interface by starting the server. Without the
+<code>--port</code> option, the server listens at the default port
+18881. You’ll see an error message about the missing project directory,
+which is expected at this stage:</p>
 <div class="sourceCode" id="cb12"><pre
-class="sourceCode console"><code class="sourceCode highlightconsole"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">$ slowdash --port=18881</span></span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>23-05-15 20:12:35 WARNING: unable to find SlowDash Project Dir: specify it with the --project-dir option, set the SLOWDASH_PROJECT environment variable, or run the slowdash commands at a project directory</span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>listening at port 18881</span></code></pre></div>
+class="sourceCode console"><code class="sourceCode highlightconsole"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">$ slowdash</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>Running in venv at /PATH/TO/SLOWDASH/venv</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>26-11-29 05:18:11 ERROR: sd_project.py:105 update():   unable to find Slowdash Project Dir: specify it with the --project-dir option, set the SLOWDASH_PROJECT environmental variable, or run the slowdash command at a project directory</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>26-11-29 05:18:11 INFO: sd_project.py:55 __init__():   Mesh URL: None</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>Listening at port 18881 (ASGI HTTP)</span></code></pre></div>
 <div class="sourceCode" id="cb13"><pre
 class="sourceCode console"><code class="sourceCode highlightconsole"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">$ firefox http://localhost:18881</span></span></code></pre></div>
 <p>If successful, you’ll see this configuration notice:</p>

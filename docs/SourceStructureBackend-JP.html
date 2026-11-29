@@ -1429,12 +1429,14 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb32-1"><a h
 <span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>hist <span class="op">=</span> slp.Histogram(<span class="dv">100</span>, <span class="dv">0</span>, <span class="dv">10</span>)         <span class="co"># [0, 10] を 100 ビンに分割</span></span>
 <span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>graph <span class="op">=</span> slp.Graph([<span class="st">&#39;channel&#39;</span>, <span class="st">&#39;value&#39;</span>])</span>
 <span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="kw">not</span> ControlSystem.is_stop_requested():</span>
-<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>    value <span class="op">=</span> device.read(...)</span>
-<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>    hist.fill(value)</span>
-<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a>    graph.fill(channel, value)</span></code></pre></div>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.loop</span>(interval<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> fill():</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>    value <span class="op">=</span> <span class="cf">await</span> device.aio_get()</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a>    hist.fill(value)</span>
+<span id="cb32-10"><a href="#cb32-10" aria-hidden="true" tabindex="-1"></a>    graph.fill(channel, value)</span>
+<span id="cb32-11"><a href="#cb32-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> ctrl.aio_stream(<span class="st">&#39;hist&#39;</span>, hist)</span></code></pre></div>
 <p>各オブジェクトは <code>to_json()</code>
-を実装しており，これにより同じオブジェクトを現在値データとして配信したり（<code>ControlSystem.stream()</code>
+を実装しており，これにより同じオブジェクトを現在値データとして配信したり（<code>ControlSystem.aio_stream()</code>
 / <code>aio_publish()</code>
 を通じて），データストアに書き込んだりできます．<code>slp.RateTrend</code>
 のようなトレンド用のヘルパーは，移動窓に値を蓄積し，保存に適した
@@ -1442,7 +1444,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb32-1"><a h
 <div class="sourceCode" id="cb33"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>rate_trend <span class="op">=</span> slp.RateTrend(length<span class="op">=</span><span class="dv">300</span>, tick<span class="op">=</span><span class="dv">10</span>)</span>
 <span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>rate_trend.fill(time.time())</span>
-<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>datastore.append(rate_trend.time_series(<span class="st">&#39;rate&#39;</span>))</span></code></pre></div>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>datastore.append(rate_trend.timeseries(flush<span class="op">=</span><span class="va">True</span>))</span></code></pre></div>
 <h2 id="制御ノード">制御ノード</h2>
 <p><code>slowpy/control/node.py</code> の <code>ControlNode</code>
 は，読み書き可能な制御エンドポイントの基底となる抽象です．</p>
@@ -1492,17 +1494,13 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb35-1"><a h
 <div class="sourceCode" id="cb36"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>Vout.<span class="bu">set</span>(<span class="dv">10</span>)        <span class="co"># SCPI &quot;VOLT 10;*OPC?&quot; を送る</span></span>
 <span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>value <span class="op">=</span> V.get()     <span class="co"># SCPI &quot;MEAS:VOLT:DC?&quot; を送り，応答を返す</span></span></code></pre></div>
-<p><code>ControlNode</code>
-には，次のショートカットも定義されています．</p>
-<ul>
-<li><code>node(value)</code> は <code>node.set(value)</code>
-と同じ．</li>
-<li><code>node()</code> は <code>node.get()</code> と同じ．</li>
-<li><code>node &lt;= value</code> は <code>node.set(value)</code>
-を実行する．</li>
-<li><code>float(node)</code>，<code>int(node)</code>，<code>str(node)</code>，<code>print(node)</code>
-は，暗黙的に <code>node.get()</code> を呼び出す．</li>
-</ul>
+<p><code>ControlNode</code> には，暗黙的に <code>get()</code> /
+<code>set()</code>
+を呼び出す演算子や型変換は定義されていません（以前のバージョンには
+<code>node &lt;= value</code> や <code>float(node)</code>
+などのショートカットがありました）．常に <code>get()</code> /
+<code>set()</code>
+を明示的に呼んでください．このため，比較（<code>==</code>，<code>!=</code>）や真偽値評価（<code>if node:</code>）は，ノードの値ではなくノードのオブジェクトに対して行われます．</p>
 <p>非同期版は <code>await node.aio_set(value)</code> と
 <code>value = await node.aio_get()</code>
 で，後述の同期/非同期モデルを通じて，すべてのノードで利用できます．</p>
@@ -1604,7 +1602,7 @@ dump:///      -&gt; DataStore_TextDump</code></pre>
 <pre class="text"><code>append(values, tag=None, timestamp=None)
 update(values, tag=None, timestamp=None)
 close()</code></pre>
-<p>値には，スカラー，フィールドの辞書，データ要素，<code>TimeSeries</code>
+<p>値には，スカラー，データ要素，<code>TimeSeries</code>
 を使えます．</p>
 <h3 id="データの書き込み">データの書き込み</h3>
 <p>ストアは，クラスから直接生成するか，<code>store/factory.py</code> の
@@ -1618,9 +1616,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb42-1"><a h
 <span id="cb42-5"><a href="#cb42-5" aria-hidden="true" tabindex="-1"></a>    table<span class="op">=</span><span class="st">&#39;SlowData&#39;</span></span>
 <span id="cb42-6"><a href="#cb42-6" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb42-7"><a href="#cb42-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb42-8"><a href="#cb42-8" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="va">True</span>:</span>
-<span id="cb42-9"><a href="#cb42-9" aria-hidden="true" tabindex="-1"></a>    datastore.append(value, tag<span class="op">=</span><span class="st">&#39;voltmeter&#39;</span>)      <span class="co"># チャンネルタグを付けた単一の値</span></span>
-<span id="cb42-10"><a href="#cb42-10" aria-hidden="true" tabindex="-1"></a>    datastore.append({<span class="st">&#39;ch00&#39;</span>: v0, <span class="st">&#39;ch01&#39;</span>: v1})    <span class="co"># チャンネル/値のペアの辞書</span></span></code></pre></div>
+<span id="cb42-8"><a href="#cb42-8" aria-hidden="true" tabindex="-1"></a>datastore.append(value, tag<span class="op">=</span><span class="st">&#39;voltmeter&#39;</span>)      <span class="co"># チャンネルタグを付けた単一の値</span></span></code></pre></div>
 <p><code>append()</code>
 は新しい時系列レコードを追加し，<code>update()</code>
 は直前の値を上書きして最新の値だけを残します．この違いは，ヒストグラムのようなデータ要素オブジェクトを扱う際に意味を持ちます．</p>

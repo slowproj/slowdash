@@ -168,7 +168,7 @@ if __name__ == '__main__':
     parser.add_argument(
         '-p', '--port',
         action='store', dest='port', type=int, default=18881,
-        help='port number for web connection; command-line mode without this option'
+        help='port number for web connection'
     )
     parser.add_argument(
         '--project-dir',
@@ -178,7 +178,7 @@ if __name__ == '__main__':
     parser.add_argument(
         '--project-file',
         action='store', dest='project_file', default=None,
-        help='project file (default: SlowdashProject.yaml or slowdash.yaml file at the project directory)'
+        help='project file (default: slowdash.yaml or SlowdashProject.yaml file at the project directory)'
     )
     parser.add_argument(
         '--logging',

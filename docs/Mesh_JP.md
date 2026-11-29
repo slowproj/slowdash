@@ -679,21 +679,21 @@ SlowDash サーバーの中から起動された SlowTask プロセスは，デ�
 - リモートホストに SlowDash のユーザープロジェクトが同じディレクトリ構造で構成されている
 - リモートホストにログイン直後に slowdash-task コマンドが利用可能
   - 通常は，`.bashrc` の先頭付近に `source PATH/TO/SLOWDASH/bin/slowdash-bashrc` を書けば良い．
-  - Debian/Ubuntu などでは，デフォルトの `.bashrc` の先頭で「インタラクティブでない場合ば何もしない」ようにする行があるので，その前に書く．
+  - Debian/Ubuntu などでは，デフォルトの `.bashrc` の先頭で「インタラクティブでない場合は何もしない」ようにする行があるので，その前に書く．
 - リモートホストにパスワードなしでログイン可能
   - `authorized_keys` や ssh エージェントなどを設定
   - サーバー上の `ssh REMOTE_HOST which slowdash-task` コマンドでエラーを出さないことを確認
 
 サーバー上の `hostname -f` コマンドの結果が `localhost` だったり，`slowpc` のような短い名前だったりする場合は，リモート側からサーバーのアドレスを解決できません．
-この場合は，外部参照可能なアドレス(IP アドレスなど)を `slowdash.yaml` の `mesh_url` に明示的に設定してください．
+この場合は，外部参照可能なアドレス(IP アドレスなど)を `slowdash.yaml` の `mesh: url:` に明示的に設定してください．
 ```yaml
 slowdash_project:
   mesh:
-    url: slowmq://192.168.1.10/18881
+    url: slowmq://192.168.1.10:18881
 ```
 
 サーバー OS が Linux (または WSL) であれば，SlowDash クラッシュなどの異常終了時でも，リモートプロセスは自動で強制終了します．
-サーバー OS が macOS の場合はこの機構が動作しませんが．SlowDash を走らせた端末を閉じれば，ssh のハングアップを経由してリモートプロセスが強制終了するようになっています．
+サーバー OS が macOS の場合はこの機構が動作しませんが，SlowDash を走らせた端末を閉じれば，ssh のハングアップを経由してリモートプロセスが強制終了するようになっています．
 WSL でない Windows native 環境では，クリーンアップが保証できないため，リモートタスクは使用できません．
 
 
