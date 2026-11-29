@@ -455,10 +455,10 @@ GET  /api/content/item/{filename}
 GET  /api/content/file/{filename}
 ```
 
-- `task` / `tasks` 設定と `sd_contents/slowtask-*.py` からカタログを作る．設定で `file_path` を省略すると `sd_contents/slowtask-<name>.py` が使われる（名前が `@toolbox/` で始まる場合は Toolbox のスクリプト）．設定の既定コマンドは `slowdash-task <file_path> --name=<name>` で，Mesh URL と JSON パラメータも渡される．`auto_start`（互換名 `auto_load`）に従って `subprocess.Popen` で起動する．
+- `task` / `tasks` 設定と `sd_contents/slowtask-*.py` からカタログを作る．設定で `file_path` を省略すると `sd_contents/slowtask-<name>.py` が使われる（名前が `@toolbox/` で始まる場合は Toolbox のスクリプト）．設定の既定コマンドは `slowdash-task <file_path> --name=<name>` で，Mesh URL と JSON パラメータも渡される．`auto_start`（互換名 `auto_load`）が指定されたタスクは起動時に開始される．タスクは `subprocess.Popen` により，ローカルで，または `host` が指定されていればリモートホスト上で `ssh` を通じて起動される（後述）．
 - `sd.task.spec.>`，`sd.task.exit.>`，`sd.task.heartbeat.>`，`sd.task.life_event.>` を購読し，`mesh_id` ごとの `TaskProxy` を管理する．`sd.task.control.introduce` でタスク仕様の再通知を要求するため，別途起動されたタスクも登録できる．
 - `TaskFunctionProxy` は通知された引数仕様に基づき RPC 引数を整える．`TaskVariableProxy` は `mesh.remote_node('<task>.<variable>')` を使って値を読む．
-- タスク制御の `action` は `start`，`stop`，`kill`，`purge`．`stop` は `<task>._sd_stop` RPC，`kill` はこのサーバーが保持する子プロセス，`purge` は終了通知による登録解除を扱う．
+- タスク制御の `action` は `start`，`stop`，`kill`，`purge`．`stop` は `<task>._sd_stop` RPC，`kill` はこのサーバーが保持する子プロセス（リモートのタスクではローカルの `ssh` プロセス），`purge` は終了通知による登録解除を扱う．
 - エクスポートされた制御ノードはチャンネルとなり，現在時刻を含むデータ要求でリモートから読まれる．タスクのコンテンツ（`@tasklet.content()` で生成されるもの）は `/api/content/itemlist` に追加され，`<task>._sd_get_content` RPC を通じて `/api/content/item/{filename}` と `/api/content/file/{filename}` から提供される．後方互換性のため，旧形式の `config/` で始まるコンテンツ名も受け付ける．
 
 `slowdash-task.py` はスクリプト内の `Tasklet` を探して実行します．見つからなければ `Tasklet(use_oldstyle_callbacks=True)` を作り，従来のコールバックを読み込みます．スクリプト読み込み時から標準入出力とログを Mesh に接続し，`RetainerAutocide` により親プロセス消失時の終了も扱います．
@@ -536,6 +536,43 @@ Content-Type: application/json
 ```
 
 コマンド名は JSON のキーで指定し，残りのフィールドを引数にします．タスク仕様への掲載には，引数を `int`，`float`，`str`，`bool` で注釈するか，これらの型を推定できる既定値を使います．実装は仕様の作成とサーバー側の型変換にこれらの情報を利用します．
+
+### ssh によるリモート実行
+
+プロジェクト設定のタスクのエントリには `host` パラメータを指定できます．指定されたタスクは，そのホスト上で `ssh` を通じて起動されます．起動後の扱いはローカルのタスクと同じで，リモートのタスクは同じ Mesh に接続し，タスク仕様とハートビートを通知し，RPC で制御されます．
+
+```yaml
+slowdash_project:
+  task:
+    - name: sensor
+      host: daq01.example.org
+      auto_start: true
+```
+
+`host` の値はそのまま `ssh` に渡されるので，`user@host` や `~/.ssh/config` で定義した別名も使えます．`sd_contents/slowtask-*.py` ファイルとしてのみ見つかったタスクには `host` がなく，常にローカルで実行されます．カタログ（`/api/task/catalog`）には `host` が含まれ，タスクパネルでは Host 列に表示されます．
+
+プロセスは `sd_task.py` の末尾にある `run_command()` で作られます．
+
+```text
+host なし:  /bin/sh -c 'exec <command>'           (cwd: サーバーの作業ディレクトリ)
+host あり:  ssh <host> -o BatchMode=yes \
+              'cd <サーバーの作業ディレクトリ> && exec env PYTHONUNBUFFERED=1 <command>'
+```
+
+ここで `<command>` は，`--mesh` や `--parameters` を含め，ローカルのタスクと同じコマンドラインです．このため，リモートホストには次の条件が必要です．
+
+- 非対話的なログイン: `BatchMode=yes` により，`ssh` はパスワードを尋ねずに失敗します．SlowDash を実行しているユーザーで鍵認証（または ssh エージェント）が使え，ホスト鍵が登録済みである必要があります．
+- 同じパス: リモートのコマンドはサーバーの作業ディレクトリ（プロジェクトディレクトリ）に移動し，サーバー上で解決したスクリプトのパスを使います．プロジェクトディレクトリは，共有ファイルシステムなどにより，リモートホストでも同じパスに存在する必要があります．なお，カタログ作成時のスクリプトファイルの存在確認はサーバー側でしか行われません．
+- 非対話的なリモートシェルの `PATH` で `slowdash-task` が見つかり，SlowPy とスクリプトが使うパッケージがインストールされている必要があります．
+- Mesh への到達性: リモートのタスクは `project.mesh_url` に接続します．`mesh.url` を設定しない場合のデフォルト `slowmq://{hostname}:{port}` では，可能であればサーバーの FQDN が使われます．`localhost` を指す `mesh.url` はリモートのタスクでは使えません．
+
+プロセスの扱い:
+
+- 標準入力は `/dev/null` です．`ssh` の標準出力と標準エラーはサーバーから引き継がれ，`PYTHONUNBUFFERED=1` によりリモートの出力がバッファされずに表示されます．ローカルのタスクと同様に，タスクの標準入出力とログは Mesh（`MeshStdio` と `MeshLogHandler`）からも利用できます．
+- Linux（WSL を含む）では，ローカルのプロセスも `ssh` のプロセスも独自のプロセスグループ（`process_group=0`）で起動されるので，サーバーの端末での Ctrl-C はこれらに伝わりません．サーバーの終了時には，`pre_shutdown` が実行中のタスクを `_sd_stop` RPC で停止し，最大 5 秒程度待ちます．この正常停止はリモートのタスクにも同じように働きます．
+- サーバーのプロセスが異常終了した場合，`preexec_fn` で設定した `PR_SET_PDEATHSIG`（Linux のみ）により，`ssh` のプロセスがカーネルによって終了されます．接続が閉じるとリモートの ssh セッションが終わり，そのセッションを親とするリモートの `slowdash-task` は `RetainerAutocide` により自ら終了します．
+- `kill` はローカルの `ssh` プロセスに SIGKILL を送り，リモートのタスクは同じ連鎖で終了します．リモートのタスクについて `/api/task/status` に表示される PID（`proc_id`）は，リモートのプロセスではなく，ローカルの `ssh` プロセスのものです．
+- macOS では `PR_SET_PDEATHSIG` が使えません．端末を閉じたときに `ssh` が終了するよう SIGHUP をデフォルト動作に戻し，また Ctrl-C で直接 `ssh` が止まるよう，`ssh` を独自のプロセスグループに置きません（この場合は正常停止の手順を経ません）．ネイティブの Windows では，SlowDash が異常終了しても `ssh` が終了しない旨のエラーが出力されます．WSL を使ってください．
 
 ## `UserHtmlComponent`
 
