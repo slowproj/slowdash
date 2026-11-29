@@ -815,7 +815,7 @@ For tasks, `MeshStdio` connects standard I/O to `sd.task.stdin.<mesh_id>` and `s
 
 ### Tasklet callbacks and execution boundaries
 
-For the user-facing concepts and further examples, see [SlowMesh](Mesh.md). SlowMesh is the communication layer (PubSub, RPC, and Registry); SlowTask is the independently running script; `Tasklet` is the adapter that supplies that script's lifecycle and Mesh connection. A standalone `Mesh` can communicate without becoming a managed task or publishing task specifications and heartbeats.
+For the user-facing concepts and further examples, see [SlowMesh](Mesh.html). SlowMesh is the communication layer (PubSub, RPC, and Registry); SlowTask is the independently running script; `Tasklet` is the adapter that supplies that script's lifecycle and Mesh connection. A standalone `Mesh` can communicate without becoming a managed task or publishing task specifications and heartbeats.
 
 | Decorator | Runtime behavior |
 |---|---|

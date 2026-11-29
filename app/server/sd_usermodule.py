@@ -500,7 +500,7 @@ class UserModule:
                 entry = {
                     'type': content_type,
                     'name': name,
-                    'config_file': f'{content_type}-{name}.{file_ext}',
+                    'content_file': f'{content_type}-{name}.{file_ext}',
                     'description': f'dynamic {content_type} from UserModule {self.name}',
                 }
                 result.append(entry)

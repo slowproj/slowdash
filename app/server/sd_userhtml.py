@@ -79,7 +79,7 @@ class UserHtmlComponent(Component):
                 'type': 'userhtml',
                 'name': rootname,
                 'mtime': mtime,
-                'config_file': basename,
+                'content_file': basename,
             })
 
         return doc
