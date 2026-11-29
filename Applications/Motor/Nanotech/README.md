@@ -53,7 +53,7 @@ On completion, power-cycle the device again.
 
 
 ### SlowDash Project Setup
-Edit `SlowdashProject.yaml` for the IP address:
+Edit `slowdash.yaml` for the IP address:
 ```yaml
 slowdash_project:
   name: Nanotech_Motor

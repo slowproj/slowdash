@@ -15,8 +15,8 @@ Dripline Console
 
 
 ## Setup
-Copy the `slowdash.d/config/slowtask-DriplineConsole.py` file to your SlowDash configuration directory,
-and enable the slowatsk in your `SlowdashProject.yaml`:
+Copy the `slowdash.d/sd_contents/slowtask-DriplineConsole.py` file to the `sd_contents` directory of your SlowDash project,
+and enable the slowatsk in your `slowdash.yaml`:
 ```yaml
   task:
     name: DriplineConsole

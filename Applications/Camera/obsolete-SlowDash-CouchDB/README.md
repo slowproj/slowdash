@@ -35,4 +35,4 @@ $ pip3 install couchdb
 - edit `docker-compose.yaml`
 
 ### Bare-Metal
-- edit `SlowdashProject.yaml`
+- edit `slowdash.yaml`
