@@ -154,6 +154,7 @@ If successful, you'll see this configuration notice:
 Press `Ctrl`-`c` to stop the server.
 
 ## Updating Installation
+After verson 261129 "Mamquam",
 ```console
 $ slowdash-update
 ```
@@ -178,7 +179,7 @@ $ slowdash-update --keep --tag 261129
 If the tag does not exist, the latest tags are listed.
 While a tag is used, `slowdash-update` without `--tag` cannot update the installation in place; use `--tag` to switch to another version, or `--keep` to make a fresh installation of the latest one.
 
-To update manually (in place), use `make`:
+Instead of using `slowdash-update`, to update manually (in place), use `make`:
 ```console
 $ cd PATH/TO/SLOWDASH
 $ make update

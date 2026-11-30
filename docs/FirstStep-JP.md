@@ -175,7 +175,7 @@ usage:
   Web-Server Mode:      slowdash.py [Options]
   Command-line Mode:    slowdash.py [Options] COMMAND
 
-SlowDash Version 260823 "Mamquam"
+SlowDash Version 260823 "Stawamus"
 
 positional arguments:
   COMMAND               API query string. Ex) "config", "channels", "data/CHANNELS?length=LENGTH"
@@ -206,7 +206,7 @@ $ firefox http://localhost:18881
 確認したら，`Ctrl-c` で `slowdash` コマンドを終了してください．
 
 ### アップデート
-アップデートは，`slowdash-update` コマンドで行うのが簡単です．
+アップデートは，`slowdash-update` コマンドで行うのが簡単です（バージョン 261129 "Mamquam" 以降）．
 ```console
 $ slowdash-update
 ```
@@ -365,7 +365,7 @@ $ slowdash config --indent=2
 Running in venv at /PATH/TO/SLOWDASH/venv
 {
   "slowdash": {
-    "version": "261008 \"Mamquam\""
+    "version": "261008 \"Stawamus\""
   },
   "project": {
     "name": "QuickTour",
@@ -1417,7 +1417,7 @@ $ docker exec -it 70e    slowdash config -i4       （70e は上の行で表示�
 
 # SlowDash のアップデート
 ## 直接インストール
-`slowdash-update` コマンドで更新できます：
+`slowdash-update` コマンドで更新できます（バージョン 261129 "Mamquam" 以降）：
 ```console
 $ slowdash-update
 ```
@@ -1442,7 +1442,7 @@ $ slowdash-update --keep --tag 261129
 指定したタグが存在しない場合は，最近のタグの一覧が表示されます．
 タグを使っている間は，`--tag` なしの `slowdash-update` ではその場での更新ができません．別のバージョンに切り替えるには `--tag` を，最新版を新しくインストールするには `--keep` を使ってください．
 
-手動で（その場で）更新する場合は，`make` を使います：
+`slowdash-update` を使わず，手動で（その場で）更新する場合は，`make` を使います：
 ```console
 $ cd PATH/TO/SLOWDASH
 $ make update
