@@ -17,8 +17,8 @@ Updates the SlowDash installation at $SLOWDASH_DIR
 
 Options:
   -k, --keep       keep the current installation by renaming it with its version,
-                   e.g., ${SLOWDASH_DIR}_261129_Mamquam, and make a fresh
-                   installation at the original location
+                   e.g., slowdash_261129_Mamquam, and make a fresh installation
+                   at the original location
   -t, --tag TAG    use the version of the git tag TAG, instead of the latest
                    of the current branch; without TAG, lists the available tags
   -y, --yes        do not ask for confirmation
@@ -161,7 +161,18 @@ fi
 
 ### Keep the current installation and make a fresh one ###
 
-keep_dir="${SLOWDASH_DIR}_${version}"
+# Name of the kept installation: slowdash_VERSION, or DIRNAME_VERSION for a directory
+# not named like "slowdash_*" (a kept installation updated again does not get a longer name)
+dir_base=$(basename "$SLOWDASH_DIR")
+if [[ "$dir_base" == slowdash_* ]]; then
+    dir_base="slowdash"
+fi
+keep_dir="$(dirname "$SLOWDASH_DIR")/${dir_base}_${version}"
+if [ "$keep_dir" = "$SLOWDASH_DIR" ]; then
+    echo "ERROR: this installation is already named with its version: $SLOWDASH_DIR" >&2
+    echo "  Update it in place (without --keep), or copy it to another name first." >&2
+    exit 1
+fi
 if [ -e "$keep_dir" ]; then
     echo "ERROR: $keep_dir already exists" >&2
     exit 1
