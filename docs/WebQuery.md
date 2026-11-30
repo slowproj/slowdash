@@ -171,11 +171,35 @@ In addition to the data in the data sources (databases), the following can be qu
 
 - Values of variables exported by SlowTasks
   - Values are returned only if the query period specified by `length` and `to` includes the current time (typically a query with `to=0`).
-- Values in the SlowMesh Registry (Key-Value Store), with channel names of the form `@registry:KEY`
-  - A dict (tree) value is returned as `{"tree": VALUE}`.
 - Data flowing on SlowMesh `data.*` topics, cached by WebMesh (returned only if other components do not return the requested data)
 
-#### Example (Registry value)
+The same API can also be used to read the SlowMesh Registry and the PubSub Last-Value Cache; see the next section.
+
+For details of SlowMesh, see [SlowMesh](Mesh.html).
+
+## Mesh Registry / PubSub Cache Query
+The SlowMesh Registry (Key-Value Store) and the PubSub Last-Value Cache can be accessed with the same API as the Data Query, by using channel names of the form `@registry:KEY`.
+Although the API and the reply format are the same, the contents are essentially different from the data in the data sources:
+
+- What is returned is the **current value** held in the Registry, not time-series data from a database. There is no history; the query period (`length` and `to`) does not select the value.
+- The value is placed in the `x` field of the reply:
+  - A number is returned as is (scalar).
+  - A dict is returned as `{"tree": VALUE}` (tree), which can be displayed with a Tree panel.
+  - Other values are returned as strings.
+  - If the key does not exist, `{}` is returned.
+
+### Request
+```
+GET http://ADDRESS:PORT/api/data/@registry:KEY
+```
+
+- Multiple channels can be requested, separated by `,`, and can be mixed with other data channels.
+- If the KEY ends with `>`, the value including all sub-branches is returned as a single JSON object (tree). Do not forget the final `>` when you want the whole subtree.
+
+### Registry Values
+Values written to the Registry by SlowTasks (or by other SlowMesh clients) can be read directly.
+
+#### Example
 ```console
 $ curl "http://localhost:18881/api/data/@registry:state.run"
 {
@@ -187,7 +211,24 @@ $ curl "http://localhost:18881/api/data/@registry:state.run"
 }
 ```
 
-For details of SlowMesh, see [SlowMesh](Mesh.html).
+### PubSub Last-Value Cache
+The SlowDash server subscribes to all SlowMesh PubSub topics (except for RPC topics, `sd.rpc.*`), and keeps the last message of each topic in the Registry under the key `pubsub.TOPIC`.
+Through the Registry, therefore, the last published value of any PubSub topic can be read with the same API, even if the message was published before the client connected.
+
+| Channel | Contents |
+|---|---|
+| `@registry:pubsub.TOPIC` | Last message published to `TOPIC` |
+| `@registry:pubsub.sd.task.spec.TASK_NAME.>` | Spec of the task, as a single JSON object |
+| `@registry:pubsub.sd.task.heartbeat.>` | Heartbeats of all tasks, as a single JSON object |
+| `@registry:pubsub.form.FORM_NAME.>` | Last input values of the web form |
+| `@registry:pubsub.>` | Entire PubSub Last-Value Cache, as a tree |
+
+#### Example
+```console
+$ curl "http://localhost:18881/api/data/@registry:pubsub.sd.task.heartbeat.>"
+```
+
+For the Registry and the PubSub Last-Value Cache, see also [Registry (Key-Value Store)](#registry-key-value-store) below and [SlowMesh](Mesh.html).
 
 ## Fetching Blob Data Content
 ### Request
@@ -483,7 +524,7 @@ limit=LIMIT  [ default 100 ]
 ```
 
 ### Reading Registry Values as Data
-Registry values can also be read through the Data Query API, with channel names of the form `@registry:KEY`. See [Data Query](#data-query).
+Registry values, including the PubSub Last-Value Cache (`pubsub.TOPIC`), can also be read through the Data Query API, with channel names of the form `@registry:KEY`. See [Mesh Registry / PubSub Cache Query](#mesh-registry-pubsub-cache-query).
 
 
 ## Log

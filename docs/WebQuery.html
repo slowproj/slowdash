@@ -10,9 +10,8 @@
       div.column{display: inline-block; vertical-align: top; width: 50%;}
   </style>
   <style type="text/css">
-html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span { line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -108,6 +107,9 @@ Configuration</a></li>
 <li><a href="#channel-list-query" id="toc-channel-list-query">Channel
 List Query</a></li>
 <li><a href="#data-query" id="toc-data-query">Data Query</a></li>
+<li><a href="#mesh-registry-pubsub-cache-query"
+id="toc-mesh-registry-pubsub-cache-query">Mesh Registry / PubSub Cache
+Query</a></li>
 <li><a href="#fetching-blob-data-content"
 id="toc-fetching-blob-data-content">Fetching Blob Data Content</a></li>
 <li><a href="#listing-user-content-entries"
@@ -207,7 +209,7 @@ time)</li>
 <pre><code>GET http://ADDRESS:PORT/api/ping</code></pre>
 <h3 id="reply">Reply</h3>
 <div class="sourceCode" id="cb7"><pre
-class="sourceCode json"><code class="sourceCode json"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="st">&quot;pong&quot;</span></span></code></pre></div>
+class="sourceCode json"><code class="sourceCode json"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="er">&quot;pong&quot;</span></span></code></pre></div>
 <h2 id="echo-request">Echo Request</h2>
 <h3 id="request-1">Request</h3>
 <pre><code>GET http://ADDRESS:PORT/api/echo/PATH?OPTIONS</code></pre>
@@ -293,32 +295,108 @@ format:</p>
 <code>length</code> and <code>to</code> includes the current time
 (typically a query with <code>to=0</code>).</li>
 </ul></li>
-<li>Values in the SlowMesh Registry (Key-Value Store), with channel
-names of the form <code>@registry:KEY</code>
-<ul>
-<li>A dict (tree) value is returned as
-<code>{"tree": VALUE}</code>.</li>
-</ul></li>
 <li>Data flowing on SlowMesh <code>data.*</code> topics, cached by
 WebMesh (returned only if other components do not return the requested
 data)</li>
 </ul>
-<h4 id="example-registry-value">Example (Registry value)</h4>
-<div class="sourceCode" id="cb17"><pre
-class="sourceCode console"><code class="sourceCode highlightconsole"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">$ curl &quot;http://localhost:18881/api/data/@registry:state.run&quot;</span></span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>{</span>
-<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    &quot;@registry:state.run&quot;: {</span>
-<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>        &quot;start&quot;: 1781858837.4758086,</span>
-<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>        &quot;t&quot;: 3600.0,</span>
-<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>        &quot;x&quot;: {&quot;tree&quot;: {&quot;$value&quot;: &quot;running&quot;, &quot;mode&quot;: &quot;physics&quot;, &quot;number&quot;: 123}}</span>
-<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<p>The same API can also be used to read the SlowMesh Registry and the
+PubSub Last-Value Cache; see the next section.</p>
 <p>For details of SlowMesh, see <a href="Mesh.html">SlowMesh</a>.</p>
-<h2 id="fetching-blob-data-content">Fetching Blob Data Content</h2>
+<h2 id="mesh-registry-pubsub-cache-query">Mesh Registry / PubSub Cache
+Query</h2>
+<p>The SlowMesh Registry (Key-Value Store) and the PubSub Last-Value
+Cache can be accessed with the same API as the Data Query, by using
+channel names of the form <code>@registry:KEY</code>. Although the API
+and the reply format are the same, the contents are essentially
+different from the data in the data sources:</p>
+<ul>
+<li>What is returned is the <strong>current value</strong> held in the
+Registry, not time-series data from a database. There is no history; the
+query period (<code>length</code> and <code>to</code>) does not select
+the value.</li>
+<li>The value is placed in the <code>x</code> field of the reply:
+<ul>
+<li>A number is returned as is (scalar).</li>
+<li>A dict is returned as <code>{"tree": VALUE}</code> (tree), which can
+be displayed with a Tree panel.</li>
+<li>Other values are returned as strings.</li>
+<li>If the key does not exist, <code>{}</code> is returned.</li>
+</ul></li>
+</ul>
 <h3 id="request-5">Request</h3>
+<pre><code>GET http://ADDRESS:PORT/api/data/@registry:KEY</code></pre>
+<ul>
+<li>Multiple channels can be requested, separated by <code>,</code>, and
+can be mixed with other data channels.</li>
+<li>If the KEY ends with <code>&gt;</code>, the value including all
+sub-branches is returned as a single JSON object (tree). Do not forget
+the final <code>&gt;</code> when you want the whole subtree.</li>
+</ul>
+<h3 id="registry-values">Registry Values</h3>
+<p>Values written to the Registry by SlowTasks (or by other SlowMesh
+clients) can be read directly.</p>
+<h4 id="example">Example</h4>
+<div class="sourceCode" id="cb18"><pre
+class="sourceCode console"><code class="sourceCode highlightconsole"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">$ curl &quot;http://localhost:18881/api/data/@registry:state.run&quot;</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>{</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    &quot;@registry:state.run&quot;: {</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>        &quot;start&quot;: 1781858837.4758086,</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>        &quot;t&quot;: 3600.0,</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>        &quot;x&quot;: {&quot;tree&quot;: {&quot;$value&quot;: &quot;running&quot;, &quot;mode&quot;: &quot;physics&quot;, &quot;number&quot;: 123}}</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<h3 id="pubsub-last-value-cache">PubSub Last-Value Cache</h3>
+<p>The SlowDash server subscribes to all SlowMesh PubSub topics (except
+for RPC topics, <code>sd.rpc.*</code>), and keeps the last message of
+each topic in the Registry under the key <code>pubsub.TOPIC</code>.
+Through the Registry, therefore, the last published value of any PubSub
+topic can be read with the same API, even if the message was published
+before the client connected.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Channel</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>@registry:pubsub.TOPIC</code></td>
+<td>Last message published to <code>TOPIC</code></td>
+</tr>
+<tr class="even">
+<td><code>@registry:pubsub.sd.task.spec.TASK_NAME.&gt;</code></td>
+<td>Spec of the task, as a single JSON object</td>
+</tr>
+<tr class="odd">
+<td><code>@registry:pubsub.sd.task.heartbeat.&gt;</code></td>
+<td>Heartbeats of all tasks, as a single JSON object</td>
+</tr>
+<tr class="even">
+<td><code>@registry:pubsub.form.FORM_NAME.&gt;</code></td>
+<td>Last input values of the web form</td>
+</tr>
+<tr class="odd">
+<td><code>@registry:pubsub.&gt;</code></td>
+<td>Entire PubSub Last-Value Cache, as a tree</td>
+</tr>
+</tbody>
+</table>
+<h4 id="example-1">Example</h4>
+<div class="sourceCode" id="cb19"><pre
+class="sourceCode console"><code class="sourceCode highlightconsole"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">$ curl &quot;http://localhost:18881/api/data/@registry:pubsub.sd.task.heartbeat.&gt;&quot;</span></span></code></pre></div>
+<p>For the Registry and the PubSub Last-Value Cache, see also <a
+href="#registry-key-value-store">Registry (Key-Value Store)</a> below
+and <a href="Mesh.html">SlowMesh</a>.</p>
+<h2 id="fetching-blob-data-content">Fetching Blob Data Content</h2>
+<h3 id="request-6">Request</h3>
 <pre><code>GET http://ADDRESS:PORT/api/blob/CHANNEL?id=ID</code></pre>
 <h2 id="listing-user-content-entries">Listing User Content Entries</h2>
-<h3 id="request-6">Request</h3>
+<h3 id="request-7">Request</h3>
 <pre><code>GET http://ADDRESS:PORT/api/content/itemlist</code></pre>
 <p>Contents provided by SlowTasks are also included in the list, in the
 same form as files under the project <code>sd_contents</code>
@@ -327,16 +405,16 @@ directory.</p>
 <p>This returns decoded contents in JSON. If the file is YAML, it is
 converted into JSON. If the file is a Python script, the reply content
 will be dynamically generated.</p>
-<h3 id="request-7">Request</h3>
+<h3 id="request-8">Request</h3>
 <pre><code>GET http://ADDRESS:PORT/api/content/item/FILENAME</code></pre>
 <p>If the content is provided by a SlowTask, the content generated by
 the task is returned.</p>
 <h2 id="listing-user-content-files">Listing User Content Files</h2>
-<h3 id="request-8">Request</h3>
+<h3 id="request-9">Request</h3>
 <pre><code>GET http://ADDRESS:PORT/api/content/filelist</code></pre>
 <h2 id="fetching-user-content-files">Fetching User Content Files</h2>
 <p>This returns the raw content of the file</p>
-<h3 id="request-9">Request</h3>
+<h3 id="request-10">Request</h3>
 <pre><code>GET http://ADDRESS:PORT/api/content/file/FILENAME</code></pre>
 <ul>
 <li>The FILENAME must:
@@ -350,7 +428,7 @@ the task is returned.</p>
 </ul></li>
 </ul>
 <h2 id="uploading-user-content-files">Uploading User Content Files</h2>
-<h3 id="request-10">Request</h3>
+<h3 id="request-11">Request</h3>
 <pre><code>POST http://ADDRESS:PORT/api/content/file/NAME?OPTIONS
 [ with JSON text as contents ]</code></pre>
 <ul>
@@ -383,30 +461,30 @@ overwriting.</li>
 </ul></li>
 </ul>
 <h3 id="javascript-snippet">JavaScript Snippet</h3>
-<div class="sourceCode" id="cb24"><pre
-class="sourceCode javascript"><code class="sourceCode javascript"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="fu">fetch</span>(url<span class="op">,</span> {</span>
-<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">method</span><span class="op">:</span> <span class="st">&#39;POST&#39;</span><span class="op">,</span></span>
-<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">headers</span><span class="op">:</span> { <span class="st">&#39;Content-Type&#39;</span><span class="op">:</span> <span class="st">&#39;application/json; charset=utf-8&#39;</span> }<span class="op">,</span></span>
-<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">body</span><span class="op">:</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">stringify</span>(doc<span class="op">,</span> <span class="kw">null</span><span class="op">,</span> <span class="dv">2</span>)</span>
-<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a><span class="op">.</span><span class="fu">then</span>(response <span class="kw">=&gt;</span> {</span>
-<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (response<span class="op">.</span><span class="at">status</span> <span class="op">==</span> <span class="dv">202</span>) {</span>
-<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>       <span class="co">// file already exists. retry with overwrite=yes to overwrite</span></span>
-<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>       <span class="cf">return</span><span class="op">;</span></span>
-<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="op">!</span> response<span class="op">.</span><span class="at">ok</span>) {</span>
-<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">throw</span> <span class="kw">new</span> <span class="bu">Error</span>(response<span class="op">.</span><span class="at">status</span> <span class="op">+</span> <span class="st">&quot; &quot;</span> <span class="op">+</span> response<span class="op">.</span><span class="at">statusText</span>)<span class="op">;</span></span>
-<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a>    <span class="co">//// success ////</span></span>
-<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">....</span></span>
-<span id="cb24-16"><a href="#cb24-16" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb24-17"><a href="#cb24-17" aria-hidden="true" tabindex="-1"></a><span class="op">.</span><span class="fu">catch</span>(e <span class="kw">=&gt;</span> {</span>
-<span id="cb24-18"><a href="#cb24-18" aria-hidden="true" tabindex="-1"></a>    <span class="co">//// error  ////</span></span>
-<span id="cb24-19"><a href="#cb24-19" aria-hidden="true" tabindex="-1"></a>    <span class="op">....</span></span>
-<span id="cb24-20"><a href="#cb24-20" aria-hidden="true" tabindex="-1"></a>})<span class="op">;</span></span></code></pre></div>
+<div class="sourceCode" id="cb26"><pre
+class="sourceCode javascript"><code class="sourceCode javascript"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="fu">fetch</span>(url<span class="op">,</span> {</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">method</span><span class="op">:</span> <span class="st">&#39;POST&#39;</span><span class="op">,</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">headers</span><span class="op">:</span> { <span class="st">&#39;Content-Type&#39;</span><span class="op">:</span> <span class="st">&#39;application/json; charset=utf-8&#39;</span> }<span class="op">,</span></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">body</span><span class="op">:</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">stringify</span>(doc<span class="op">,</span> <span class="kw">null</span><span class="op">,</span> <span class="dv">2</span>)</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a><span class="op">.</span><span class="fu">then</span>(response <span class="kw">=&gt;</span> {</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (response<span class="op">.</span><span class="at">status</span> <span class="op">==</span> <span class="dv">202</span>) {</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>       <span class="co">// file already exists. retry with overwrite=yes to overwrite</span></span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>       <span class="cf">return</span><span class="op">;</span></span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="op">!</span> response<span class="op">.</span><span class="at">ok</span>) {</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">throw</span> <span class="kw">new</span> <span class="bu">Error</span>(response<span class="op">.</span><span class="at">status</span> <span class="op">+</span> <span class="st">&quot; &quot;</span> <span class="op">+</span> response<span class="op">.</span><span class="at">statusText</span>)<span class="op">;</span></span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>    <span class="co">//// success ////</span></span>
+<span id="cb26-15"><a href="#cb26-15" aria-hidden="true" tabindex="-1"></a>    <span class="op">....</span></span>
+<span id="cb26-16"><a href="#cb26-16" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb26-17"><a href="#cb26-17" aria-hidden="true" tabindex="-1"></a><span class="op">.</span><span class="fu">catch</span>(e <span class="kw">=&gt;</span> {</span>
+<span id="cb26-18"><a href="#cb26-18" aria-hidden="true" tabindex="-1"></a>    <span class="co">//// error  ////</span></span>
+<span id="cb26-19"><a href="#cb26-19" aria-hidden="true" tabindex="-1"></a>    <span class="op">....</span></span>
+<span id="cb26-20"><a href="#cb26-20" aria-hidden="true" tabindex="-1"></a>})<span class="op">;</span></span></code></pre></div>
 <h2 id="sending-commands-to-user-modules">Sending Commands to User
 Modules</h2>
-<h3 id="request-11">Request</h3>
+<h3 id="request-12">Request</h3>
 <pre><code>POST http://ADDRESS:PORT/api/control
 [ with JSON text as contents ]</code></pre>
 <h3 id="response-1">Response</h3>
@@ -424,34 +502,34 @@ contents of:
 </ul>
 <h3 id="javascript-snippet-1">JavaScript Snippet</h3>
 <p>A typical JavaScript would look like:</p>
-<div class="sourceCode" id="cb26"><pre
-class="sourceCode javascript"><code class="sourceCode javascript"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="fu">fetch</span>(url<span class="op">,</span> {</span>
-<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">method</span><span class="op">:</span> <span class="st">&#39;POST&#39;</span><span class="op">,</span></span>
-<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">headers</span><span class="op">:</span> { <span class="st">&#39;Content-Type&#39;</span><span class="op">:</span> <span class="st">&#39;application/json; charset=utf-8&#39;</span> }<span class="op">,</span></span>
-<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">body</span><span class="op">:</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">stringify</span>(doc<span class="op">,</span> <span class="kw">null</span><span class="op">,</span> <span class="dv">2</span>)</span>
-<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a><span class="op">.</span><span class="fu">then</span>(response <span class="kw">=&gt;</span> {</span>
-<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="op">!</span> response<span class="op">.</span><span class="at">ok</span>) {</span>
-<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">throw</span> <span class="kw">new</span> <span class="bu">Error</span>(response<span class="op">.</span><span class="at">status</span> <span class="op">+</span> <span class="st">&quot; &quot;</span> <span class="op">+</span> response<span class="op">.</span><span class="at">statusText</span>)<span class="op">;</span></span>
-<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> response<span class="op">.</span><span class="fu">json</span>()<span class="op">;</span></span>
-<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a><span class="op">.</span><span class="fu">then</span>(doc <span class="kw">=&gt;</span> {</span>
-<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> ((doc<span class="op">.</span><span class="at">status</span> <span class="op">??</span> <span class="st">&#39;&#39;</span>)<span class="op">.</span><span class="fu">toUpperCase</span>() <span class="op">==</span> <span class="st">&#39;ERROR&#39;</span>) {</span>
-<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">throw</span> <span class="kw">new</span> <span class="bu">Error</span>(doc<span class="op">.</span><span class="at">message</span> <span class="op">??</span> <span class="st">&#39;&#39;</span>)<span class="op">;</span></span>
-<span id="cb26-15"><a href="#cb26-15" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb26-16"><a href="#cb26-16" aria-hidden="true" tabindex="-1"></a>    <span class="co">//// success ////</span></span>
-<span id="cb26-17"><a href="#cb26-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">....</span></span>
-<span id="cb26-18"><a href="#cb26-18" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb26-19"><a href="#cb26-19" aria-hidden="true" tabindex="-1"></a><span class="op">.</span><span class="fu">catch</span>(e <span class="kw">=&gt;</span> {</span>
-<span id="cb26-20"><a href="#cb26-20" aria-hidden="true" tabindex="-1"></a>    <span class="co">//// error ////</span></span>
-<span id="cb26-21"><a href="#cb26-21" aria-hidden="true" tabindex="-1"></a>    <span class="op">....</span></span>
-<span id="cb26-22"><a href="#cb26-22" aria-hidden="true" tabindex="-1"></a>})<span class="op">;</span></span></code></pre></div>
+<div class="sourceCode" id="cb28"><pre
+class="sourceCode javascript"><code class="sourceCode javascript"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="fu">fetch</span>(url<span class="op">,</span> {</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">method</span><span class="op">:</span> <span class="st">&#39;POST&#39;</span><span class="op">,</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">headers</span><span class="op">:</span> { <span class="st">&#39;Content-Type&#39;</span><span class="op">:</span> <span class="st">&#39;application/json; charset=utf-8&#39;</span> }<span class="op">,</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">body</span><span class="op">:</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">stringify</span>(doc<span class="op">,</span> <span class="kw">null</span><span class="op">,</span> <span class="dv">2</span>)</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a><span class="op">.</span><span class="fu">then</span>(response <span class="kw">=&gt;</span> {</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="op">!</span> response<span class="op">.</span><span class="at">ok</span>) {</span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">throw</span> <span class="kw">new</span> <span class="bu">Error</span>(response<span class="op">.</span><span class="at">status</span> <span class="op">+</span> <span class="st">&quot; &quot;</span> <span class="op">+</span> response<span class="op">.</span><span class="at">statusText</span>)<span class="op">;</span></span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> response<span class="op">.</span><span class="fu">json</span>()<span class="op">;</span></span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a><span class="op">.</span><span class="fu">then</span>(doc <span class="kw">=&gt;</span> {</span>
+<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> ((doc<span class="op">.</span><span class="at">status</span> <span class="op">??</span> <span class="st">&#39;&#39;</span>)<span class="op">.</span><span class="fu">toUpperCase</span>() <span class="op">==</span> <span class="st">&#39;ERROR&#39;</span>) {</span>
+<span id="cb28-14"><a href="#cb28-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">throw</span> <span class="kw">new</span> <span class="bu">Error</span>(doc<span class="op">.</span><span class="at">message</span> <span class="op">??</span> <span class="st">&#39;&#39;</span>)<span class="op">;</span></span>
+<span id="cb28-15"><a href="#cb28-15" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb28-16"><a href="#cb28-16" aria-hidden="true" tabindex="-1"></a>    <span class="co">//// success ////</span></span>
+<span id="cb28-17"><a href="#cb28-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">....</span></span>
+<span id="cb28-18"><a href="#cb28-18" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb28-19"><a href="#cb28-19" aria-hidden="true" tabindex="-1"></a><span class="op">.</span><span class="fu">catch</span>(e <span class="kw">=&gt;</span> {</span>
+<span id="cb28-20"><a href="#cb28-20" aria-hidden="true" tabindex="-1"></a>    <span class="co">//// error ////</span></span>
+<span id="cb28-21"><a href="#cb28-21" aria-hidden="true" tabindex="-1"></a>    <span class="op">....</span></span>
+<span id="cb28-22"><a href="#cb28-22" aria-hidden="true" tabindex="-1"></a>})<span class="op">;</span></span></code></pre></div>
 <h2 id="sending-commands-to-slowtasks">Sending Commands to
 SlowTasks</h2>
 <p>The same <code>api/control</code> endpoint is used to send requests
 to SlowTasks through SlowMesh.</p>
-<h3 id="request-12">Request</h3>
+<h3 id="request-13">Request</h3>
 <pre><code>POST http://ADDRESS:PORT/api/control
 [ with JSON text as contents ]</code></pre>
 <ul>
@@ -512,59 +590,59 @@ the Form (excluding elements with <code>type="submit"</code>).</li>
 <h3 id="task-catalog">Task Catalog</h3>
 <p>Returns a list of task settings derived from task configuration,
 script files, and related information.</p>
-<h4 id="request-13">Request</h4>
+<h4 id="request-14">Request</h4>
 <pre><code>GET http://ADDRESS:PORT/api/task/catalog</code></pre>
 <h4 id="reply-example">Reply Example</h4>
-<div class="sourceCode" id="cb29"><pre
-class="sourceCode json"><code class="sourceCode json"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
-<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;randomwalk&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
-<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;randomwalk&quot;</span><span class="fu">,</span></span>
-<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;file_path&quot;</span><span class="fu">:</span> <span class="st">&quot;sd_contents/slowtask-randomwalk.py&quot;</span><span class="fu">,</span></span>
-<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;command&quot;</span><span class="fu">:</span> <span class="st">&quot;slowdash-task sd_contents/slowtask-randomwalk.py --name=randomwalk&quot;</span><span class="fu">,</span></span>
-<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;auto_start&quot;</span><span class="fu">:</span> <span class="kw">true</span></span>
-<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
-<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;store&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
-<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;store&quot;</span><span class="fu">,</span></span>
-<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;file_path&quot;</span><span class="fu">:</span> <span class="st">&quot;sd_contents/slowtask-store.py&quot;</span><span class="fu">,</span></span>
-<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;command&quot;</span><span class="fu">:</span> <span class="st">&quot;slowdash-task sd_contents/slowtask-store.py --name=store&quot;</span><span class="fu">,</span></span>
-<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;auto_start&quot;</span><span class="fu">:</span> <span class="kw">true</span></span>
-<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
-<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb31"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;randomwalk&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;randomwalk&quot;</span><span class="fu">,</span></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;file_path&quot;</span><span class="fu">:</span> <span class="st">&quot;sd_contents/slowtask-randomwalk.py&quot;</span><span class="fu">,</span></span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;command&quot;</span><span class="fu">:</span> <span class="st">&quot;slowdash-task sd_contents/slowtask-randomwalk.py --name=randomwalk&quot;</span><span class="fu">,</span></span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;auto_start&quot;</span><span class="fu">:</span> <span class="kw">true</span></span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;store&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;store&quot;</span><span class="fu">,</span></span>
+<span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;file_path&quot;</span><span class="fu">:</span> <span class="st">&quot;sd_contents/slowtask-store.py&quot;</span><span class="fu">,</span></span>
+<span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;command&quot;</span><span class="fu">:</span> <span class="st">&quot;slowdash-task sd_contents/slowtask-store.py --name=store&quot;</span><span class="fu">,</span></span>
+<span id="cb31-12"><a href="#cb31-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;auto_start&quot;</span><span class="fu">:</span> <span class="kw">true</span></span>
+<span id="cb31-13"><a href="#cb31-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb31-14"><a href="#cb31-14" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
 <h3 id="task-status">Task Status</h3>
 <p>Returns a list of the status of all tasks, including Task Specs of
 running tasks.</p>
-<h4 id="request-14">Request</h4>
+<h4 id="request-15">Request</h4>
 <pre><code>GET http://ADDRESS:PORT/api/task/status</code></pre>
 <h4 id="reply-example-1">Reply Example</h4>
-<div class="sourceCode" id="cb31"><pre
-class="sourceCode json"><code class="sourceCode json"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="ot">[</span></span>
-<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">{</span></span>
-<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;store&quot;</span><span class="fu">,</span></span>
-<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;proc_id&quot;</span><span class="fu">:</span> <span class="ot">[</span> <span class="dv">17769</span> <span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;heartbeat_expire&quot;</span><span class="fu">:</span> <span class="dv">1787536123</span><span class="fu">,</span></span>
-<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;spec&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
-<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;mesh_id&quot;</span><span class="fu">:</span> <span class="st">&quot;store_vp13_17769_1&quot;</span><span class="fu">,</span></span>
-<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;store&quot;</span><span class="fu">,</span></span>
-<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;timestamp&quot;</span><span class="fu">:</span> <span class="fl">1787535529.8033955</span><span class="fu">,</span></span>
-<span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;heartbeat_interval&quot;</span><span class="fu">:</span> <span class="dv">5</span><span class="fu">,</span></span>
-<span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;functions&quot;</span><span class="fu">:</span> <span class="fu">{},</span></span>
-<span id="cb31-12"><a href="#cb31-12" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;variables&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="er">...</span> <span class="fu">},</span></span>
-<span id="cb31-13"><a href="#cb31-13" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;contents&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="er">...</span> <span class="fu">},</span></span>
-<span id="cb31-14"><a href="#cb31-14" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;stdio&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
-<span id="cb31-15"><a href="#cb31-15" aria-hidden="true" tabindex="-1"></a>        <span class="dt">&quot;stdin&quot;</span><span class="fu">:</span> <span class="ot">[</span> <span class="st">&quot;sd.task.stdin.store.store_vp13_17769_1&quot;</span> <span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb31-16"><a href="#cb31-16" aria-hidden="true" tabindex="-1"></a>        <span class="dt">&quot;stdout&quot;</span><span class="fu">:</span> <span class="ot">[</span> <span class="st">&quot;sd.task.stdout.store.store_vp13_17769_1&quot;</span> <span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb31-17"><a href="#cb31-17" aria-hidden="true" tabindex="-1"></a>        <span class="dt">&quot;stderr&quot;</span><span class="fu">:</span> <span class="ot">[</span> <span class="st">&quot;sd.task.stdout.store.store_vp13_17769_1&quot;</span> <span class="ot">]</span></span>
-<span id="cb31-18"><a href="#cb31-18" aria-hidden="true" tabindex="-1"></a>      <span class="fu">}</span></span>
-<span id="cb31-19"><a href="#cb31-19" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span></span>
-<span id="cb31-20"><a href="#cb31-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span><span class="ot">,</span></span>
-<span id="cb31-21"><a href="#cb31-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">{</span></span>
-<span id="cb31-22"><a href="#cb31-22" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;randomwalk&quot;</span><span class="fu">,</span></span>
-<span id="cb31-23"><a href="#cb31-23" aria-hidden="true" tabindex="-1"></a>    <span class="er">...</span></span>
-<span id="cb31-24"><a href="#cb31-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
-<span id="cb31-25"><a href="#cb31-25" aria-hidden="true" tabindex="-1"></a><span class="ot">]</span></span></code></pre></div>
+<div class="sourceCode" id="cb33"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="ot">[</span></span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">{</span></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;store&quot;</span><span class="fu">,</span></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;proc_id&quot;</span><span class="fu">:</span> <span class="ot">[</span> <span class="dv">17769</span> <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;heartbeat_expire&quot;</span><span class="fu">:</span> <span class="dv">1787536123</span><span class="fu">,</span></span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;spec&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;mesh_id&quot;</span><span class="fu">:</span> <span class="st">&quot;store_vp13_17769_1&quot;</span><span class="fu">,</span></span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;store&quot;</span><span class="fu">,</span></span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;timestamp&quot;</span><span class="fu">:</span> <span class="fl">1787535529.8033955</span><span class="fu">,</span></span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;heartbeat_interval&quot;</span><span class="fu">:</span> <span class="dv">5</span><span class="fu">,</span></span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;functions&quot;</span><span class="fu">:</span> <span class="fu">{},</span></span>
+<span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;variables&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="er">...</span> <span class="fu">},</span></span>
+<span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;contents&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="er">...</span> <span class="fu">},</span></span>
+<span id="cb33-14"><a href="#cb33-14" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;stdio&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb33-15"><a href="#cb33-15" aria-hidden="true" tabindex="-1"></a>        <span class="dt">&quot;stdin&quot;</span><span class="fu">:</span> <span class="ot">[</span> <span class="st">&quot;sd.task.stdin.store.store_vp13_17769_1&quot;</span> <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb33-16"><a href="#cb33-16" aria-hidden="true" tabindex="-1"></a>        <span class="dt">&quot;stdout&quot;</span><span class="fu">:</span> <span class="ot">[</span> <span class="st">&quot;sd.task.stdout.store.store_vp13_17769_1&quot;</span> <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb33-17"><a href="#cb33-17" aria-hidden="true" tabindex="-1"></a>        <span class="dt">&quot;stderr&quot;</span><span class="fu">:</span> <span class="ot">[</span> <span class="st">&quot;sd.task.stdout.store.store_vp13_17769_1&quot;</span> <span class="ot">]</span></span>
+<span id="cb33-18"><a href="#cb33-18" aria-hidden="true" tabindex="-1"></a>      <span class="fu">}</span></span>
+<span id="cb33-19"><a href="#cb33-19" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span></span>
+<span id="cb33-20"><a href="#cb33-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb33-21"><a href="#cb33-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">{</span></span>
+<span id="cb33-22"><a href="#cb33-22" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;randomwalk&quot;</span><span class="fu">,</span></span>
+<span id="cb33-23"><a href="#cb33-23" aria-hidden="true" tabindex="-1"></a>    <span class="er">...</span></span>
+<span id="cb33-24"><a href="#cb33-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb33-25"><a href="#cb33-25" aria-hidden="true" tabindex="-1"></a><span class="ot">]</span></span></code></pre></div>
 <h3 id="starting-stopping-tasks">Starting / Stopping Tasks</h3>
 <p>Starts, stops, or forcibly terminates the specified task.</p>
-<h4 id="request-15">Request</h4>
+<h4 id="request-16">Request</h4>
 <pre><code>POST http://ADDRESS:PORT/api/task/control/TASK_NAME
 { &quot;action&quot;: ACTION }</code></pre>
 <ul>
@@ -585,14 +663,14 @@ sent.</li>
 <p>For details of the Registry, see <a
 href="Mesh.html">SlowMesh</a>.</p>
 <h3 id="getting-a-value">Getting a Value</h3>
-<h4 id="request-16">Request</h4>
+<h4 id="request-17">Request</h4>
 <pre><code>GET http://ADDRESS:PORT/api/registry/value/KEY?OPTIONS</code></pre>
 <p>options are:</p>
 <pre><code>with_meta=true  [ false (value only, default), true (with metadata) ]</code></pre>
 <h4 id="reply-example-2">Reply Example</h4>
-<div class="sourceCode" id="cb35"><pre
-class="sourceCode console"><code class="sourceCode highlightconsole"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="kw">$ curl &quot;http://localhost:18881/api/registry/value/state.run&quot;</span></span>
-<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>{&quot;$value&quot;: &quot;running&quot;, &quot;mode&quot;: &quot;physics&quot;, &quot;number&quot;: 123}</span></code></pre></div>
+<div class="sourceCode" id="cb37"><pre
+class="sourceCode console"><code class="sourceCode highlightconsole"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="kw">$ curl &quot;http://localhost:18881/api/registry/value/state.run&quot;</span></span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>{&quot;$value&quot;: &quot;running&quot;, &quot;mode&quot;: &quot;physics&quot;, &quot;number&quot;: 123}</span></code></pre></div>
 <ul>
 <li>If the KEY ends with <code>&gt;</code>, the value including all
 sub-branches is returned as a single JSON object (e.g.,
@@ -600,38 +678,40 @@ sub-branches is returned as a single JSON object (e.g.,
 <li>With <code>with_meta=true</code>, a JSON document including metadata
 is returned:</li>
 </ul>
-<div class="sourceCode" id="cb36"><pre
-class="sourceCode json"><code class="sourceCode json"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
-<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;key&quot;</span><span class="fu">:</span> <span class="er">KEY</span><span class="fu">,</span></span>
-<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;value&quot;</span><span class="fu">:</span> <span class="er">VALUE</span><span class="fu">,</span></span>
-<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;revision&quot;</span><span class="fu">:</span> <span class="er">CAS_REVISION</span><span class="fu">,</span></span>
-<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;updated&quot;</span><span class="fu">:</span> <span class="er">LAST_WRITE_TIME</span></span>
-<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb38"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;key&quot;</span><span class="fu">:</span> <span class="er">KEY</span><span class="fu">,</span></span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;value&quot;</span><span class="fu">:</span> <span class="er">VALUE</span><span class="fu">,</span></span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;revision&quot;</span><span class="fu">:</span> <span class="er">CAS_REVISION</span><span class="fu">,</span></span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;updated&quot;</span><span class="fu">:</span> <span class="er">LAST_WRITE_TIME</span></span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
 <h3 id="listing-keys">Listing Keys</h3>
-<h4 id="request-17">Request</h4>
+<h4 id="request-18">Request</h4>
 <pre><code>GET http://ADDRESS:PORT/api/registry/keys/PATH?OPTIONS</code></pre>
 <p>options are:</p>
 <pre><code>limit=LIMIT  [ default 100 ]</code></pre>
 <h3 id="reading-registry-values-as-data">Reading Registry Values as
 Data</h3>
-<p>Registry values can also be read through the Data Query API, with
-channel names of the form <code>@registry:KEY</code>. See <a
-href="#data-query">Data Query</a>.</p>
+<p>Registry values, including the PubSub Last-Value Cache
+(<code>pubsub.TOPIC</code>), can also be read through the Data Query
+API, with channel names of the form <code>@registry:KEY</code>. See <a
+href="#mesh-registry-pubsub-cache-query">Mesh Registry / PubSub Cache
+Query</a>.</p>
 <h2 id="log">Log</h2>
 <p>Returns recent SlowMesh log messages retained in memory by the
 server. Up to 1000 entries are retained; older entries are discarded.
 Logs do not survive a server restart.</p>
-<h3 id="request-18">Request</h3>
+<h3 id="request-19">Request</h3>
 <pre><code>GET http://ADDRESS:PORT/api/log</code></pre>
 <h3 id="reply-3">Reply</h3>
-<div class="sourceCode" id="cb40"><pre
-class="sourceCode json"><code class="sourceCode json"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
-<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;columns&quot;</span><span class="fu">:</span> <span class="ot">[</span> <span class="st">&quot;Time&quot;</span><span class="ot">,</span> <span class="st">&quot;Level&quot;</span><span class="ot">,</span> <span class="st">&quot;Source&quot;</span><span class="ot">,</span> <span class="st">&quot;Location&quot;</span><span class="ot">,</span> <span class="st">&quot;Message&quot;</span> <span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;table&quot;</span><span class="fu">:</span> <span class="ot">[</span></span>
-<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a>        <span class="ot">[</span> <span class="er">TIMESTAMP</span><span class="ot">,</span> <span class="er">LEVEL_NAME</span><span class="ot">,</span> <span class="er">LOGGER</span><span class="ot">,</span> <span class="er">MODULE</span><span class="ot">,</span> <span class="er">MESSAGE</span> <span class="ot">],</span></span>
-<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a>        <span class="er">...</span></span>
-<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a>    <span class="ot">]</span></span>
-<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb42"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;columns&quot;</span><span class="fu">:</span> <span class="ot">[</span> <span class="st">&quot;Time&quot;</span><span class="ot">,</span> <span class="st">&quot;Level&quot;</span><span class="ot">,</span> <span class="st">&quot;Source&quot;</span><span class="ot">,</span> <span class="st">&quot;Location&quot;</span><span class="ot">,</span> <span class="st">&quot;Message&quot;</span> <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;table&quot;</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb42-4"><a href="#cb42-4" aria-hidden="true" tabindex="-1"></a>        <span class="ot">[</span> <span class="er">TIMESTAMP</span><span class="ot">,</span> <span class="er">LEVEL_NAME</span><span class="ot">,</span> <span class="er">LOGGER</span><span class="ot">,</span> <span class="er">MODULE</span><span class="ot">,</span> <span class="er">MESSAGE</span> <span class="ot">],</span></span>
+<span id="cb42-5"><a href="#cb42-5" aria-hidden="true" tabindex="-1"></a>        <span class="er">...</span></span>
+<span id="cb42-6"><a href="#cb42-6" aria-hidden="true" tabindex="-1"></a>    <span class="ot">]</span></span>
+<span id="cb42-7"><a href="#cb42-7" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
 <h2 id="webmesh-slowmesh-pubsub-over-http">WebMesh (SlowMesh PubSub over
 HTTP)</h2>
 <p>WebMesh allows Publish / Subscribe operations on SlowMesh to be
@@ -639,7 +719,7 @@ performed over HTTP. Publish is implemented using ordinary POST
 requests, while Subscribe is implemented using Server-Sent Events (SSE).
 For details, see <a href="Mesh.html">SlowMesh</a>.</p>
 <h3 id="attaching-an-sse-connection">Attaching an SSE Connection</h3>
-<h4 id="request-19">Request</h4>
+<h4 id="request-20">Request</h4>
 <pre><code>GET http://ADDRESS:PORT/event/webmesh/attach
 [ as an EventSource (Server-Sent Events) ]</code></pre>
 <h4 id="events">Events</h4>
@@ -651,22 +731,22 @@ standard output. The JSON body contains <code>subscribed_topic</code>,
 <code>headers</code>, and <code>body</code>.</li>
 </ul>
 <h4 id="javascript-snippet-2">JavaScript Snippet</h4>
-<div class="sourceCode" id="cb42"><pre
-class="sourceCode javascript"><code class="sourceCode javascript"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a><span class="kw">let</span> sse <span class="op">=</span> <span class="kw">new</span> <span class="bu">EventSource</span>(<span class="st">&#39;http://ADDRESS:PORT/event/webmesh/attach&#39;</span>)<span class="op">;</span></span>
-<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a><span class="kw">let</span> client_id <span class="op">=</span> <span class="kw">null</span><span class="op">;</span></span>
-<span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a>sse<span class="op">.</span><span class="fu">addEventListener</span>(<span class="st">&quot;register&quot;</span><span class="op">,</span> (<span class="bu">event</span>) <span class="kw">=&gt;</span> {</span>
-<span id="cb42-4"><a href="#cb42-4" aria-hidden="true" tabindex="-1"></a>    client_id <span class="op">=</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">parse</span>(<span class="bu">event</span><span class="op">.</span><span class="at">data</span>)<span class="op">.</span><span class="at">client_id</span><span class="op">;</span></span>
-<span id="cb42-5"><a href="#cb42-5" aria-hidden="true" tabindex="-1"></a>})<span class="op">;</span></span>
-<span id="cb42-6"><a href="#cb42-6" aria-hidden="true" tabindex="-1"></a>sse<span class="op">.</span><span class="fu">addEventListener</span>(<span class="st">&quot;message&quot;</span><span class="op">,</span> (<span class="bu">event</span>) <span class="kw">=&gt;</span> {</span>
-<span id="cb42-7"><a href="#cb42-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> message <span class="op">=</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">parse</span>(<span class="bu">event</span><span class="op">.</span><span class="at">data</span>)<span class="op">;</span></span>
-<span id="cb42-8"><a href="#cb42-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> headers <span class="op">=</span> message<span class="op">.</span><span class="at">headers</span><span class="op">;</span></span>
-<span id="cb42-9"><a href="#cb42-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> body <span class="op">=</span> message<span class="op">.</span><span class="at">body</span><span class="op">;</span></span>
-<span id="cb42-10"><a href="#cb42-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">....</span></span>
-<span id="cb42-11"><a href="#cb42-11" aria-hidden="true" tabindex="-1"></a>})<span class="op">;</span></span></code></pre></div>
+<div class="sourceCode" id="cb44"><pre
+class="sourceCode javascript"><code class="sourceCode javascript"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="kw">let</span> sse <span class="op">=</span> <span class="kw">new</span> <span class="bu">EventSource</span>(<span class="st">&#39;http://ADDRESS:PORT/event/webmesh/attach&#39;</span>)<span class="op">;</span></span>
+<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a><span class="kw">let</span> client_id <span class="op">=</span> <span class="kw">null</span><span class="op">;</span></span>
+<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>sse<span class="op">.</span><span class="fu">addEventListener</span>(<span class="st">&quot;register&quot;</span><span class="op">,</span> (<span class="bu">event</span>) <span class="kw">=&gt;</span> {</span>
+<span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a>    client_id <span class="op">=</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">parse</span>(<span class="bu">event</span><span class="op">.</span><span class="at">data</span>)<span class="op">.</span><span class="at">client_id</span><span class="op">;</span></span>
+<span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a>})<span class="op">;</span></span>
+<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a>sse<span class="op">.</span><span class="fu">addEventListener</span>(<span class="st">&quot;message&quot;</span><span class="op">,</span> (<span class="bu">event</span>) <span class="kw">=&gt;</span> {</span>
+<span id="cb44-7"><a href="#cb44-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> message <span class="op">=</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">parse</span>(<span class="bu">event</span><span class="op">.</span><span class="at">data</span>)<span class="op">;</span></span>
+<span id="cb44-8"><a href="#cb44-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> headers <span class="op">=</span> message<span class="op">.</span><span class="at">headers</span><span class="op">;</span></span>
+<span id="cb44-9"><a href="#cb44-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> body <span class="op">=</span> message<span class="op">.</span><span class="at">body</span><span class="op">;</span></span>
+<span id="cb44-10"><a href="#cb44-10" aria-hidden="true" tabindex="-1"></a>    <span class="op">....</span></span>
+<span id="cb44-11"><a href="#cb44-11" aria-hidden="true" tabindex="-1"></a>})<span class="op">;</span></span></code></pre></div>
 <h3 id="subscribing">Subscribing</h3>
 <p>Specifies a topic to subscribe to. It may be called multiple
 times.</p>
-<h4 id="request-20">Request</h4>
+<h4 id="request-21">Request</h4>
 <pre><code>POST http://ADDRESS:PORT/api/webmesh/subscribe
 { &quot;client_id&quot;: CLIENT_ID, &quot;topic&quot;: TOPIC }</code></pre>
 <ul>
@@ -690,11 +770,11 @@ appropriate.
 </ul>
 <h3 id="unsubscribing">Unsubscribing</h3>
 <p>Cancels all subscriptions for the specified client ID.</p>
-<h4 id="request-21">Request</h4>
+<h4 id="request-22">Request</h4>
 <pre><code>POST http://ADDRESS:PORT/api/webmesh/unsubscribe?client_id=CLIENT_ID</code></pre>
 <h3 id="publishing">Publishing</h3>
 <p>Publishes the JSON contents to the SlowMesh topic.</p>
-<h4 id="request-22">Request</h4>
+<h4 id="request-23">Request</h4>
 <pre><code>POST http://ADDRESS:PORT/api/webmesh/publish/TOPIC
 [ with JSON text as contents ]</code></pre>
 <h4 id="response-4">Response</h4>
@@ -704,17 +784,17 @@ appropriate.
 <code>{ "status": "error", "message": ERROR_MESSAGE }</code></li>
 </ul>
 <h4 id="javascript-snippet-3">JavaScript Snippet</h4>
-<div class="sourceCode" id="cb46"><pre
-class="sourceCode javascript"><code class="sourceCode javascript"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> topic <span class="op">=</span> <span class="st">&#39;control.start&#39;</span><span class="op">;</span></span>
-<span id="cb46-2"><a href="#cb46-2" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> message <span class="op">=</span> {</span>
-<span id="cb46-3"><a href="#cb46-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;run_number&#39;</span><span class="op">:</span> <span class="dv">10</span><span class="op">,</span></span>
-<span id="cb46-4"><a href="#cb46-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;length&#39;</span><span class="op">:</span> <span class="dv">3600</span><span class="op">,</span></span>
-<span id="cb46-5"><a href="#cb46-5" aria-hidden="true" tabindex="-1"></a>}<span class="op">;</span></span>
-<span id="cb46-6"><a href="#cb46-6" aria-hidden="true" tabindex="-1"></a><span class="fu">fetch</span>(<span class="st">&#39;http://ADDRESS:PORT/api/webmesh/publish/&#39;</span> <span class="op">+</span> <span class="pp">encodeURIComponent</span>(topic)<span class="op">,</span> {</span>
-<span id="cb46-7"><a href="#cb46-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">method</span><span class="op">:</span> <span class="st">&#39;POST&#39;</span><span class="op">,</span></span>
-<span id="cb46-8"><a href="#cb46-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">headers</span><span class="op">:</span> { <span class="st">&#39;Content-Type&#39;</span><span class="op">:</span> <span class="st">&#39;application/json; charset=utf-8&#39;</span> }<span class="op">,</span></span>
-<span id="cb46-9"><a href="#cb46-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">body</span><span class="op">:</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">stringify</span>(message)<span class="op">,</span></span>
-<span id="cb46-10"><a href="#cb46-10" aria-hidden="true" tabindex="-1"></a>})<span class="op">;</span></span></code></pre></div>
+<div class="sourceCode" id="cb48"><pre
+class="sourceCode javascript"><code class="sourceCode javascript"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> topic <span class="op">=</span> <span class="st">&#39;control.start&#39;</span><span class="op">;</span></span>
+<span id="cb48-2"><a href="#cb48-2" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> message <span class="op">=</span> {</span>
+<span id="cb48-3"><a href="#cb48-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;run_number&#39;</span><span class="op">:</span> <span class="dv">10</span><span class="op">,</span></span>
+<span id="cb48-4"><a href="#cb48-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;length&#39;</span><span class="op">:</span> <span class="dv">3600</span><span class="op">,</span></span>
+<span id="cb48-5"><a href="#cb48-5" aria-hidden="true" tabindex="-1"></a>}<span class="op">;</span></span>
+<span id="cb48-6"><a href="#cb48-6" aria-hidden="true" tabindex="-1"></a><span class="fu">fetch</span>(<span class="st">&#39;http://ADDRESS:PORT/api/webmesh/publish/&#39;</span> <span class="op">+</span> <span class="pp">encodeURIComponent</span>(topic)<span class="op">,</span> {</span>
+<span id="cb48-7"><a href="#cb48-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">method</span><span class="op">:</span> <span class="st">&#39;POST&#39;</span><span class="op">,</span></span>
+<span id="cb48-8"><a href="#cb48-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">headers</span><span class="op">:</span> { <span class="st">&#39;Content-Type&#39;</span><span class="op">:</span> <span class="st">&#39;application/json; charset=utf-8&#39;</span> }<span class="op">,</span></span>
+<span id="cb48-9"><a href="#cb48-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">body</span><span class="op">:</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">stringify</span>(message)<span class="op">,</span></span>
+<span id="cb48-10"><a href="#cb48-10" aria-hidden="true" tabindex="-1"></a>})<span class="op">;</span></span></code></pre></div>
 
 
 </body>
