@@ -423,19 +423,6 @@ class MeshRegistryComponent(Component):
         return result
             
 
-    @slowlette.get('/api/registry/value/{key}')
-    async def api_get_value(self, key:str='.>', with_meta:bool=False):
-        value = self.registry.get(key, with_meta=with_meta)
-        if value is not None:
-            return value
-        elif with_meta:
-            return {}
-        elif len(key) > 0 and not (key[-1].isalnum() or key[-1] == '_'):
-            return {}
-        else:
-            return None
-
-
     # temporarily placed here
     @slowlette.get('/api/log')
     async def api_get_log(self):

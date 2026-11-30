@@ -812,7 +812,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb19-1"><a h
 <p>Values stored in the Registry can also be accessed through the
 WebAPI. See the HTTP API section below for details.</p>
 <div class="sourceCode" id="cb20"><pre
-class="sourceCode console"><code class="sourceCode highlightconsole"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">$ curl &quot;http://localhost:18881/api/registry/value?key=state.run&quot;</span></span>
+class="sourceCode console"><code class="sourceCode highlightconsole"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kw">$ curl &quot;http://localhost:18881/api/registry/value/state.run&quot;</span></span>
 <span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>{&quot;$value&quot;: &quot;running&quot;, &quot;mode&quot;: &quot;physics&quot;, &quot;number&quot;: 123}</span></code></pre></div>
 <p>They can also be read in the same format as data in the database
 (using the same Web API and the same return-value format). Specify

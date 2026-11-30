@@ -397,7 +397,7 @@ If the `with_meta` option of `aio_get()` is set to `True`, Meta Data including t
 
 Values stored in the Registry can also be accessed through the WebAPI. See the HTTP API section below for details.
 ```console
-$ curl "http://localhost:18881/api/registry/value?key=state.run"
+$ curl "http://localhost:18881/api/registry/value/state.run"
 {"$value": "running", "mode": "physics", "number": 123}
 ```
 

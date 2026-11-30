@@ -401,7 +401,7 @@ Registry では，他人が書いたものを意図せず上書きすること�
 
 レジストリに記録された値は，WebAPI からもアクセスできます．詳しくは，以下の HTTP API の章を参照してください．
 ```console
-$ curl "http://localhost:18881/api/registry/value?key=state.run"
+$ curl "http://localhost:18881/api/registry/value/state.run"
 {"$value": "running", "mode": "physics", "number": 123}
 ```
 
