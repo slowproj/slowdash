@@ -16,26 +16,50 @@ Usage: slowdash-update [OPTIONS]
 Updates the SlowDash installation at $SLOWDASH_DIR
 
 Options:
-  -k, --keep    keep the current installation by renaming it with its version,
-                e.g., ${SLOWDASH_DIR}_261129_Mamquam, and make a fresh
-                installation at the original location
-  -y, --yes     do not ask for confirmation (with --keep)
-  -h, --help    show this help message
+  -k, --keep       keep the current installation by renaming it with its version,
+                   e.g., ${SLOWDASH_DIR}_261129_Mamquam, and make a fresh
+                   installation at the original location
+  -t, --tag TAG    use the version of the git tag TAG, instead of the latest
+                   of the current branch
+  -y, --yes        do not ask for confirmation (with --keep)
+  -h, --help       show this help message
 
-Without --keep, the installation is updated in place by "make update".
+Without --keep, the installation is updated in place: by "make update", or,
+with --tag, by checking out the tag and running "make".
 EOF
+}
+
+
+# Lists the latest tags of the repository at the current directory
+list_tags() {
+    echo "Latest tags:" >&2
+    git tag --sort=-creatordate | head -n 10 | sed 's/^/  /' >&2
 }
 
 
 keep=0
 yes=0
-for arg in "$@"; do
-    case "$arg" in
+tag=""
+while [ $# -gt 0 ]; do
+    case "$1" in
         -k|--keep) keep=1 ;;
         -y|--yes) yes=1 ;;
+        -t|--tag)
+            if [ $# -lt 2 ] || [ -z "$2" ]; then
+                echo "slowdash-update: $1 requires a tag name" >&2
+                exit 1
+            fi
+            tag="$2"; shift ;;
+        --tag=*)
+            tag="${1#--tag=}"
+            if [ -z "$tag" ]; then
+                echo "slowdash-update: --tag requires a tag name" >&2
+                exit 1
+            fi ;;
         -h|--help) usage; exit 0 ;;
-        *) echo "slowdash-update: unknown option: $arg" >&2; usage >&2; exit 1 ;;
+        *) echo "slowdash-update: unknown option: $1" >&2; usage >&2; exit 1 ;;
     esac
+    shift
 done
 
 
@@ -43,7 +67,26 @@ done
 
 if [ $keep -eq 0 ]; then
     cd "$SLOWDASH_DIR" || exit 1
-    exec make update
+
+    if [ -z "$tag" ]; then
+        if ! git symbolic-ref -q HEAD > /dev/null; then
+            echo "ERROR: the installation at $SLOWDASH_DIR is not on a branch (e.g., a tag is checked out)" >&2
+            echo "  Use --tag TAG to switch to another tag, or run \"git checkout BRANCH\" there first." >&2
+            exit 1
+        fi
+        exec make update
+    fi
+
+    # "make update" (git pull) cannot be used for a tag: check out the tag and run make
+    git fetch --tags origin || exit 1
+    if ! git rev-parse -q --verify "refs/tags/$tag^{commit}" > /dev/null; then
+        echo "ERROR: no such tag: $tag" >&2
+        list_tags
+        exit 1
+    fi
+    git -c advice.detachedHead=false checkout "tags/$tag" || exit 1
+    git submodule update --init --recursive || exit 1
+    exec make
 fi
 
 
@@ -63,23 +106,36 @@ if [ -e "$keep_dir" ]; then
     exit 1
 fi
 
-# Repository to clone from: the same remote and branch as the current installation
+# Repository to clone from: the same remote as the current installation,
+# with the specified tag, or the same branch as the current installation
 repo_url=$(git -C "$SLOWDASH_DIR" remote get-url origin 2>/dev/null)
 if [ -z "$repo_url" ]; then
     echo "ERROR: unable to get the git remote URL of $SLOWDASH_DIR" >&2
     exit 1
 fi
-branch=$(git -C "$SLOWDASH_DIR" symbolic-ref --short -q HEAD)
 clone_opts=(--recurse-submodules)
-if [ -n "$branch" ]; then
-    clone_opts+=(-b "$branch")
+if [ -n "$tag" ]; then
+    # check the tag before renaming anything
+    if [ -z "$(git ls-remote --tags "$repo_url" "refs/tags/$tag")" ]; then
+        echo "ERROR: no such tag in $repo_url: $tag" >&2
+        (cd "$SLOWDASH_DIR" && git fetch -q --tags origin && list_tags)
+        exit 1
+    fi
+    clone_opts+=(-b "$tag")
+    source_desc="tag: $tag"
+else
+    branch=$(git -C "$SLOWDASH_DIR" symbolic-ref --short -q HEAD)
+    if [ -n "$branch" ]; then
+        clone_opts+=(-b "$branch")
+    fi
+    source_desc="branch: ${branch:-default}"
 fi
 
 echo "The current installation will be kept, and a fresh one will be made:"
 echo "  current version:  $version"
 echo "  kept at:          $keep_dir"
 echo "  new installation: $SLOWDASH_DIR"
-echo "  cloned from:      $repo_url (branch: ${branch:-default})"
+echo "  cloned from:      $repo_url ($source_desc)"
 if [ -n "$(git -C "$SLOWDASH_DIR" status --porcelain --untracked-files=no)" ]; then
     echo "NOTE: the current installation has local modifications; they will remain only in the kept one."
 fi
@@ -99,7 +155,7 @@ if ! mv "$SLOWDASH_DIR" "$keep_dir"; then
     exit 1
 fi
 
-if ! git clone "${clone_opts[@]}" "$repo_url" "$SLOWDASH_DIR"; then
+if ! git -c advice.detachedHead=false clone "${clone_opts[@]}" "$repo_url" "$SLOWDASH_DIR"; then
     echo "ERROR: git clone failed" >&2
     if [ ! -e "$SLOWDASH_DIR" ]; then
         mv "$keep_dir" "$SLOWDASH_DIR" && echo "The current installation has been restored at $SLOWDASH_DIR" >&2

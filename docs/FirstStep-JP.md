@@ -210,7 +210,8 @@ $ firefox http://localhost:18881
 ```console
 $ slowdash-update
 ```
-アップデートで既存のシステムが動かなくなる可能性がある場合は，`--keep` オプションを付けると，現在のインストールを残したまま新しくインストールできます（詳しくは後述の「SlowDash のアップデート」を参照）．
+アップデートで既存のシステムが動かなくなる可能性がある場合は，`--keep` オプションを付けると，現在のインストールを残したまま新しくインストールできます．
+また，`--tag` オプションで特定のバージョンを指定することもできます（詳しくは後述の「SlowDash のアップデート」を参照）．
 
 手動で行う場合は，`make` を使います．
 ```console
@@ -1432,6 +1433,14 @@ $ slowdash-update --keep
 $ source PATH/TO/SLOWDASH_261129_Mamquam/bin/slowdash-bashrc    # 以前のバージョン
 $ source PATH/TO/SLOWDASH/bin/slowdash-bashrc                   # 新しいバージョン
 ```
+
+最新ではなく特定のバージョンを使う場合は，`--tag` オプションでそのバージョンの git タグを指定します（`--keep` と組み合わせることもできます）．
+```console
+$ slowdash-update --tag 261129
+$ slowdash-update --keep --tag 261129
+```
+指定したタグが存在しない場合は，最近のタグの一覧が表示されます．
+タグを使っている間は，`--tag` なしの `slowdash-update` ではその場での更新ができません．別のバージョンに切り替えるには `--tag` を，最新版を新しくインストールするには `--keep` を使ってください．
 
 手動で（その場で）更新する場合は，`make` を使います：
 ```console

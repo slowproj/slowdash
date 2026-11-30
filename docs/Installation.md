@@ -170,6 +170,14 @@ $ source PATH/TO/SLOWDASH_261129_Mamquam/bin/slowdash-bashrc    # previous versi
 $ source PATH/TO/SLOWDASH/bin/slowdash-bashrc                   # new version
 ```
 
+To use a specific version, instead of the latest one, specify the git tag of the version with the `--tag` option (it can be combined with `--keep`):
+```console
+$ slowdash-update --tag 261129
+$ slowdash-update --keep --tag 261129
+```
+If the tag does not exist, the latest tags are listed.
+While a tag is used, `slowdash-update` without `--tag` cannot update the installation in place; use `--tag` to switch to another version, or `--keep` to make a fresh installation of the latest one.
+
 To update manually (in place), use `make`:
 ```console
 $ cd PATH/TO/SLOWDASH
