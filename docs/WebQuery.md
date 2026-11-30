@@ -484,6 +484,8 @@ POST http://ADDRESS:PORT/api/task/control/TASK_NAME
 ## Registry (Key-Value Store)
 For details of the Registry, see [SlowMesh](Mesh.html).
 
+The Registry also holds the PubSub Last-Value Cache under the key `pubsub.TOPIC`, so the last published message of a topic can be read through this API (e.g., `api/registry/value/pubsub.sd.task.heartbeat.>`). See [PubSub Last-Value Cache](#pubsub-last-value-cache).
+
 ### Getting a Value
 #### Request
 ```

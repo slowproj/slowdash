@@ -662,6 +662,11 @@ sent.</li>
 <h2 id="registry-key-value-store">Registry (Key-Value Store)</h2>
 <p>For details of the Registry, see <a
 href="Mesh.html">SlowMesh</a>.</p>
+<p>The Registry also holds the PubSub Last-Value Cache under the key
+<code>pubsub.TOPIC</code>, so the last published message of a topic can
+be read through this API (e.g.,
+<code>api/registry/value/pubsub.sd.task.heartbeat.&gt;</code>). See <a
+href="#pubsub-last-value-cache">PubSub Last-Value Cache</a>.</p>
 <h3 id="getting-a-value">Getting a Value</h3>
 <h4 id="request-17">Request</h4>
 <pre><code>GET http://ADDRESS:PORT/api/registry/value/KEY?OPTIONS</code></pre>
