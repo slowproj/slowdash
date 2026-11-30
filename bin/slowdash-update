@@ -1,0 +1,12 @@
+#! /bin/bash
+
+_SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$_SOURCE" ]; do
+    _DIR="$(cd -P "$(dirname "$_SOURCE")" && pwd)"
+    _SOURCE="$(readlink "$_SOURCE")"
+    [[ "$_SOURCE" != /* ]] && _SOURCE="$_DIR/$_SOURCE"
+done
+SLOWDASH_DIR="$(cd -P "$(dirname "$_SOURCE")/.." && pwd)"
+
+cd ${SLOWDASH_DIR}
+make update
