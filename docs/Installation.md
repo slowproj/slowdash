@@ -98,7 +98,7 @@ export PATH=$SLOWDASH_DIR/bin:$PATH
 alias slowdash-activate-venv="source $SLOWDASH_DIR/venv/bin/activate"
 unalias slowdash 2> /dev/null
 ```
-This adds `PATH/TO/SLOWDASH/bin` to `PATH`, which makes the `slowdash` and `slowdash-task` commands available. (The `unalias` line removes the `slowdash` alias defined by older versions.)
+This adds `PATH/TO/SLOWDASH/bin` to `PATH`, which makes the `slowdash`, `slowdash-task`, and `slowdash-update` commands available. (The `unalias` line removes the `slowdash` alias defined by older versions.)
 
 For permanent installation, it might be convenient to include the `source` command in the `.bashrc` (or `.zshrc` on Mac) file at your home directory.
 
@@ -155,11 +155,27 @@ Press `Ctrl`-`c` to stop the server.
 
 ## Updating Installation
 ```console
+$ slowdash-update
+```
+This updates the installation in place.
+
+If the update might break the existing system, the current installation can be kept with the `--keep` option:
+```console
+$ slowdash-update --keep
+```
+The current installation is renamed with its version, such as `PATH/TO/SLOWDASH_261129_Mamquam`, and a fresh installation is made at the original location.
+To switch between the versions, `source` the `slowdash-bashrc` of the one to use:
+```console
+$ source PATH/TO/SLOWDASH_261129_Mamquam/bin/slowdash-bashrc    # previous version
+$ source PATH/TO/SLOWDASH/bin/slowdash-bashrc                   # new version
+```
+
+To update manually (in place), use `make`:
+```console
 $ cd PATH/TO/SLOWDASH
 $ make update
 ```
-
-Or manually execute:
+or execute the following (Important: always include `--recurse-submodules`; otherwise sources of different versions are mixed, which makes debugging very difficult):
 ```console
 $ cd PATH/TO/SLOWDASH
 $ git pull --recurse-submodules

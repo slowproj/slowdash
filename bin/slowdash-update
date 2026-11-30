@@ -8,5 +8,128 @@ while [ -L "$_SOURCE" ]; do
 done
 SLOWDASH_DIR="$(cd -P "$(dirname "$_SOURCE")/.." && pwd)"
 
-cd ${SLOWDASH_DIR}
-make update
+
+usage() {
+    cat <<EOF
+Usage: slowdash-update [OPTIONS]
+
+Updates the SlowDash installation at $SLOWDASH_DIR
+
+Options:
+  -k, --keep    keep the current installation by renaming it with its version,
+                e.g., ${SLOWDASH_DIR}_261129_Mamquam, and make a fresh
+                installation at the original location
+  -y, --yes     do not ask for confirmation (with --keep)
+  -h, --help    show this help message
+
+Without --keep, the installation is updated in place by "make update".
+EOF
+}
+
+
+keep=0
+yes=0
+for arg in "$@"; do
+    case "$arg" in
+        -k|--keep) keep=1 ;;
+        -y|--yes) yes=1 ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "slowdash-update: unknown option: $arg" >&2; usage >&2; exit 1 ;;
+    esac
+done
+
+
+### In-place update ###
+
+if [ $keep -eq 0 ]; then
+    cd "$SLOWDASH_DIR" || exit 1
+    exec make update
+fi
+
+
+### Keep the current installation and make a fresh one ###
+
+# Version string, e.g., slowdash_version = '261129 "Mamquam"' -> 261129_Mamquam
+version_file="$SLOWDASH_DIR/app/server/sd_version.py"
+version=$(sed -n "s/^slowdash_version *= *'\(.*\)'.*$/\1/p" "$version_file" | head -n 1)
+version=$(echo "$version" | sed -e 's/"//g' -e 's/[^A-Za-z0-9._-][^A-Za-z0-9._-]*/_/g' -e 's/^_//' -e 's/_$//')
+if [ -z "$version" ]; then
+    echo "ERROR: unable to get the version from $version_file" >&2
+    exit 1
+fi
+keep_dir="${SLOWDASH_DIR}_${version}"
+if [ -e "$keep_dir" ]; then
+    echo "ERROR: $keep_dir already exists" >&2
+    exit 1
+fi
+
+# Repository to clone from: the same remote and branch as the current installation
+repo_url=$(git -C "$SLOWDASH_DIR" remote get-url origin 2>/dev/null)
+if [ -z "$repo_url" ]; then
+    echo "ERROR: unable to get the git remote URL of $SLOWDASH_DIR" >&2
+    exit 1
+fi
+branch=$(git -C "$SLOWDASH_DIR" symbolic-ref --short -q HEAD)
+clone_opts=(--recurse-submodules)
+if [ -n "$branch" ]; then
+    clone_opts+=(-b "$branch")
+fi
+
+echo "The current installation will be kept, and a fresh one will be made:"
+echo "  current version:  $version"
+echo "  kept at:          $keep_dir"
+echo "  new installation: $SLOWDASH_DIR"
+echo "  cloned from:      $repo_url (branch: ${branch:-default})"
+if [ -n "$(git -C "$SLOWDASH_DIR" status --porcelain --untracked-files=no)" ]; then
+    echo "NOTE: the current installation has local modifications; they will remain only in the kept one."
+fi
+if [ $yes -eq 0 ]; then
+    read -r -p "Continue? [y/N] " answer
+    case "$answer" in
+        [yY]|[yY][eE][sS]) ;;
+        *) echo "Aborted."; exit 1 ;;
+    esac
+fi
+
+# Move out of the directory to be renamed
+cd "$(dirname "$SLOWDASH_DIR")" || exit 1
+
+if ! mv "$SLOWDASH_DIR" "$keep_dir"; then
+    echo "ERROR: unable to rename $SLOWDASH_DIR to $keep_dir" >&2
+    exit 1
+fi
+
+if ! git clone "${clone_opts[@]}" "$repo_url" "$SLOWDASH_DIR"; then
+    echo "ERROR: git clone failed" >&2
+    if [ ! -e "$SLOWDASH_DIR" ]; then
+        mv "$keep_dir" "$SLOWDASH_DIR" && echo "The current installation has been restored at $SLOWDASH_DIR" >&2
+    else
+        echo "Remove $SLOWDASH_DIR and rename $keep_dir back to restore the previous installation" >&2
+    fi
+    exit 1
+fi
+
+# New installation
+if ! make -C "$SLOWDASH_DIR"; then
+    echo "ERROR: installation failed at $SLOWDASH_DIR" >&2
+    echo "  The previous installation is kept at $keep_dir" >&2
+    exit 1
+fi
+
+# The paths in the kept installation (bin/slowdash-bashrc, venv, etc.) still point to
+# the original location; "make" there updates them to keep the old version executable.
+echo ""
+echo "Updating the paths of the kept installation at $keep_dir ..."
+if ! make -C "$keep_dir"; then
+    echo "WARNING: unable to update the kept installation at $keep_dir" >&2
+    echo "  Run \"make\" there before using it." >&2
+fi
+
+echo ""
+echo "### SlowDash update completed ###"
+echo "- New installation: $SLOWDASH_DIR"
+echo "- Previous version ($version): $keep_dir"
+echo "- To switch to the previous version, run:"
+echo "    source $keep_dir/bin/slowdash-bashrc"
+echo "- To switch back to the new version, run:"
+echo "    source $SLOWDASH_DIR/bin/slowdash-bashrc"

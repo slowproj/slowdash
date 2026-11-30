@@ -206,12 +206,18 @@ $ firefox http://localhost:18881
 確認したら，`Ctrl-c` で `slowdash` コマンドを終了してください．
 
 ### アップデート
-アップデートは，`make` で行うのが簡単です．
+アップデートは，`slowdash-update` コマンドで行うのが簡単です．
+```console
+$ slowdash-update
+```
+アップデートで既存のシステムが動かなくなる可能性がある場合は，`--keep` オプションを付けると，現在のインストールを残したまま新しくインストールできます（詳しくは後述の「SlowDash のアップデート」を参照）．
+
+手動で行う場合は，`make` を使います．
 ```console
 $ cd PATH/TO/SLOWDASH
 $ make update
 ```
-あるいは，以下のように手動で行っても構いませんが，`--recurse-submodules` をつけるのを忘れないようにしてください：
+あるいは，以下のように行っても構いませんが，`--recurse-submodules` をつけるのを忘れないようにしてください：
 ```console
 $ cd PATH/TO/SLOWDASH
 $ git pull --recurse-submodules
@@ -1410,19 +1416,36 @@ $ docker exec -it 70e    slowdash config -i4       （70e は上の行で表示�
 
 # SlowDash のアップデート
 ## 直接インストール
-Make を使って更新をできます：
+`slowdash-update` コマンドで更新できます：
+```console
+$ slowdash-update
+```
+これは，現在のインストールをその場で更新します．
+
+アップデートで既存のシステムが動かなくなる可能性がある場合は，`--keep` オプションを付けると，現在のインストールを残すことができます．
+```console
+$ slowdash-update --keep
+```
+現在のインストールは `PATH/TO/SLOWDASH_261129_Mamquam` のようにバージョン名を付けてリネームされ，元の場所に新しくインストールされます．
+バージョンを切り替えるには，使う方の `slowdash-bashrc` を `source` してください．
+```console
+$ source PATH/TO/SLOWDASH_261129_Mamquam/bin/slowdash-bashrc    # 以前のバージョン
+$ source PATH/TO/SLOWDASH/bin/slowdash-bashrc                   # 新しいバージョン
+```
+
+手動で（その場で）更新する場合は，`make` を使います：
 ```console
 $ cd PATH/TO/SLOWDASH
 $ make update
 ```
 
-手動で行う場合は，`git pull` の際に`--recurse-submodule` を忘れないようにしてください．
+`make` を使わずに行う場合は，`git pull` の際に`--recurse-submodule` を忘れないようにしてください．
 ```console
 $ cd PATH/TO/SLOWDASH
 $ git pull --recurse-submodules
 $ make
 ```
-この `--recurse-submodules` を忘れることがとても多いです．そして，その場合には，異なるバージョンのソースが混ざるので，それに気づかないとデバッグがとても難しくなります．上記の `make update` を使うのがおすすめです．
+この `--recurse-submodules` を忘れることがとても多いです．そして，その場合には，異なるバージョンのソースが混ざるので，それに気づかないとデバッグがとても難しくなります．`slowdash-update` または `make update` を使うのがおすすめです．
 
 ## Docker コンテナ
 latest タグの SlowDash コンテナを使っている場合，`docker pull` コマンドで最新のものに置き換えることができます．
