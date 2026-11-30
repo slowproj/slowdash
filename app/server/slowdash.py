@@ -205,6 +205,10 @@ if __name__ == '__main__':
         action='store', dest='indent', type=int, default=None,
         help='JSON output indenting (default: no indent)'
     )
+    parser.add_argument(
+        '-v', '--version',
+        action='version', version=slowdash_version
+    )
     args = parser.parse_args()
 
     loglevel_name = args.loglevel.upper()
