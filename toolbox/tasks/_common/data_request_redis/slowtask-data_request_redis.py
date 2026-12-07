@@ -82,7 +82,7 @@ async def on_subscription(headers, body):
         logging.warning('unable to get SlowDash server config')
         return
         
-    for topic, client in config.get('webmesh', {}).get('attached', {}).items():
+    for topic, client in config.get('webmesh', {}).get('subscribers', {}).items():
         if topic.startswith('data.*.'):
             ch = topic[len('data.*.'):]
             if len(ch) > 0 and ch[0] != '@':

@@ -5,7 +5,8 @@ slowdash_project:
     - REDIS_URL=redis://localhost:6379/12
 
   task:
-    - name: notify_subscription
+    - name: foo
+      script: "@toolbox/data_request_redis"
       auto_load: true
       parameters:
         redis_url: ${REDIS_URL}

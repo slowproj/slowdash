@@ -442,6 +442,56 @@ class TaskComponent(Component):
             self._mesh = None
 
 
+    def _find_task_file(self, task_node:dict):
+        task_name = task_node.get('name')
+        if task_name is None or len(task_name) == 0:
+            logging.error(f'task name required: {task_node}')
+            return None, None
+
+        script_name = task_node.get('script', task_name)
+        if script_name is None or len(script_name) == 0 or '.' in script_name:
+            logging.error(f'bad task script name (empty or contains "."): {task_node}')
+            return None, None
+
+        if task_name.startswith('@toolbox/'):
+            task_name = Path(task_name[len('@toolbox/'):]).name
+        task_name = re.sub(r'[^a-zA-Z0-9]', '_', task_name)
+        if len(task_name) == 0:
+            logging.error(f'bad task configuration: valid name is required: {task_node}')
+            return None, None
+
+        file_path = task_node.get('file_path')
+        if file_path is None:
+            if script_name.startswith('@toolbox/'):
+                path = Path(script_name[len('@toolbox/'):])
+                name = path.name
+                parent = str(path.parent) if (path.parent != '.') else ''
+                if name.startswith('/') or parent.startswith('/'):
+                    logging.error(f'bad task file path: {task_node}')
+                    return None, None
+                file_path = '@toolbox/' + os.path.join(parent, name, f'slowtask-{path.name}.py')
+            else:
+                path = Path(script_name)
+                file_path = os.path.join(self.project.contents_dir, f'slowtask-{path.name}.py')
+            
+        if file_path.startswith('@toolbox/'):
+            if self.project.toolbox_dir is None:
+                logging.error(f'unable to find Toolbox')
+                return None, None
+
+            tool_path = file_path[len('@toolbox/'):]
+            for subdir in [ '_common', '' ]:
+                file_path = os.path.join(self.project.toolbox_dir, 'tasks', subdir, tool_path)
+                if os.path.isfile(file_path):
+                    break
+
+        if not os.path.isfile(file_path):
+            logging.error(f'unable to find task script: {file_path}')
+            return None, None
+        
+        return task_name, file_path
+
+    
     def _load_task_catalog(self):
         self._task_catalog = {}
 
@@ -450,7 +500,7 @@ class TaskComponent(Component):
             task_nodes = self.project.config.get('tasks', [])  # suger added...
         if not isinstance(task_nodes, list):
             task_nodes = [ task_nodes ]
-                    
+
         # task entries from config
         for node in task_nodes:
             if not isinstance(node, dict):
@@ -460,31 +510,12 @@ class TaskComponent(Component):
                 continue
             if self.app.is_command and not node.get('enabled_for_commandline', True):
                 continue
-            if 'name' not in node:
-                logging.error(f'bad task configuration: name is required: {node}')
-                continue
 
-            # TODO: handle toolbox sub-directories
-            name_raw = node['name']
-            name = re.sub(r'[^a-zA-Z0-9-]', '_', name_raw)
-            file_path = node.get('file_path')
-            if file_path is None:
-                if name_raw.startswith('@toolbox/'):
-                    name = name[len('@toolbox/'):]
-                    file_path = f'@toolbox/{name}'
-                else:
-                    file_path = f'{self.project.contents_dir}/slowtask-{name}.py'
-            if file_path.startswith('@toolbox/'):
-                if self.project.toolbox_dir is None:
-                    logging.error(f'unable to find Toolbox')
-                    continue
-                file_path = os.path.join(self.project.toolbox_dir, 'tasks', name, f'slowtask-{name}.py')
-            if not os.path.isfile(file_path):
-                logging.error(f'unable to find task script: {file_path}')
+            task_name, file_path = self._find_task_file(node)
+            if task_name is None:
                 continue
-
-            task_name = name.replace('-', '_')
             command = node.get('command', f'slowdash-task {file_path} --name={task_name}')
+            
             if self.project.mesh_url is not None:
                 command += f' --mesh={self.project.mesh_url}'
             if 'parameters' in node:
@@ -501,6 +532,8 @@ class TaskComponent(Component):
             }
             
         # task entries from files
+        if self.app.is_cgi:
+            return
         for file_path in glob.glob(os.path.join(self.project.contents_dir, 'slowtask-*.py')):
             rootname, ext = os.path.splitext(os.path.basename(file_path))
             kind, file_name = rootname.split('-', 1)
