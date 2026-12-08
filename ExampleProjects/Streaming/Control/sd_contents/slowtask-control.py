@@ -22,7 +22,7 @@ async def initialize():
     await ctrl.form('control').aio_set({ 'fx': fx, 'fy': fy })
     
     
-@tasklet.mesh.on('form.control.>')
+@tasklet.mesh.on('sd.form.control.>')
 async def set(form:slowpy.mesh.FormPacket):
     global fx, fy
     fx = form.get('fx', fx)

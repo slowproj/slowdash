@@ -18,7 +18,7 @@ def initialize(params:dict):
     datastore = create_datastore_from_url(db_url, table=table)
 
 
-@tasklet.mesh.on('data.store.>')
+@tasklet.mesh.on('sd.data.store.>')
 def store(data:DataPacket):
     print(f'STORE DATA: {data.values}')
     datastore.append(data.values, tag=data.tag, timestamp=data.timestamp)

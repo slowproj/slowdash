@@ -1710,11 +1710,11 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb51-1"><a h
 <span id="cb51-4"><a href="#cb51-4" aria-hidden="true" tabindex="-1"></a>    data <span class="op">=</span> <span class="cf">await</span> HV.ch(<span class="dv">0</span>).aio_get()</span>
 <span id="cb51-5"><a href="#cb51-5" aria-hidden="true" tabindex="-1"></a>    packet <span class="op">=</span> DataPacket(data, tag<span class="op">=</span><span class="st">&#39;HV.ch00&#39;</span>)</span>
 <span id="cb51-6"><a href="#cb51-6" aria-hidden="true" tabindex="-1"></a>    </span>
-<span id="cb51-7"><a href="#cb51-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;data.stream&#39;</span>))</span>
+<span id="cb51-7"><a href="#cb51-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;sd.data.stream&#39;</span>))</span>
 <span id="cb51-8"><a href="#cb51-8" aria-hidden="true" tabindex="-1"></a>    </span>
 <span id="cb51-9"><a href="#cb51-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># データベースへの記録は１０回に１回</span></span>
 <span id="cb51-10"><a href="#cb51-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> tick:</span>
-<span id="cb51-11"><a href="#cb51-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;data.store&#39;</span>))</span></code></pre></div>
+<span id="cb51-11"><a href="#cb51-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;sd.data.store&#39;</span>))</span></code></pre></div>
 <p>複数の tick 周期を指定することもできます．</p>
 <div class="sourceCode" id="cb52"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.loop</span>(interval<span class="op">=</span><span class="dv">1</span>, ticks<span class="op">=</span>{<span class="st">&quot;transient_store&quot;</span>:<span class="dv">10</span>, <span class="st">&quot;store&quot;</span>:<span class="dv">60</span>})</span>
@@ -1723,15 +1723,15 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb52-1"><a h
 <span id="cb52-4"><a href="#cb52-4" aria-hidden="true" tabindex="-1"></a>    data <span class="op">=</span> <span class="cf">await</span> HV.ch(<span class="dv">0</span>).aio_get()</span>
 <span id="cb52-5"><a href="#cb52-5" aria-hidden="true" tabindex="-1"></a>    packet <span class="op">=</span> DataPacket(data, tag<span class="op">=</span><span class="st">&#39;HV.ch00&#39;</span>)</span>
 <span id="cb52-6"><a href="#cb52-6" aria-hidden="true" tabindex="-1"></a>    </span>
-<span id="cb52-7"><a href="#cb52-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;data.stream&#39;</span>))</span>
+<span id="cb52-7"><a href="#cb52-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;sd.data.stream&#39;</span>))</span>
 <span id="cb52-8"><a href="#cb52-8" aria-hidden="true" tabindex="-1"></a>    </span>
 <span id="cb52-9"><a href="#cb52-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 一時データベース（短期間高密度）への記録は１０回に１回</span></span>
 <span id="cb52-10"><a href="#cb52-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> tick.transient_store:</span>
-<span id="cb52-11"><a href="#cb52-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;data.transient_store&#39;</span>))</span>
+<span id="cb52-11"><a href="#cb52-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;sd.data.transient_store&#39;</span>))</span>
 <span id="cb52-12"><a href="#cb52-12" aria-hidden="true" tabindex="-1"></a>        </span>
 <span id="cb52-13"><a href="#cb52-13" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 永続データベースへの記録は６０回に１回</span></span>
 <span id="cb52-14"><a href="#cb52-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> tick.store:</span>
-<span id="cb52-15"><a href="#cb52-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;data.store&#39;</span>))</span></code></pre></div>
+<span id="cb52-15"><a href="#cb52-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;sd.data.store&#39;</span>))</span></code></pre></div>
 <p>（<code>DataPacket</code> と <code>aio_publish()</code>
 については，後述の SlowMesh の節を参照してください．）</p>
 <p>繰り返しますが，ユーザー関数の中で <code>time.sleep()</code>
@@ -1865,7 +1865,8 @@ dataclass，SlowPy のコントロールノード，SlowPy
 <p><code>stream()</code> は async でない関数からも使えますが，SlowTask
 として実行されている（Tasklet
 のイベントループが走っている）必要があります． 内部では，値は SlowMesh
-の <code>data.stream.{name}</code> トピックに publish されています．</p>
+の <code>sd.data.stream.{name}</code> トピックに publish
+されています．</p>
 <h3 id="変数のエクスポート">変数のエクスポート</h3>
 <p>ControlSystem の <code>expose(name:str, obj)</code>
 メソッドを使うと，SlowTask 中の変数を公開できます．
@@ -2022,14 +2023,14 @@ publish
 class="sourceCode python"><code class="sourceCode python"><span id="cb63-1"><a href="#cb63-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.mesh <span class="im">import</span> Tasklet, DataPacket</span>
 <span id="cb63-2"><a href="#cb63-2" aria-hidden="true" tabindex="-1"></a>tasklet <span class="op">=</span> Tasklet()</span>
 <span id="cb63-3"><a href="#cb63-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb63-4"><a href="#cb63-4" aria-hidden="true" tabindex="-1"></a><span class="co"># データを data.store トピックに publish（DataPacket の引数は DataStore.append() と同じ）</span></span>
+<span id="cb63-4"><a href="#cb63-4" aria-hidden="true" tabindex="-1"></a><span class="co"># データを sd.data.store トピックに publish（DataPacket の引数は DataStore.append() と同じ）</span></span>
 <span id="cb63-5"><a href="#cb63-5" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.loop</span>(interval<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb63-6"><a href="#cb63-6" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> read_data():</span>
 <span id="cb63-7"><a href="#cb63-7" aria-hidden="true" tabindex="-1"></a>    volt <span class="op">=</span> <span class="bu">float</span>(<span class="cf">await</span> device.command(<span class="st">&#39;MEAS:VOLT:DC&#39;</span>).aio_get())</span>
-<span id="cb63-8"><a href="#cb63-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> tasklet.mesh.aio_publish(DataPacket(volt, tag<span class="op">=</span><span class="st">&#39;volt&#39;</span>).to(<span class="st">&#39;data.store&#39;</span>))</span>
+<span id="cb63-8"><a href="#cb63-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> tasklet.mesh.aio_publish(DataPacket(volt, tag<span class="op">=</span><span class="st">&#39;volt&#39;</span>).to(<span class="st">&#39;sd.data.store&#39;</span>))</span>
 <span id="cb63-9"><a href="#cb63-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb63-10"><a href="#cb63-10" aria-hidden="true" tabindex="-1"></a><span class="co"># data.store 以下のトピックを subscribe して，データベースに記録</span></span>
-<span id="cb63-11"><a href="#cb63-11" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;data.store.&gt;&#39;</span>)</span>
+<span id="cb63-10"><a href="#cb63-10" aria-hidden="true" tabindex="-1"></a><span class="co"># sd.data.store 以下のトピックを subscribe して，データベースに記録</span></span>
+<span id="cb63-11"><a href="#cb63-11" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;sd.data.store.&gt;&#39;</span>)</span>
 <span id="cb63-12"><a href="#cb63-12" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> store(data:DataPacket):</span>
 <span id="cb63-13"><a href="#cb63-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> channel, value <span class="kw">in</span> data.values.items():</span>
 <span id="cb63-14"><a href="#cb63-14" aria-hidden="true" tabindex="-1"></a>        datastore.append(value, tag<span class="op">=</span>channel, timestamp<span class="op">=</span>data.timestamp)</span>
@@ -2151,7 +2152,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb65-1"><a h
 <span id="cb65-2"><a href="#cb65-2" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> tasklet.mesh.aio_publish(<span class="st">&#39;mydaq.control.start&#39;</span>, {<span class="st">&#39;run_number&#39;</span>: <span class="dv">10</span>})</span>
 <span id="cb65-3"><a href="#cb65-3" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb65-4"><a href="#cb65-4" aria-hidden="true" tabindex="-1"></a><span class="co"># MeshPacket を publish（トピック名は MeshPacket が決める）</span></span>
-<span id="cb65-5"><a href="#cb65-5" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> tasklet.mesh.aio_publish(DataPacket(volt, tag<span class="op">=</span><span class="st">&#39;volt&#39;</span>).to(<span class="st">&#39;data.store&#39;</span>))</span></code></pre></div>
+<span id="cb65-5"><a href="#cb65-5" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> tasklet.mesh.aio_publish(DataPacket(volt, tag<span class="op">=</span><span class="st">&#39;volt&#39;</span>).to(<span class="st">&#39;sd.data.store&#39;</span>))</span></code></pre></div>
 <p><code>aio_publish()</code> は async 関数です．async
 でない関数からは，代わりに <code>publish()</code>
 を使用してください（引数は同じです）． <code>publish()</code>
@@ -2205,18 +2206,18 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb66-1"><a h
 を追加する場合は，<code>await tasklet.mesh.aio_subscribe(topic, handler)</code>
 を使います．</p>
 <h3 id="トピック名とトピックフィルタ">トピック名とトピックフィルタ</h3>
-<p>トピック名は，<code>data.store.HV.ch01</code> のように <code>.</code>
-で区切った階層構造にできます． Subscribe
+<p>トピック名は，<code>sd.data.store.HV.ch01</code> のように
+<code>.</code> で区切った階層構造にできます． Subscribe
 では，以下のトピックフィルタを使用できます（NATS と同じです）．</p>
 <ul>
 <li><code>*</code> は任意の一階層にマッチ</li>
 <li><code>&gt;</code>
 は任意数の末尾の階層にマッチ（最後の文字としてのみ使用可能）</li>
 </ul>
-<p>例えば，<code>data.store.&gt;</code> は <code>data.store</code>
-以下の全てのトピックに，<code>data.*.HV.ch01</code> は
-<code>data.store.HV.ch01</code> と <code>data.stream.HV.ch01</code>
-の両方にマッチします．</p>
+<p>例えば，<code>sd.data.store.&gt;</code> は <code>sd.data.store</code>
+以下の全てのトピックに，<code>sd.data.*.HV.ch01</code> は
+<code>sd.data.store.HV.ch01</code> と
+<code>sd.data.stream.HV.ch01</code> の両方にマッチします．</p>
 <p>SlowMQ と NATS
 以外のバックボーンを使用した場合，これらの文字はそのバックボーンの文字に置き換えられて渡されます（MQTT
 では <code>/</code>，<code>+</code>，<code>#</code> など）．
@@ -2253,36 +2254,36 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb66-1"><a h
 </thead>
 <tbody>
 <tr>
-<td><code>data.store.{channel}</code></td>
+<td><code>sd.data.store.{channel}</code></td>
 <td>記録するデータ（通常，記録用のタスクがデータベースに保存する）</td>
 <td><code>DataPacket</code></td>
 </tr>
 <tr>
-<td><code>data.stream.{channel}</code></td>
+<td><code>sd.data.stream.{channel}</code></td>
 <td>表示用のデータ（記録されない）</td>
 <td><code>DataPacket</code></td>
 </tr>
 <tr>
-<td><code>form.{form_name}.{element_name}</code></td>
+<td><code>sd.form.{form_name}.{element_name}</code></td>
 <td>名前を付けた HTML フォームの入力値</td>
 <td><code>FormPacket</code></td>
 </tr>
 <tr>
-<td><code>log.{level}.{logger}</code></td>
+<td><code>sd.log.{level}.{logger}</code></td>
 <td>ログメッセージ</td>
 <td></td>
 </tr>
 <tr>
-<td><code>sd.&gt;</code></td>
-<td>SlowDash の内部使用（タスク管理，RPC など）</td>
+<td><code>sd.task.&gt;</code></td>
+<td>SlowDash の内部タスク管理</td>
 <td></td>
 </tr>
 </tbody>
 </table>
-<p><code>data.</code> で始まるトピックに流れるデータは，SlowDash
+<p><code>sd.data.</code> で始まるトピックに流れるデータは，SlowDash
 サーバーがチャンネルごとの最新値を保持していて，ブラウザから
 <code>current</code> データとして表示できます． 前述の
-<code>ctrl.stream()</code> は，<code>data.stream.{name}</code>
+<code>ctrl.stream()</code> は，<code>sd.data.stream.{name}</code>
 トピックにデータを publish しています．</p>
 <h3 id="meshpacket">MeshPacket</h3>
 <p>SlowDash
@@ -2305,12 +2306,12 @@ MeshPacket
 <tbody>
 <tr>
 <td><code>DataPacket</code></td>
-<td><code>data.*.&gt;</code></td>
+<td><code>sd.data.*.&gt;</code></td>
 <td><code>DataPacket(values, *, tag=None, timestamp=None)</code></td>
 </tr>
 <tr>
 <td><code>FormPacket</code></td>
-<td><code>form.*.&gt;</code></td>
+<td><code>sd.form.*.&gt;</code></td>
 <td><code>FormPacket(form, element, value)</code></td>
 </tr>
 </tbody>
@@ -2325,16 +2326,17 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb67-1"><a h
 <span id="cb67-2"><a href="#cb67-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb67-3"><a href="#cb67-3" aria-hidden="true" tabindex="-1"></a>temp0 <span class="op">=</span> thermometer.ch(<span class="dv">0</span>).get()</span>
 <span id="cb67-4"><a href="#cb67-4" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> tasklet.mesh.aio_publish(DataPacket(temp0, tag<span class="op">=</span><span class="st">&#39;temp0&#39;</span>).to(<span class="st">&#39;data.store&#39;</span>))</span></code></pre></div>
-<p>publish するトピックはデフォルトで <code>data.store.{channel}</code>
-で，<code>data.store</code> の部分は <code>to(topic_prefix)</code>
-で変更できます（<code>to('data.stream')</code> など）．
+<p>publish するトピックはデフォルトで
+<code>sd.data.store.{channel}</code> で，<code>sd.data.store</code>
+の部分は <code>to(topic_prefix)</code>
+で変更できます（<code>to('sd.data.stream')</code> など）．
 数値の他，ヒストグラムなどの SlowPy の解析オブジェクトや，Trend の
 <code>timeseries()</code> などの時系列データも送ることができます．</p>
 <p>受信側では，ハンドラ関数の引数に <code>DataPacket</code>
 の型アノテーションをつけると，受信したメッセージが DataPacket
 に変換されて渡されます．</p>
 <div class="sourceCode" id="cb68"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb68-1"><a href="#cb68-1" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;data.&gt;&#39;</span>)</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb68-1"><a href="#cb68-1" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;sd.data.&gt;&#39;</span>)</span>
 <span id="cb68-2"><a href="#cb68-2" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> handle_data(data:DataPacket):</span>
 <span id="cb68-3"><a href="#cb68-3" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> data.timestamp</span>
 <span id="cb68-4"><a href="#cb68-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> channel, value <span class="kw">in</span> data.values.items():</span>

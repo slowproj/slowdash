@@ -7,7 +7,7 @@ histograms = {}
 is_running = False
 
 
-@tasklet.mesh.on('data.*.HV.>')
+@tasklet.mesh.on('sd.data.*.HV.>')
 async def process_data(headers, body):
     if not is_running:
         return
@@ -25,7 +25,7 @@ async def stream_hist():
         return
     
     for channel, hist in histograms.items():
-        await tasklet.mesh.aio_publish(DataPacket(hist, tag=f'histogram.{channel}').to('data.stream'))
+        await tasklet.mesh.aio_publish(DataPacket(hist, tag=f'histogram.{channel}').to('sd.data.stream'))
 
 
 @tasklet.initialize()

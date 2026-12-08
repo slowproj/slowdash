@@ -1244,7 +1244,7 @@ SlowDash では，PubSub を積極的に活用し，「データを読んだら�
 
 メッセージには data や command，alarm などのトピック名が付き，受信側はトピックを指定して受信します．
 この通信モデルでは，トピック名とそのトピックで交換されるメッセージの内容と構造（スキーマ）が共通の了解事項となります．
-トピックは `data.store.HV.ch01.setpoint` のようにピリオド区切りで階層構造にでき，受信側も `data.store.>` （`data.store` 以下全て）や `data.*.HV.>` のように階層に対するパターン指定ができます．
+トピックは `sd.data.store.HV.ch01.setpoint` のようにピリオド区切りで階層構造にでき，受信側も `sd.data.store.>` （`sd.data.store` 以下全て）や `sd.data.*.HV.>` のように階層に対するパターン指定ができます．
 
 <img src="fig/SlowMeshConcept.png" width="40%">
 
@@ -1255,10 +1255,10 @@ from slowpy.mesh import DataPacket
 @tasklet.loop(interval=...)
 async def read_data():
     volt = float(device.command('MEAS:VOLT:DC?').get() or 'nan')
-    await tasklet.mesh.aio_publish(DataPacket({'volt': volt}).to('data.store'))
+    await tasklet.mesh.aio_publish(DataPacket({'volt': volt}).to('sd.data.store'))
 ```
 
-ここでは，`data.store` というトピックにデータメッセージを Publish しています．`DataPacket` は，そのトピックで規定されるメッセージのスキーマに変換するためのものです．`DataPacket` のコンストラクタパラメータは `DataStore.append()` と同じなので，DataStore に直接書き出すコードをほぼそのまま使用できます．
+ここでは，`sd.data.store` というトピックにデータメッセージを Publish しています．`DataPacket` は，そのトピックで規定されるメッセージのスキーマに変換するためのものです．`DataPacket` のコンストラクタパラメータは `DataStore.append()` と同じなので，DataStore に直接書き出すコードをほぼそのまま使用できます．
 
 メッシュにメッセージを送る関数 `aio_publish()` は async な関数なので，呼び出しには `await` が必要で，内部で await を使用する関数（この例では `read_data()`）も async でなければなりません．async でない関数を使用している場合は，`aio_publish()` の代わりに `publish()` 関数を使用してください．
 
@@ -1268,12 +1268,12 @@ from slowpy.mesh import DataPacket
 @tasklet.loop(interval=...)
 def read_data():
     volt = float(device.command('MEAS:VOLT:DC?').get() or 'nan')
-    tasklet.mesh.publish(DataPacket({'volt': volt}).to('data.store'))
+    tasklet.mesh.publish(DataPacket({'volt': volt}).to('sd.data.store'))
 ```
 
-メッシュの `data.` から始まるトピック（`data.store` を含む）からデータを受信するためには，以下のようにします．
+メッシュの `sd.data.` から始まるトピック（`sd.data.store` を含む）からデータを受信するためには，以下のようにします．
 ```python
-@tasklet.mesh.on('data.>')
+@tasklet.mesh.on('sd.data.>')
 async def handle_data(data: DataPacket):
     t = data.timestamp
     for ch, value in data.values.items():
@@ -1303,7 +1303,7 @@ async def loop():
     if run_status.running:
         try:
             volt = float(device.command('MEAS:VOLT:DC?').get() or 'nan')
-            await tasklet.mesh.aio_publish(slowpy.mesh.DataPacket({'volt': volt}).to('data.store'))   # データを送り出す
+            await tasklet.mesh.aio_publish(slowpy.mesh.DataPacket({'volt': volt}).to('sd.data.store'))   # データを送り出す
         except Exception as e:
             print(f'ERROR: {e}')
             
@@ -1335,7 +1335,7 @@ async def stop():
 メッシュで使用するトピック名は SlowDash 全体で予約されていますが，`my` から始まるものと大文字から始まるもの (`KamLAND.ctrl` など）はユーザーが自由に使用できます．
 
 ##### `slowtask-store.py`
-データベース記録専用タスクで，メッシュの `data.store` トピックからデータを受け取ってデータベースへ書き込みます．
+データベース記録専用タスクで，メッシュの `sd.data.store` トピックからデータを受け取ってデータベースへ書き込みます．
 
 ```python
 import slowpy
@@ -1343,15 +1343,15 @@ tasklet = slowpy.mesh.Tasklet()
 
 datastore = slowpy.store.DataStore_SQLite('sqlite:///SlowStore.db', table="slowdata")
 
-@tasklet.mesh.on('data.store.>')
+@tasklet.mesh.on('sd.data.store.>')
 async def store(data: slowpy.mesh.DataPacket):
     datastore.append(data.values)
 ```
 
 ##### `slowtask-histogram.py`
-メッシュの `data.store` トピックからデータを受け取って，`volt` のデータに対してヒストグラムを作成します．
-作成したヒストグラムは一秒ごとに `data.stream` トピックに publish されます．
-以前使っていた `ctrl.stream(name, value)` は，内部で `aio_publish(DataPacket({name:value}).to('data.stream'))` を使用して `data.stream` にデータパケットを publish しています．
+メッシュの `sd.data.store` トピックからデータを受け取って，`volt` のデータに対してヒストグラムを作成します．
+作成したヒストグラムは一秒ごとに `sd.data.stream` トピックに publish されます．
+以前使っていた `ctrl.stream(name, value)` は，内部で `aio_publish(DataPacket({name:value}).to('sd.data.stream'))` を使用して `sd.data.stream` にデータパケットを publish しています．
 
 ```python
 import slowpy
@@ -1359,7 +1359,7 @@ import slowpy
 tasklet = slowpy.mesh.Tasklet()
 histogram = slowpy.Histogram(nbins=20, range_min=-10, range_max=10)
     
-@tasklet.mesh.on('data.store.>')
+@tasklet.mesh.on('sd.data.store.>')
 async def process_data(data: slowpy.mesh.DataPacket):
     for ch, value in data.values.items():
         if ch == 'volt':
@@ -1367,7 +1367,7 @@ async def process_data(data: slowpy.mesh.DataPacket):
 
 @tasklet.loop(interval=1)
 async def stream_result():
-    await tasklet.mesh.aio_publish(slowpy.mesh.DataPacket(histogram, tag='hist01').to('data.stream'))
+    await tasklet.mesh.aio_publish(slowpy.mesh.DataPacket(histogram, tag='hist01').to('sd.data.stream'))
 
 @tasklet.mesh.on('mydaq.control.start')   # read タスクが知らせてくれるランの開始
 async def clear():

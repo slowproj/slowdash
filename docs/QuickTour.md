@@ -1101,8 +1101,8 @@ Tasks publish acquired data to the mesh for other components to process, publish
 Messages have topic names such as data, command, or alarm, and receivers specify which topics to subscribe to.
 In this communication model, the shared agreements are the topic names and the contents and structure (schema) of the messages exchanged on each topic.
 
-Topics can have a dot-separated hierarchy, such as `data.store.HV.ch01.setpoint`.
-Receivers can use patterns within this hierarchy, such as `data.store.>` (everything under `data.store`) or `data.*.HV.>`.
+Topics can have a dot-separated hierarchy, such as `sd.data.store.HV.ch01.setpoint`.
+Receivers can use patterns within this hierarchy, such as `sd.data.store.>` (everything under `sd.data.store`) or `sd.data.*.HV.>`.
 
 <img src="fig/SlowMeshConcept.png" width="40%">
 
@@ -1114,10 +1114,10 @@ from slowpy.mesh import DataPacket
 @tasklet.loop(interval=...)
 async def read_data():
     volt = float(device.command('MEAS:VOLT:DC?').get() or 'nan')
-    await tasklet.mesh.aio_publish(DataPacket({'volt': volt}).to('data.store'))
+    await tasklet.mesh.aio_publish(DataPacket({'volt': volt}).to('sd.data.store'))
 ```
 
-This publishes a data message on the `data.store` topic.
+This publishes a data message on the `sd.data.store` topic.
 `DataPacket` converts the data to the message schema defined for that topic.
 Its constructor takes the same parameters as `DataStore.append()`, so code that writes directly to a DataStore can be reused with very few changes.
 
@@ -1131,13 +1131,13 @@ from slowpy.mesh import DataPacket
 @tasklet.loop(interval=...)
 def read_data():
     volt = float(device.command('MEAS:VOLT:DC?').get() or 'nan')
-    tasklet.mesh.publish(DataPacket({'volt': volt}).to('data.store'))
+    tasklet.mesh.publish(DataPacket({'volt': volt}).to('sd.data.store'))
 ```
 
-To receive data from topics beginning with `data.`, including `data.store`:
+To receive data from topics beginning with `sd.data.`, including `sd.data.store`:
 
 ```python
-@tasklet.mesh.on('data.>')
+@tasklet.mesh.on('sd.data.>')
 async def handle_data(data: DataPacket):
     t = data.timestamp
     for ch, value in data.values.items():
@@ -1173,7 +1173,7 @@ async def loop():
     if run_status.running:
         try:
             volt = float(device.command('MEAS:VOLT:DC?').get() or 'nan')
-            await tasklet.mesh.aio_publish(slowpy.mesh.DataPacket({'volt': volt}).to('data.store'))   # Publish the data.
+            await tasklet.mesh.aio_publish(slowpy.mesh.DataPacket({'volt': volt}).to('sd.data.store'))   # Publish the data.
         except Exception as e:
             print(f'ERROR: {e}')
 
@@ -1207,7 +1207,7 @@ Mesh topic names are reserved across SlowDash, but names beginning with `my` or 
 #### `slowtask-store.py`
 
 This task is dedicated to database storage.
-It receives data from the mesh's `data.store` topic and writes it to the database.
+It receives data from the mesh's `sd.data.store` topic and writes it to the database.
 
 ```python
 import slowpy
@@ -1215,17 +1215,17 @@ tasklet = slowpy.mesh.Tasklet()
 
 datastore = slowpy.store.DataStore_SQLite('sqlite:///SlowStore.db', table="slowdata")
 
-@tasklet.mesh.on('data.store.>')
+@tasklet.mesh.on('sd.data.store.>')
 async def store(data: slowpy.mesh.DataPacket):
     datastore.append(data.values)
 ```
 
 #### `slowtask-histogram.py`
 
-This task receives data from the mesh's `data.store` topic and fills a histogram with values from the `volt` channel.
-The histogram is published to the `data.stream` topic once per second.
+This task receives data from the mesh's `sd.data.store` topic and fills a histogram with values from the `volt` channel.
+The histogram is published to the `sd.data.stream` topic once per second.
 
-The `ctrl.stream(name, value)` method used earlier internally uses `aio_publish(DataPacket({name:value}).to('data.stream'))` to publish the data to the `data.stream` topic.
+The `ctrl.stream(name, value)` method used earlier internally uses `aio_publish(DataPacket({name:value}).to('sd.data.stream'))` to publish the data to the `sd.data.stream` topic.
 
 ```python
 import slowpy
@@ -1233,7 +1233,7 @@ import slowpy
 tasklet = slowpy.mesh.Tasklet()
 histogram = slowpy.Histogram(nbins=20, range_min=-10, range_max=10)
 
-@tasklet.mesh.on('data.store.>')
+@tasklet.mesh.on('sd.data.store.>')
 async def process_data(data: slowpy.mesh.DataPacket):
     for ch, value in data.values.items():
         if ch == 'volt':
@@ -1241,7 +1241,7 @@ async def process_data(data: slowpy.mesh.DataPacket):
 
 @tasklet.loop(interval=1)
 async def stream_result():
-    await tasklet.mesh.aio_publish(slowpy.mesh.DataPacket(histogram, tag='hist01').to('data.stream'))
+    await tasklet.mesh.aio_publish(slowpy.mesh.DataPacket(histogram, tag='hist01').to('sd.data.stream'))
 
 @tasklet.mesh.on('mydaq.control.start')   # The readout task announces the start of a run.
 async def clear():

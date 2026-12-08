@@ -77,7 +77,7 @@ def preset_module_for_matplotlib(module):
             )
             for k, v in data.items():
                 record = { k: { 't': now, 'x': v } }
-                await tasklet.mesh.aio_publish(f'data.stream.{k}', record)
+                await tasklet.mesh.aio_publish(f'sd.data.stream.{k}', record)
                     
     def stream_pyplot_show(*args, **kwargs):
         try:

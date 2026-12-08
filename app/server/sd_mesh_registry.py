@@ -48,7 +48,7 @@ class Registry:
 
         self._persistent_dir = 'sd_management'
         self._persistent_nodes = set([
-            'pubsub.form.'
+            'pubsub.sd.form.'
         ])
         
         for filepath in glob.glob(os.path.join(self._persistent_dir, 'registry-*.json')):
@@ -367,7 +367,7 @@ class MeshRegistryComponent(Component):
             topic = headers.get('topic')
             if topic is not None and not topic.startswith('sd.rpc'):
                 self.registry.set(f'{self._pubsub_cache_prefix}.{topic}', data)
-                if topic.startswith('log.'):
+                if topic.startswith('sd.log.'):
                     if len(self._logs) > self._max_logs:
                         self._logs.popleft()
                     self._logs.append(data)

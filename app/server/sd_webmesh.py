@@ -160,7 +160,7 @@ class WebMeshComponent(Component):
 
         self._topic_list = [
             'sd.task.life_event.>', 'sd.task.heartbeat.>', 'sd.task.stdout.>',
-            'log.>'
+            'sd.log.>'
         ]
 
         
@@ -214,12 +214,12 @@ class WebMeshComponent(Component):
 
             # temporary topic matching
             subscribed_topic = topic
-            if topic.startswith('data.'):
-                channel = '.'.join(topic.split('.')[2:])
+            if topic.startswith('sd.data.'):
+                channel = '.'.join(topic.split('.')[3:])
                 self._data_cache.process_data(body)
-                subscribed_topic = f'data.*.{channel}'
-            elif topic.startswith('form.'):
-                subscribed_topic = '.'.join(topic.split('.')[:2] + ['>'])
+                subscribed_topic = f'sd.data.*.{channel}'
+            elif topic.startswith('sd.form.'):
+                subscribed_topic = '.'.join(topic.split('.')[:3] + ['>'])
             else:
                 for prefix in self._topic_list:
                     if topic.startswith(prefix[:-1]):
@@ -243,8 +243,8 @@ class WebMeshComponent(Component):
                         for clients in self._topic_client_table.values():
                             clients.discard(client_id)
                         
-        await self._mesh.aio_subscribe('data.>', handle_message)
-        await self._mesh.aio_subscribe('form.>', handle_message)
+        await self._mesh.aio_subscribe('sd.data.>', handle_message)
+        await self._mesh.aio_subscribe('sd.form.>', handle_message)
         for topic in self._topic_list:
             await self._mesh.aio_subscribe(topic, handle_message)
         
@@ -364,7 +364,7 @@ class WebMeshComponent(Component):
         client_id = doc.get('client_id')
         topic = doc.get('topic')
 
-        if not (topic.startswith('data.*.') or topic.startswith('form.') or topic in self._topic_list):
+        if not (topic.startswith('sd.data.*.') or topic.startswith('sd.form.') or topic in self._topic_list):
             return { 'status': 'error', 'message': f'invalid topic: {topic}' }
 
         async with self._queue_lock:
@@ -373,7 +373,7 @@ class WebMeshComponent(Component):
 
             self._topic_client_table.setdefault(topic, set()).add(client_id)
 
-        if self._mesh is not None and topic.startswith('data.*.'):
+        if self._mesh is not None and topic.startswith('sd.data.*.'):
             await self._mesh.aio_publish(f'sd.web.data.subscription.{client_id}', {
                 'action': 'subscribe',
                 'client': client_id,

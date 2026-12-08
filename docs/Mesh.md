@@ -454,7 +454,7 @@ TODO: At present, metadata other than the value, such as CAS information, is sav
 
 TODO: At present, the list of Paths made persistent is hard-coded in `self._persistent_nodes` of the `Registry` class as follows.
 
-- `pubsub.form.`
+- `pubsub.sd.form.`
 
 Note: Using `/` as the Registry separator causes serious trouble here.
 The filename is escaped correctly, but the result is ugly.
@@ -1346,18 +1346,13 @@ The client `registry.aio_*()` methods wrap these exported names.
 
 # PubSub Topic Structure
 ## User-Defined Namespace
-- All names beginning with an uppercase letter (such as `P8.>` or `KamLAND.>`)
-- All names beginning with `my` (such as `my.>` or `mydaq.>`)
-- All names beginning with `test` (such as `test.>` or `testdaq.>`)
-- `setup.>`
-- `user.>`
+- All names not beginning with `.sd`
 
-
-## data
-### data.store.{channel_name} / data.stream.{channel_name}
+## sd.data
+### sd.data.store.{channel_name} / sd.data.stream.{channel_name}
 ##### Topic Name Structure
-- `data.store.{channel_name}`: persistent data
-- `data.stream.{channel_name}`: monitoring data
+- `sd.data.store.{channel_name}`: persistent data
+- `sd.data.stream.{channel_name}`: monitoring data
 
 ##### MeshPacket
 `DataPacket(values, *, tag:str|None=None, timestamp:float|None=None)`
@@ -1368,8 +1363,8 @@ The client `registry.aio_*()` methods wrap these exported names.
 SlowDash standard data format
 
 
-## log
-### log.{level_name}.{logger_name}
+## sd.log
+### sd.log.{level_name}.{logger_name}
 
 ##### JSON Schema
 Body:
@@ -1387,8 +1382,8 @@ Body:
 ```
 
 
-## form
-### form.{form_name}.{element_name}
+## sd.form
+### sd.form.{form_name}.{element_name}
 
 ##### Primary Uses
 - Purposes

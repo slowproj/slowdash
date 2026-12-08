@@ -1103,11 +1103,11 @@ async def my_work(tick):
     data = await HV.ch(0).aio_get()
     packet = DataPacket(data, tag='HV.ch00')
     
-    await tasklet.mesh.aio_publish(packet.to('data.stream'))
+    await tasklet.mesh.aio_publish(packet.to('sd.data.stream'))
     
     # record into the database once every 10 times
     if tick:
-        await tasklet.mesh.aio_publish(packet.to('data.store'))
+        await tasklet.mesh.aio_publish(packet.to('sd.data.store'))
 ```
 
 Multiple tick periods can also be specified.
@@ -1118,15 +1118,15 @@ async def my_work(tick):
     data = await HV.ch(0).aio_get()
     packet = DataPacket(data, tag='HV.ch00')
     
-    await tasklet.mesh.aio_publish(packet.to('data.stream'))
+    await tasklet.mesh.aio_publish(packet.to('sd.data.stream'))
     
     # record into the transient database (short-term, high-density) once every 10 times
     if tick.transient_store:
-        await tasklet.mesh.aio_publish(packet.to('data.transient_store'))
+        await tasklet.mesh.aio_publish(packet.to('sd.data.transient_store'))
         
     # record into the persistent database once every 60 times
     if tick.store:
-        await tasklet.mesh.aio_publish(packet.to('data.store'))
+        await tasklet.mesh.aio_publish(packet.to('sd.data.store'))
 ```
 (For `DataPacket` and `aio_publish()`, see the SlowMesh section below.)
 
@@ -1202,7 +1202,7 @@ Numbers and strings are handled as scalar data, and dataclasses and dicts as Tre
 The sent values are shown in the Data Channels of the browser as data of the `current` type, and can be added to panels just like normal data.
 
 `stream()` can also be used from non-async functions, but it must be running as a SlowTask (the Tasklet event loop must be running).
-Internally, the values are published to the SlowMesh topic `data.stream.{name}`.
+Internally, the values are published to the SlowMesh topic `sd.data.stream.{name}`.
 
 ### Exporting Variables
 With the `expose(name:str, obj)` method of ControlSystem, variables in a SlowTask can be exposed.
@@ -1339,14 +1339,14 @@ A SlowTask holds a connected SlowMesh through the Tasklet, and each feature can 
 from slowpy.mesh import Tasklet, DataPacket
 tasklet = Tasklet()
 
-# publish data to the data.store topic (the arguments of DataPacket are the same as DataStore.append())
+# publish data to the sd.data.store topic (the arguments of DataPacket are the same as DataStore.append())
 @tasklet.loop(interval=1)
 async def read_data():
     volt = float(await device.command('MEAS:VOLT:DC').aio_get())
-    await tasklet.mesh.aio_publish(DataPacket(volt, tag='volt').to('data.store'))
+    await tasklet.mesh.aio_publish(DataPacket(volt, tag='volt').to('sd.data.store'))
 
-# subscribe to topics under data.store, and record into the database
-@tasklet.mesh.on('data.store.>')
+# subscribe to topics under sd.data.store, and record into the database
+@tasklet.mesh.on('sd.data.store.>')
 async def store(data:DataPacket):
     for channel, value in data.values.items():
         datastore.append(value, tag=channel, timestamp=data.timestamp)
@@ -1415,7 +1415,7 @@ It is started and stopped together with the main Mesh, and can be used with the 
 await tasklet.mesh.aio_publish('mydaq.control.start', {'run_number': 10})
 
 # publish a MeshPacket (the topic name is determined by the MeshPacket)
-await tasklet.mesh.aio_publish(DataPacket(volt, tag='volt').to('data.store'))
+await tasklet.mesh.aio_publish(DataPacket(volt, tag='volt').to('sd.data.store'))
 ```
 `aio_publish()` is an async function. From non-async functions, use `publish()` instead (the arguments are the same).
 Even when using `publish()`, it must be running as a SlowTask (the Tasklet event loop must be running).
@@ -1445,13 +1445,13 @@ When receiving multiple topics with a topic filter, use the last form if you nee
 To add a subscription dynamically during execution, use `await tasklet.mesh.aio_subscribe(topic, handler)`.
 
 ### Topic Names and Topic Filters
-Topic names can have a hierarchical structure separated by `.`, as in `data.store.HV.ch01`.
+Topic names can have a hierarchical structure separated by `.`, as in `sd.data.store.HV.ch01`.
 The following topic filters can be used in subscriptions (same as NATS):
 
 - `*` matches any single level
 - `>` matches any number of trailing levels (can only be used as the last character)
 
-For example, `data.store.>` matches all topics under `data.store`, and `data.*.HV.ch01` matches both `data.store.HV.ch01` and `data.stream.HV.ch01`.
+For example, `sd.data.store.>` matches all topics under `sd.data.store`, and `sd.data.*.HV.ch01` matches both `sd.data.store.HV.ch01` and `sd.data.stream.HV.ch01`.
 
 When a backbone other than SlowMQ or NATS is used, these characters are replaced with the corresponding characters of that backbone (`/`, `+`, `#`, etc. for MQTT).
 Therefore, including characters such as `/`, `#`, `+`, and `:` in topic names causes problems with some backbones. Avoid using these characters.
@@ -1470,14 +1470,14 @@ The main topics used by SlowDash are:
 
 | Topic | Content | MeshPacket |
 |---|---|---|
-| `data.store.{channel}` | Data to be recorded (usually saved into a database by a recording task) | `DataPacket` |
-| `data.stream.{channel}` | Data for display (not recorded) | `DataPacket` |
-| `form.{form_name}.{element_name}` | Input values of named HTML forms | `FormPacket` |
-| `log.{level}.{logger}` | Log messages | |
-| `sd.>` | Internal use by SlowDash (task management, RPC, etc.) | |
+| `sd.data.store.{channel}` | Data to be recorded (usually saved into a database by a recording task) | `DataPacket` |
+| `sd.data.stream.{channel}` | Data for display (not recorded) | `DataPacket` |
+| `sd.form.{form_name}.{element_name}` | Input values of named HTML forms | `FormPacket` |
+| `sd.log.{level}.{logger}` | Log messages | |
+| `sd.task.>` | Internal use by SlowDash for task management, RPC, etc. | |
 
-For data flowing on topics starting with `data.`, the SlowDash server keeps the latest value of each channel, which can be displayed on the browser as `current` data.
-The `ctrl.stream()` described above publishes data to the `data.stream.{name}` topic.
+For data flowing on topics starting with `sd.data.`, the SlowDash server keeps the latest value of each channel, which can be displayed on the browser as `current` data.
+The `ctrl.stream()` described above publishes data to the `sd.data.stream.{name}` topic.
 
 ### MeshPacket
 Some topics used by SlowDash have a defined message schema (data structure).
@@ -1485,8 +1485,8 @@ Using MeshPackets, user scripts do not depend on the details of the schema, and 
 
 | MeshPacket | Target Topics | Constructor |
 |---|---|---|
-| `DataPacket` | `data.*.>` | `DataPacket(values, *, tag=None, timestamp=None)` |
-| `FormPacket` | `form.*.>` | `FormPacket(form, element, value)` |
+| `DataPacket` | `sd.data.*.>` | `DataPacket(values, *, tag=None, timestamp=None)` |
+| `FormPacket` | `sd.form.*.>` | `FormPacket(form, element, value)` |
 
 #### DataPacket
 The constructor arguments of `DataPacket` are the same as `DataStore.append()`.
@@ -1495,14 +1495,14 @@ That is, recording directly into a data store and publishing to SlowMesh are wri
 from slowpy.mesh import DataPacket
 
 temp0 = thermometer.ch(0).get()
-await tasklet.mesh.aio_publish(DataPacket(temp0, tag='temp0').to('data.store'))
+await tasklet.mesh.aio_publish(DataPacket(temp0, tag='temp0').to('sd.data.store'))
 ```
-The topic to publish to is `data.store.{channel}` by default, and the `data.store` part can be changed with `to(topic_prefix)` (`to('data.stream')`, etc.).
+The topic to publish to is `sd.data.store.{channel}` by default, and the `sd.data.store` part can be changed with `to(topic_prefix)` (`to('sd.data.stream')`, etc.).
 In addition to numbers, SlowPy analysis objects such as histograms, and time-series data such as `timeseries()` of a Trend, can also be sent.
 
 On the receiving side, if the argument of the handler function has a `DataPacket` type annotation, the received message is converted to a DataPacket and passed.
 ```python
-@tasklet.mesh.on('data.>')
+@tasklet.mesh.on('sd.data.>')
 async def handle_data(data:DataPacket):
     t = data.timestamp
     for channel, value in data.values.items():

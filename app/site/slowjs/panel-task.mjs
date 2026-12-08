@@ -396,7 +396,7 @@ class LogPanel extends Panel {
 
 
     fillDataRequest(dataRequest) {
-        dataRequest.append('@mesh:log.>');
+        dataRequest.append('@mesh:sd.log.>');
     }
 
     
@@ -409,8 +409,8 @@ class LogPanel extends Panel {
         if (! dataPacket.__meta.isStreaming) {
             return;
         }
-        if ('@mesh:log.>' in dataPacket) {
-            const log = dataPacket['@mesh:log.>'];
+        if ('@mesh:sd.log.>' in dataPacket) {
+            const log = dataPacket['@mesh:sd.log.>'];
             this._render([
                 [ log.timestamp, log.level_name, log.logger, log.module, log.message ]
             ]);

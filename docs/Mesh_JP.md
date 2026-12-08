@@ -458,7 +458,7 @@ TODO: 現時点で，CAS などの値以外のメタ情報は保存はされま�
 
 TODO: 現時点で，presistent にする Path のリストは `Registry` クラスの `self._persistent_nodes` に以下のものがハードコーディングされています．
 
-- `pubsub.form.`
+- `pubsub.sd.form.`
 
 Note: レジストリの区切り文字に `/` を使用すると，ここでひどい目にあいます．
 ファイル名は適切にエスケープされますが，見苦しいです．
@@ -1356,18 +1356,16 @@ SlowMesh へ publish する．
 
 # PubSub トピック構成
 ## ユーザー自由使用領域
-- 大文字から始まるすべての名前 （`P8.>` や `KamLAND.>` など）
-- `my` から始まるすべての名前 （`my.>` や `mydaq.>` など）
-- `test` から始まるすべての名前 （`test.>` や `testdaq.>` など）
-- `setup.>`
-- `user.>`
+- `sd.` 以外から始まる全て
 
+SlowDash が使用するメッセージ（内部使用およびユーザー使用規定済み）のトピックは，全て `sd.` から始まります．
+これにより，既存の PubSub システムを SlowMesh のバックボーンに使用した場合でも，SlowDash との干渉を避けることができます．
 
-## data
-### data.store.{channel_name} / data.stream.{channel_name}
+## sd.data
+### sd.data.store.{channel_name} / sd.data.stream.{channel_name}
 ##### トピック名構成
-- `data.store.{チャンネル名}`: 永続データ
-- `data.stream.{チャンネル名}`: モニタデータ
+- `sd.data.store.{チャンネル名}`: 永続データ
+- `sd.data.stream.{チャンネル名}`: モニタデータ
 
 ##### MeshPacket
 `DataPacket(values, *, tag:str|None=None, timestamp:float|None=None)`
@@ -1378,8 +1376,8 @@ SlowMesh へ publish する．
 SlowDash 標準データフォーマット
 
 
-## log
-### log.{level_name}.{logger_name}
+## sd.log
+### sd.log.{level_name}.{logger_name}
 
 ##### JSON Schema
 Body:
@@ -1397,8 +1395,8 @@ Body:
 ```
 
 
-## form
-### form.{form_name}.{element_name}
+## sd.form
+### sd.form.{form_name}.{element_name}
 
 ##### 主な用途
 - 目的
@@ -1826,7 +1824,6 @@ Body:
     "return_value": result
 }
 ```
-
 
 
 

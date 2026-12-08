@@ -132,10 +132,10 @@ class HtmlPanel extends Panel {
             }
         }
         for (const formName of this.formNames) {
-            dataRequest.append(`@mesh:form.${formName}.>`);
+            dataRequest.append(`@mesh:sd.form.${formName}.>`);
         }
         if (! this._initialValuesReceived) {
-            dataRequest.append(`@registry:pubsub.form.>`);
+            dataRequest.append(`@registry:pubsub.sd.form.>`);
         }
     }
 
@@ -265,7 +265,7 @@ class HtmlPanel extends Panel {
                 return;
             }
             
-            const topic = `form.${formName}.${elementName}`;
+            const topic = `sd.form.${formName}.${elementName}`;
             const message = {
                 'sender_id': this.senderId,
                 'form': formName,
@@ -348,7 +348,7 @@ class HtmlPanel extends Panel {
         
         // input values from the PubSub Cache in Registry (for initial loading)
         if (! this._initialValuesReceived) {
-            const formInputRegistry = dataPacket[`@registry:pubsub.form.>`]?.x?.tree;
+            const formInputRegistry = dataPacket[`@registry:pubsub.sd.form.>`]?.x?.tree;
             if (formInputRegistry) {
                 this._initialValuesReceived = true;
                 for (const [formName, formInputs] of Object.entries(formInputRegistry)) {
@@ -367,7 +367,7 @@ class HtmlPanel extends Panel {
         
         // updated input values from streaming
         for (const formName of this.formNames) {
-            const formInput = dataPacket[`@mesh:form.${formName}.>`];
+            const formInput = dataPacket[`@mesh:sd.form.${formName}.>`];
             if (! formInput) {
                 continue;
             }

@@ -20,7 +20,7 @@ async def loop():
     data = await device.ch(0).aio_get()
     print(data)
         
-    await tasklet.mesh.aio_publish(DataPacket(data, tag='HV.ch0.V').to('data.store'))
+    await tasklet.mesh.aio_publish(DataPacket(data, tag='HV.ch0.V').to('sd.data.store'))
 
 
 @tasklet.mesh.export()

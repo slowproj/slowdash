@@ -125,7 +125,7 @@ class ControlSystem(spc.ControlNode):
         else:
             record = { mesh_name: { 't': time.time(), 'x': value } }
             
-        await cls._tasklet.mesh.aio_publish(f'data.stream.{mesh_name}', record)
+        await cls._tasklet.mesh.aio_publish(f'sd.data.stream.{mesh_name}', record)
 
 
     @classmethod
@@ -189,13 +189,13 @@ class FormNode(spc.ControlNode):
         if isinstance(value, dict):
             for k, v in value.items():
                 record = { 'form': self._name, 'element': k, 'value': v }
-                await self._tasklet.mesh.aio_publish(f'form.{self._name}.{k}', record)
+                await self._tasklet.mesh.aio_publish(f'sd.form.{self._name}.{k}', record)
         else:
             logging.error(f'invalid form value: dict value is expected: {value}')
 
         
     async def aio_get(self):
-        elements = await self._tasklet.mesh.registry.aio_get(f'pubsub.form.{self._name}.>', {})
+        elements = await self._tasklet.mesh.registry.aio_get(f'pubsub.sd.form.{self._name}.>', {})
         if isinstance(elements, dict):
             return { k: v['value'] for k, v in elements.items() if 'value' in v }
         else:

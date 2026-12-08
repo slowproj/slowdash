@@ -265,7 +265,7 @@ export class StreamingReceiver extends DataReceiver {
                 topic = channel.substr(6);
             }
             else {
-                topic = 'data.*.' + channel;
+                topic = 'sd.data.*.' + channel;
             }
             const body = JSON.stringify({
                 'client_id': this.#clientId,
@@ -391,7 +391,7 @@ export class StreamingReceiver extends DataReceiver {
         this.#sse.addEventListener('message', (event) => {
             const message = this.parseDataJson(event.data);
             const topic = message.subscribed_topic;
-            if (topic.startsWith('data.')) {
+            if (topic.startsWith('sd.data.')) {
                 this.#onReceiveData(message.body);
             }
             else {
