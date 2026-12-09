@@ -12,7 +12,7 @@ from ..basetypes import TimeSeries, DataElement
 class DataPacket(MeshPacket):
     def __init__(self, values, tag=None, timestamp=None):
         '''
-        Creates a SlowMesh packet for the "data.>" topics.
+        Creates a SlowMesh packet for the "sd.data.>" topics.
         The arguments are the same as slowpy.store.DataStore.append().
         - Arguments:
             - values: one of the followings:
@@ -31,12 +31,12 @@ class DataPacket(MeshPacket):
 
 
     def to_stream(self):
-        self.to('data.stream')
+        self.to('sd.data.stream')
         return self
     
         
     def to_store(self):
-        self.to('data.store')
+        self.to('sd.data.store')
         return self
 
     
@@ -75,7 +75,7 @@ class DataPacket(MeshPacket):
         if self.tag is not None:
             topic = '.'.join([self.topic_prefix, self.tag])
         else:
-            topic = '.'.join([self.topic_prefix, '_'])  # 'data.*._' for multiple channels
+            topic = '.'.join([self.topic_prefix, '_'])  # 'sd.data.*._' for multiple channels
             
         return (topic, {}, body)
 

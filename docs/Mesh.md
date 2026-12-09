@@ -138,9 +138,9 @@ The following MeshPackets are currently available.
 
 | Topic | MeshPacket Constructor |
 |---|----|
-|`data.*.>` | `DataPacket(values, *, tag:str|None=None, timestamp:float|None=None)` |
-|`form.>` | `FormPacket(form:str, element:str, value)` |
-|`control.>` | `ControlPacket()` TODO: not implemented |
+|`sd.data.*.>` | `DataPacket(values, *, tag:str|None=None, timestamp:float|None=None)` |
+|`sd.form.>` | `FormPacket(form:str, element:str, value)` |
+|`sd.control.>` | `ControlPacket()` TODO: not implemented |
 
 #### Example for Data Topics
 The following example uses `mesh.DataPacket`, the MeshPacket for `data.>` topics. Data sent on this topic uses the SlowDash format described in [Data Model](DataModel.html). It is slightly complex, as follows:
@@ -160,7 +160,7 @@ The following example uses `mesh.DataPacket`, the MeshPacket for `data.>` topics
 from slowpy.mesh import DataPacket
 
 temp0 = thermometer.ch(0).get()
-await tasklet.mesh.aio_publish(DataPacket(temp0, tag='temp0').to('data.store'))
+await tasklet.mesh.aio_publish(DataPacket(temp0, tag='temp0').to('sd.data.store'))
 ```
 Here, the constructor parameters of `DataPacket` are the same as those of `DataStore.append()`.
 In other words, writing directly to the data store and publishing through SlowMesh use almost the same syntax.
@@ -949,14 +949,14 @@ A task started independently of the server cannot be forcibly terminated by a si
 ### Components
 
 #### Readout Task (`slowtask-randomwalk.py`)
-The RandomWalk task reads dummy data once per second in a tasklet loop callback and publishes it to the `data.store.HV.ch0.V` topic.
+The RandomWalk task reads dummy data once per second in a tasklet loop callback and publishes it to the `sd.data.store.HV.ch0.V` topic.
 ```python
 @tasklet.loop(interval=1.0)
 def loop():
     if not device.is_running:
         return
     data = device.ch(0).get()
-    tasklet.mesh.publish(DataPacket(data, tag='HV.ch0.V').to('data.store'))
+    tasklet.mesh.publish(DataPacket(data, tag='HV.ch0.V').to('sd.data.store'))
 ```
 
 Readout start and stop are controlled by the PubSub topics `control.start` and `control.stop`.
@@ -1041,10 +1041,10 @@ If "On update: reload HTML" is checked in the browser's HTML form, this content-
 
 #### Data Analysis Task (`slowtask-histogram.py`)
 Data published by the RandomWalk task is subscribed to and analyzed by the Histogram task.
-The resulting histograms are published to `data.stream.histogram.{Channel}`.
+The resulting histograms are published to `sd.data.stream.histogram.{Channel}`.
 
 ```python
-@tasklet.mesh.on('data.*.HV.>')
+@tasklet.mesh.on('sd.data.*.HV.>')
 def process_data(headers, body):
     if not is_running:
         return
@@ -1062,7 +1062,7 @@ def stream_hist():
         return
     
     for channel, hist in histograms.items():
-        tasklet.mesh.publish(DataPacket(hist, tag=f'histogram.{channel}').to('data.stream'))
+        tasklet.mesh.publish(DataPacket(hist, tag=f'histogram.{channel}').to('sd.data.stream'))
 ```
 Arrival-data analysis and histogram publishing are separate callbacks so that histograms are published at a fixed interval regardless of the incoming data rate.
 Because the data-storage task subscribes only to `data.store.>`, data published to `data.stream` is not stored and appears only on the online display.

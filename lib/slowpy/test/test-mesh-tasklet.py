@@ -48,7 +48,7 @@ def do_the_work(tick):
     
     
     
-@tasklet.mesh.on('data.>')
+@tasklet.mesh.on('sd.data.>')
 def handle(headers, data):
     sender = headers.get('sender', 'unknown')
     print(f'{sender} is now at {data}.')
@@ -62,7 +62,7 @@ x = 0
 def publish():
     global x
     x += random.gauss(0, 1)
-    tasklet.mesh.publish('data.randomwalk', x, headers={'sender':tasklet.mesh.mesh_id})
+    tasklet.mesh.publish('sd.data.randomwalk', x, headers={'sender':tasklet.mesh.mesh_id})
 
 
     

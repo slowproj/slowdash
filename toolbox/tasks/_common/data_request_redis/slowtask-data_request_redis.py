@@ -55,7 +55,7 @@ async def watch_redis_set():
                     value = json.loads(data)
                 except:
                     value = data
-                await tasklet.mesh.aio_publish(slowpy.mesh.DataPacket(value,tag=ch).to('data.stream'))
+                await tasklet.mesh.aio_publish(slowpy.mesh.DataPacket(value,tag=ch).to('sd.data.stream'))
     
     
 @tasklet.finalize()
@@ -83,8 +83,8 @@ async def on_subscription(headers, body):
         return
         
     for topic, client in config.get('webmesh', {}).get('subscribers', {}).items():
-        if topic.startswith('data.*.'):
-            ch = topic[len('data.*.'):]
+        if topic.startswith('sd.data.*.'):
+            ch = topic[len('sd.data.*.'):]
             if len(ch) > 0 and ch[0] != '@':
                 subscription_channels.append(ch)
                 

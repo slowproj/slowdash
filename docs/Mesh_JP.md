@@ -138,9 +138,9 @@ MeshPacket は，`slowpy/mesh/packet` に定義されています．
 
 |トピック|MeshPacket コンストラクタ|
 |---|----|
-|`data.*.>` | `DataPacket(values, *, tag:str|None=None, timestamp:float|None=None)` |
-|`form.*.>` | `FormPacket(form:str, element:str, value)` |
-|`control.>` | `ControlPacket()` TODO:未実装 |
+|`sd.data.*.>` | `DataPacket(values, *, tag:str|None=None, timestamp:float|None=None)` |
+|`sd.form.*.>` | `FormPacket(form:str, element:str, value)` |
+|`sd.control.>` | `ControlPacket()` TODO:未実装 |
 
 #### データトピックの例
 以下，`data.>` トピックに対する MeshPacket である mesh.DataPacket を例に説明します．このトピックに流すデータは [Data Model](DataModel.html) に説明されている SlowDash フォーマットを使用します．以下のように，ちょっとだけ複雑です：
@@ -160,7 +160,7 @@ MeshPacket は，`slowpy/mesh/packet` に定義されています．
 from slowpy.mesh import DataPacket
 
 temp0 = thermometer.ch(0).get()
-await tasklet.mesh.aio_publish(DataPacket(temp0, tag='temp0').to('data.store'))
+await tasklet.mesh.aio_publish(DataPacket(temp0, tag='temp0').to('sd.data.store'))
 ```
 ここで，`DataPacket` のコンストラクタパラーメータは，`DataStore.append()` と同じです．
 つまり，データストアに直接記録するのと，SlowMesh に publish するのは，ほぼ同じ書き方になります．
@@ -957,14 +957,14 @@ $ slowdash-task sd_contents/slowtask-store.py --mesh=slowmq://localhost:18881
 ### 構成要素
 
 #### 読み出しタスク（`slowtask-randomwalk.py`）
-RandomWalk タスクでは，tasklet のループコールバックで 1 秒ごとにダミーデータを読み出し，それを `data.store.HV.ch0.V` トピックに publish します．
+RandomWalk タスクでは，tasklet のループコールバックで 1 秒ごとにダミーデータを読み出し，それを `sd.data.store.HV.ch0.V` トピックに publish します．
 ```python
 @tasklet.loop(interval=1.0)
 def loop():
     if not device.is_running:
         return
     data = device.ch(0).get()
-    tasklet.mesh.publish(DataPacket(data, tag='HV.ch0.V').to('data.store'))
+    tasklet.mesh.publish(DataPacket(data, tag='HV.ch0.V').to('sd.data.store'))
 ```
 
 読み出しのスタート・ストップは PubSub の `control.start` および `control.stop` によりコントロールされます．
@@ -1049,10 +1049,10 @@ def html_disk_usage():
 
 #### データ解析タスク（`slowtask-histogram.py`）
 RandomWalk タスク が publish したデータは，Histogram タスクによって subscribe され，解析されます．
-解析結果のヒストグラムは，`data.stream.histogram.{Channel}` に publish されます．
+解析結果のヒストグラムは，`sd.data.stream.histogram.{Channel}` に publish されます．
 
 ```python
-@tasklet.mesh.on('data.*.HV.>')
+@tasklet.mesh.on('sd.data.*.HV.>')
 def process_data(headers, body):
     if not is_running:
         return
@@ -1070,7 +1070,7 @@ def stream_hist():
         return
     
     for channel, hist in histograms.items():
-        tasklet.mesh.publish(DataPacket(hist, tag=f'histogram.{channel}').to('data.stream'))
+        tasklet.mesh.publish(DataPacket(hist, tag=f'histogram.{channel}').to('sd.data.stream'))
 ```
 データ頻度に関係なく一定周期でヒストグラムを publish するために，到着データ解析とヒストグラムの publish は別のコールバックになっています．
 データ保存タスクは `data.store.>` にしか subscribe していないので，`data.stream` に publish したこのデータは保存されず，オンラインディスプレイのみに表示されます．
