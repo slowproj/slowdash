@@ -1,0 +1,13 @@
+{
+    "control": {
+        "range": { "length": 900, "to": 0 },
+        "reload": 300,
+        "mode": "normal",
+        "grid": { "rows": "2", "columns": "2" }
+    },
+    "style": { },
+    "panels": [
+        { "type": "html", "location": "project", "file": "kafka_test", "title": "Kafka Component Control" }
+    ],
+    "meta": { "name": "kafka_test", "title": "", "description": "" }
+}

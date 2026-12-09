@@ -1,0 +1,19 @@
+slowdash_project:
+  name: KafkaBridge
+
+  tasks:
+    - name: "@toolbox/kafka_bridge"
+      auto_start: true
+      parameters:
+        bootstrap.servers: localhost:9092
+        auto.offset.reset: latest
+        exports:
+          - mesh_topic: control.*
+            kafka_topic: control
+            kafka_key_offset: 1
+        imports:
+          - kafka_topic: data
+            mesh_topic: kafka.data
+
+    - name: kafka_test
+      auto_start: true

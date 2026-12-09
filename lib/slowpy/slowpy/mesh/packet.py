@@ -27,7 +27,7 @@ class DataPacket(MeshPacket):
         self.tag = tag
         self.timestamp = timestamp
 
-        self.topic_prefix = 'data.store'
+        self.topic_prefix = 'sd.data.store'
 
 
     def to_stream(self):
@@ -140,7 +140,7 @@ class FormPacket(MeshPacket):
         self.element = element
         self.value = value
         
-        self.topic_prefix = 'form'
+        self.topic_prefix = 'sd.form'
 
 
     def pack(self):
