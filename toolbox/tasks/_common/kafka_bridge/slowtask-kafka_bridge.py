@@ -205,7 +205,7 @@ async def _handle_kafka_message():
             if err.code() in (KafkaError.UNKNOWN_TOPIC_OR_PART, KafkaError._UNKNOWN_TOPIC):
                 pass
             else:
-                logging.error(f'Error on Kafka message: {msg.error()}')
+                logging.error(f'Error on Kafka message: {err}')
             return
     except Exception as e:
         logging.error(f'Error on Kafka-consumer: {e}')

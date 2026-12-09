@@ -7,7 +7,15 @@
     },
     "style": { },
     "panels": [
-        { "type": "html", "location": "project", "file": "kafka_test", "title": "Kafka Component Control" }
+        { "type": "html", "location": "project", "file": "kafka_test", "title": "Kafka Component Control" },
+        {
+            "type": "singles",
+            "item_type": "square",
+            "items": [
+                { "channel": "randomwalk" }
+            ],
+            "color": { "base": "rgb(0, 0, 0)", "normal": "#06b6d4", "warn": "#f59e0b", "error": "#d81b60" }
+        }
     ],
     "meta": { "name": "kafka_test", "title": "", "description": "" }
 }
