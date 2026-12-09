@@ -7,7 +7,7 @@ PIP_REQS = uvicorn hypercorn websockets pyyaml psutil bcrypt
 
 # used only by SlowPy: can be removed if not used by the users
 PIP_OPTIONAL_DBS = mysql-connector-python aiomysql influxdb-client redis pymongo couchdb h5py elasticsearch
-PIP_OPTIONAL_MSGS = requests httpx nats-py paho-mqtt aiomqtt pika aio-pika confluent-kafka>=2.16,<3
+PIP_OPTIONAL_MSGS = requests httpx nats-py paho-mqtt aiomqtt pika aio-pika "confluent-kafka>=2.16,<3"
 PIP_OPTIONAL_DEVS = pyserial pyvisa pymodbus sounddevice
 PIP_OPTIONAL_DATA = numpy matplotlib lmfit scikit-image
 
@@ -45,7 +45,7 @@ slowdash:
 
 	@echo "generating requirements.txt..."
 	@echo "# SlowDash requirements #" > requirements.txt
-	@for pkg in "$(PIP_REQS)"; do echo "$$pkg" >> requirements.txt; done
+	@for pkg in $(PIP_REQS); do echo "$$pkg" >> requirements.txt; done
 	@echo "-e ./lib/slowpy" >> requirements.txt
 	@echo "-e ./lib/slowlette" >> requirements.txt
 	@echo "" >> requirements.txt
@@ -57,16 +57,16 @@ slowdash:
 	@if command -v mysql_config > /dev/null; then \
 		echo mysqlclient >> requirements.txt; \
 	fi
-	@for pkg in "$(PIP_OPTIONAL_DBS)"; do echo "$$pkg" >> requirements.txt; done
+	@for pkg in $(PIP_OPTIONAL_DBS); do echo "$$pkg" >> requirements.txt; done
 	@echo "" >> requirements.txt
 	@echo "### OPTIONAL Messaging system packages, necessary only when used ###" >> requirements.txt
-	@for pkg in "$(PIP_OPTIONAL_MSGS)"; do echo "$$pkg" >> requirements.txt; done
+	@for pkg in $(PIP_OPTIONAL_MSGS); do echo "$$pkg" >> requirements.txt; done
 	@echo "" >> requirements.txt
 	@echo "### OPTIONAL Device access packages, necessary only when used ###" >> requirements.txt
-	@for pkg in "$(PIP_OPTIONAL_DEVS)"; do echo "$$pkg" >> requirements.txt; done
+	@for pkg in $(PIP_OPTIONAL_DEVS); do echo "$$pkg" >> requirements.txt; done
 	@echo "" >> requirements.txt
 	@echo "### OPTIONAL data analysis/processing packages users might use ###" >> requirements.txt
-	@for pkg in "$(PIP_OPTIONAL_DATA)"; do echo "$$pkg" >> requirements.txt; done
+	@for pkg in $(PIP_OPTIONAL_DATA); do echo "$$pkg" >> requirements.txt; done
 
 
 check-python:
