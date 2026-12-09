@@ -465,15 +465,15 @@ MeshPacket が利用できます． MeshPacket
 </thead>
 <tbody>
 <tr>
-<td><code>data.*.&gt;</code></td>
+<td><code>sd.data.*.&gt;</code></td>
 <td><code>DataPacket(values, *, tag:str|None=None, timestamp:float|None=None)</code></td>
 </tr>
 <tr>
-<td><code>form.*.&gt;</code></td>
+<td><code>sd.form.*.&gt;</code></td>
 <td><code>FormPacket(form:str, element:str, value)</code></td>
 </tr>
 <tr>
-<td><code>control.&gt;</code></td>
+<td><code>sd.control.&gt;</code></td>
 <td><code>ControlPacket()</code> TODO:未実装</td>
 </tr>
 </tbody>
@@ -497,7 +497,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a hr
 class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.mesh <span class="im">import</span> DataPacket</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>temp0 <span class="op">=</span> thermometer.ch(<span class="dv">0</span>).get()</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> tasklet.mesh.aio_publish(DataPacket(temp0, tag<span class="op">=</span><span class="st">&#39;temp0&#39;</span>).to(<span class="st">&#39;data.store&#39;</span>))</span></code></pre></div>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> tasklet.mesh.aio_publish(DataPacket(temp0, tag<span class="op">=</span><span class="st">&#39;temp0&#39;</span>).to(<span class="st">&#39;sd.data.store&#39;</span>))</span></code></pre></div>
 <p>ここで，<code>DataPacket</code>
 のコンストラクタパラーメータは，<code>DataStore.append()</code>
 と同じです． つまり，データストアに直接記録するのと，SlowMesh に publish
@@ -1518,15 +1518,15 @@ class="sourceCode console"><code class="sourceCode highlightconsole"><span id="c
 <h4
 id="読み出しタスクslowtask-randomwalk.py">読み出しタスク（<code>slowtask-randomwalk.py</code>）</h4>
 <p>RandomWalk タスクでは，tasklet のループコールバックで 1
-秒ごとにダミーデータを読み出し，それを <code>data.store.HV.ch0.V</code>
-トピックに publish します．</p>
+秒ごとにダミーデータを読み出し，それを
+<code>sd.data.store.HV.ch0.V</code> トピックに publish します．</p>
 <div class="sourceCode" id="cb44"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.loop</span>(interval<span class="op">=</span><span class="fl">1.0</span>)</span>
 <span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> loop():</span>
 <span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> device.is_running:</span>
 <span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
 <span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a>    data <span class="op">=</span> device.ch(<span class="dv">0</span>).get()</span>
-<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a>    tasklet.mesh.publish(DataPacket(data, tag<span class="op">=</span><span class="st">&#39;HV.ch0.V&#39;</span>).to(<span class="st">&#39;data.store&#39;</span>))</span></code></pre></div>
+<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a>    tasklet.mesh.publish(DataPacket(data, tag<span class="op">=</span><span class="st">&#39;HV.ch0.V&#39;</span>).to(<span class="st">&#39;sd.data.store&#39;</span>))</span></code></pre></div>
 <p>読み出しのスタート・ストップは PubSub の <code>control.start</code>
 および <code>control.stop</code> によりコントロールされます．
 また，スタート・ストップの際には，動作状態をレジストリに記録しています．</p>
@@ -1614,10 +1614,10 @@ HTML ページを動的に生成することができます．</p>
 id="データ解析タスクslowtask-histogram.py">データ解析タスク（<code>slowtask-histogram.py</code>）</h4>
 <p>RandomWalk タスク が publish したデータは，Histogram タスクによって
 subscribe され，解析されます．
-解析結果のヒストグラムは，<code>data.stream.histogram.{Channel}</code>
+解析結果のヒストグラムは，<code>sd.data.stream.histogram.{Channel}</code>
 に publish されます．</p>
 <div class="sourceCode" id="cb50"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb50-1"><a href="#cb50-1" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;data.*.HV.&gt;&#39;</span>)</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb50-1"><a href="#cb50-1" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;sd.data.*.HV.&gt;&#39;</span>)</span>
 <span id="cb50-2"><a href="#cb50-2" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> process_data(headers, body):</span>
 <span id="cb50-3"><a href="#cb50-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> is_running:</span>
 <span id="cb50-4"><a href="#cb50-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
@@ -1635,7 +1635,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb50-1"><a h
 <span id="cb50-16"><a href="#cb50-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
 <span id="cb50-17"><a href="#cb50-17" aria-hidden="true" tabindex="-1"></a>    </span>
 <span id="cb50-18"><a href="#cb50-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> channel, hist <span class="kw">in</span> histograms.items():</span>
-<span id="cb50-19"><a href="#cb50-19" aria-hidden="true" tabindex="-1"></a>        tasklet.mesh.publish(DataPacket(hist, tag<span class="op">=</span><span class="ss">f&#39;histogram.</span><span class="sc">{</span>channel<span class="sc">}</span><span class="ss">&#39;</span>).to(<span class="st">&#39;data.stream&#39;</span>))</span></code></pre></div>
+<span id="cb50-19"><a href="#cb50-19" aria-hidden="true" tabindex="-1"></a>        tasklet.mesh.publish(DataPacket(hist, tag<span class="op">=</span><span class="ss">f&#39;histogram.</span><span class="sc">{</span>channel<span class="sc">}</span><span class="ss">&#39;</span>).to(<span class="st">&#39;sd.data.stream&#39;</span>))</span></code></pre></div>
 <p>データ頻度に関係なく一定周期でヒストグラムを publish
 するために，到着データ解析とヒストグラムの publish
 は別のコールバックになっています． データ保存タスクは
