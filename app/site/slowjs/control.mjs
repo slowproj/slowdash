@@ -218,6 +218,8 @@ export class StreamingReceiver extends DataReceiver {
     #clientId;
     #subscriptionList;
     #subscriptionRequestList;
+    #registerTimer = null;
+    #warnedNotConnected = false;
     
     constructor(onReceiveData, callbacks={}) {
         const default_callbacks = {
@@ -333,6 +335,20 @@ export class StreamingReceiver extends DataReceiver {
         }
     }
 
+
+    #warnNotConnected(reason) {
+        if (this.#warnedNotConnected) {
+            return;
+        }
+        this.#warnedNotConnected = true;
+        console.warn(
+            `SSE: unable to establish the streaming connection (${reason}).` +
+            'If many (>5) SlowDash tabs/windows are open to the same server,' +
+            'the browser\'s per-host HTTP/1.1 connections limit may have been reached;' +
+            'close some tabs, or use HTTP/2 via a reverse proxy.'
+        );
+    }
+
     
     #setup() {
         if (this.#sse != null) {
@@ -362,6 +378,13 @@ export class StreamingReceiver extends DataReceiver {
             console.log('Data streaming is disabled.');
             return false;
         }
+
+        clearTimeout(this.#registerTimer);
+        this.#registerTimer = setTimeout(() => {
+            if (this.#clientId == null) {
+                this.#warnNotConnected('no response within 10 s');
+            }
+        }, 10000);
         
         this.#sse.onopen = () => {
             ;
@@ -383,6 +406,8 @@ export class StreamingReceiver extends DataReceiver {
                 console.error('SSE Error: bad register event: ' + err);
                 return;
             }
+            clearTimeout(this.#registerTimer);
+            this.#warnedNotConnected = false;
             console.log('SSE Connected: client_id=' + this.#clientId);
             this.#callbacks.onServerConnect();
             this.subscribe([]);
@@ -400,8 +425,12 @@ export class StreamingReceiver extends DataReceiver {
         });
 
         this.#sse.onerror = (e) => {
+            clearTimeout(this.#registerTimer);
             if (this.#clientId != null) {
                 console.error('SSE Error: Data streaming is closed on error.');
+            }
+            else {
+                this.#warnNotConnected('error before registration');
             }
             this.#sse.close();
             this.#sse = null;
