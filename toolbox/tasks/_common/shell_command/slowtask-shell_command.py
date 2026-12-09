@@ -5,6 +5,8 @@ import sys, os, subprocess, signal, ctypes, logging
 from slowpy.mesh import Tasklet
 tasklet = Tasklet()
 
+proc = None
+
 
 # Linux: prctl(PR_SET_PDEATHSIG, ...)
 PR_SET_PDEATHSIG = 1
@@ -33,12 +35,6 @@ async def main():
         logging.error('command required')
         return
 
-    shell = params.get('shell', False)
-    cwd = params.get('cwd', os.getcwd())
-
-    if shell:
-        command = f'exec {command}'
-    
     parent_pid = os.getpid()
     def preexec():
         # Kill this process if the parent dies.
@@ -52,19 +48,17 @@ async def main():
         if os.getppid() != parent_pid:
             os.kill(os.getpid(), signal.SIGKILL)
 
+    global proc
     try:
         if sys.platform.startswith('linux'):
             proc = subprocess.Popen(
-                command,
-                shell=shell, cwd=cwd,
+                f'exec {command}', shell=True,
                 stdin=subprocess.DEVNULL, process_group=0,    # not to propagate the ctrl-c signal
                 preexec_fn=preexec,
-            )
-            
+            )            
         else:  # e.g., macOS: rely on ssh stop on ctrl-c (no graceful shutdown)
             proc = subprocess.Popen(
-                command,
-                shell=shell, cwd=cwd,
+                f'exec {command}', shell=True,
                 stdin=subprocess.DEVNULL,
             )
     except Exception as e:

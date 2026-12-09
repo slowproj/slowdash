@@ -2,8 +2,7 @@ slowdash_project:
   name: SlowCommand
 
   tasks:
-    - name: "@toolbox/command"
+    - name: "@toolbox/shell_command"
       auto_start: true
       parameters:
         command: python3 clock.py
-        shell: true
