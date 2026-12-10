@@ -268,7 +268,7 @@ href="https://github.com/slowproj/slowdash/pkgs/container/slowdash">https://gith
 を使うと設定ファイルの扱いなどが面倒だと思います．ここでは，Docker
 を使う手順を最後に解説します．</p>
 <h4 id="標準インストール">標準インストール</h4>
-<p>基本的に Python 3 が動けばすぐ使えます．</p>
+<p>基本的に Python 3 (EOLでないもの) が動けばすぐ使えます．</p>
 <ul>
 <li>UNIX 風の OS．Ubuntu で開発，macOS とか Windows の WSL
 でも試験．WinPython でもある程度は動くらしい．</li>
@@ -278,6 +278,17 @@ href="https://github.com/slowproj/slowdash/pkgs/container/slowdash">https://gith
 を使用してそこに必要なパッケージを自動インストールするので，手動で
 Python のパッケージなどを準備する必要はありません．(venv
 を使わずにインストールすることもできます．)</p>
+<h5 id="python-が古い場合">Python が古い場合</h5>
+<p>もしシステムにインストールされている Python
+のバージョンが古い場合は，pyenv
+などを使用して新しいバージョンを別にインストールして使用してください．この手順が
+<a href="RelatedTools_JP.html#pyenv">関連ツール</a>
+に説明してあります．なお，AlmaLinux など，新しいバージョンの Python
+がパッケージとして用意されている場合もあります．その場合は，新しいバージョンの
+python コマンドを <code>PYTHON</code>
+環境変数に設定して(<code>export PYTHON=python3.12</code>
+など)から以下のインストールを行ってください．この環境変数の設定は
+SlowDash のインストール時だけに必要です ．</p>
 <h3 id="ウェブブラウザ">ウェブブラウザ</h3>
 <p>Firefox で開発していて，たまに Chrome と Edge と Safari
 でテストしています．タブレットや携帯などのモバイルデバイス上でもそこそこ動作します（プロットの移動やズームは二本指です）．</p>
