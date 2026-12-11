@@ -902,7 +902,8 @@ export class CanvasPanel extends Panel {
         });
         this.click_handler = (event, itemConfig) => {
             if (itemConfig.action?.open) {
-                window.open(itemConfig.action.open);
+                //window.open(itemConfig.action.open);
+                window.location.href = itemConfig.action.open;
             }
             else if (itemConfig.action?.submit) {
                 let doc = {};

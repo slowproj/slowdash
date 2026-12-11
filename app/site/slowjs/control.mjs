@@ -647,7 +647,8 @@ export class Controller {
 
         let url = window.location.origin + window.location.pathname;
         url += '?configdata=' + btoa(JSON.stringify(popout_config));
-        window.open(url);
+        //window.open(url);
+        window.location.href = url;
     }    
 };
 

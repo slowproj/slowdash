@@ -406,7 +406,15 @@ export class SaveConfigDialog {
             config.meta.title = div.find('input').at(1).val();
             config.meta.description = div.find('textarea').at(0).val();
             
-            let updated_config = JSON.parse(div.find('textarea').at(1).val());
+            let updated_config;
+            try {
+                updated_config = JSON.parse(div.find('textarea').at(1).val());
+            }
+            catch (error) {
+                alert('JSON error: ' + error);
+                this.dialog.close();
+                return;
+            }
             if (updated_config.meta === undefined) {
                 updated_config.meta = {};
             }

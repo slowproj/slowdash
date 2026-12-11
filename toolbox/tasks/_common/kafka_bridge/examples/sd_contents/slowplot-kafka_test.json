@@ -15,6 +15,14 @@
                 { "channel": "randomwalk" }
             ],
             "color": { "base": "rgb(0, 0, 0)", "normal": "#06b6d4", "warn": "#f59e0b", "error": "#d81b60" }
+        },
+        {
+            "type": "plot",
+            "plots": [
+                { "type": "graph", "channel": "trend_randomwalk", "color": "#009090", "label": "", "format": "%.5g", "opacity": 1, "marker_type": "circle", "marker_size": 2, "line_width": 1, "line_type": "connect", "include_prior_point": false, "fill_opacity": 0.2, "fill_envelope": true, "fill_baseline": 1e-100 }
+            ],
+            "axes": { "xfixed": false, "yfixed": false, "yminw": 0, "xlog": false, "ylog": false, "zlog": false },
+            "legend": { "style": "transparent", "position": "left" }
         }
     ],
     "meta": { "name": "kafka_test", "title": "", "description": "" }

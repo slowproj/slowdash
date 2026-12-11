@@ -484,7 +484,8 @@ export class ChannelListPanel extends Panel {
                     href += '/table&length=300&reload=10&grid=1x1';
                 }
             }
-            let a = $('<a>').attr('href', href).text(entry.name).attr('target', '_blank');
+            let a = $('<a>').attr('href', href).text(entry.name);
+            //a.attr('target', '_blank');
             $('<td>').append(a).appendTo(tr);
             
             if (entry.streaming ?? false) {

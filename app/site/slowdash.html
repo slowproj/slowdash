@@ -150,7 +150,8 @@
 
     function setupCommonButtons(config, slowdash, frame) {
         let homeButton = $('<button>').html("&#x1f3e0;").bind('click', e=>{
-            window.open('./');
+            //window.open('./');
+            window.location.href = './';
         });
         homeButton.attr('title', 'Home');
         frame.appendButton(homeButton);

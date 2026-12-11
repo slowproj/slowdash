@@ -26,7 +26,7 @@ async def main():
         'group.id': 'test-kafka-randomwalk',
         'auto.offset.reset': 'latest',
         'enable.auto.commit': True,
-        'auto.commit.interval.ms': 1000,
+        'auto.commit.interval.ms': 10,
     })
 
     await asyncio.gather(handle_command(consumer), walk(producer))
@@ -40,7 +40,7 @@ async def handle_command(consumer):
     
     while True:
         try:
-            msg = await consumer.poll(timeout=1.0)
+            msg = await consumer.poll(timeout=0.1)
             if msg is None:
                 continue
             err = msg.error()
@@ -78,6 +78,7 @@ async def walk(producer):
             
             try:
                 future = await producer.produce(topic, key=key.encode(), value=json.dumps(data).encode())
+                await producer.flush()
                 await future   # wait for the message delivery
                 print(f'PRODUCE: "{topic},{key}": {data}')
             except Exception as e:

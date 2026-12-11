@@ -1612,7 +1612,8 @@ class PlotPanel extends Panel {
             'length=' + length,
             'to=' + to,
         ];
-        window.open('./slowdown.html?' + opts.join('&'));
+        //window.open('./slowdown.html?' + opts.join('&'));
+        window.location.href = './slowdown.html?' + opts.join('&');
     }
 
     

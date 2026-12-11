@@ -97,20 +97,24 @@ async def initialize(parameters):
         return
     
     global producer, consumer
-    producer = AIOProducer({
-        'bootstrap.servers': servers,
-        'enable.idempotence': parameters.get('enable.idempotence', True),
-        'linger.ms': parameters.get('linger.ms', 5),
-        'batch.size': parameters.get('batch.size', 128*1024),
-        'compression.type': parameters.get('compression.type', 'lz4'),
-        'statistics.interval.ms': 10000,
-        'stats_cb': on_kafka_producer_statistics,
-    })
+    producer = AIOProducer(
+        {
+            'bootstrap.servers': servers,
+            'enable.idempotence': parameters.get('enable.idempotence', True),
+            'linger.ms': parameters.get('linger.ms', 5),
+            'batch.size': parameters.get('batch.size', 128*1024),
+            'compression.type': parameters.get('compression.type', 'lz4'),
+            'statistics.interval.ms': 10000,
+            'stats_cb': on_kafka_producer_statistics,
+        },
+#        batch_size=parameters.get('batch_size', 1000),
+#        buffer_timeout=parameters.get('buffer_timeout', 0.01),
+    )
     logging.info(f'Kafka producer initialized')
     
     consumer = AIOConsumer({
         'bootstrap.servers': servers,
-        'group.id': parameters.get('group.id', f'slowtask-{tasklet.name}'),
+        'group.id': parameters.get('group.id', f'slowtask-{tasklet.mesh.mesh_id}'),
         'auto.offset.reset': parameters.get('auto.offset.reset', 'latest'),
         'enable.auto.commit': True,
         'enable.auto.offset.store': False,
@@ -189,7 +193,14 @@ def _create_mesh_message_handler(kafka_topic:str, kafka_key_offset):
 
     return handle_mesh_message
 
-    
+
+@tasklet.loop(interval=0.1)
+async def _flush_producer():
+    if producer is not None:
+        await producer.flush()
+
+
+
 @tasklet.loop(interval=0)
 async def _handle_kafka_message():
     if consumer is None:
