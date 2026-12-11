@@ -41,12 +41,12 @@ class Project:
         if self.project_dir is None:
             self.contents_dir = None
         else:
-            self.contents_dir = os.path.join(self.project_dir, 'sd_contents')
+            self.contents_dir = 'sd_contents'
             if not os.path.isdir(self.contents_dir):
-                config_dir = os.path.join(self.project_dir, 'config')
+                config_dir = 'config'
                 if os.path.isdir(config_dir):
                     logging.warning('"config" directory is deprecated, rename to "sd_contents"')
-                    self.contents_dir = os.path.join(config_dir)
+                    self.contents_dir = config_dir
 
         self.toolbox_dir = os.path.join(self.sys_dir, 'toolbox')
 

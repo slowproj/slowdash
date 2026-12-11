@@ -259,8 +259,10 @@ class TaskPanel extends Panel {
             
             let tr = $('<tr>');
             if (
-                this._isSecure && task.command && 
-                task.command.startsWith(`slowdash-task config/slowtask-${task.name}.py`)
+                this._isSecure && task.command && (
+                    task.command.startsWith(`slowdash-task sd_contents/slowtask-`) ||
+                    task.command.startsWith(`slowdash-task config/slowtask-`)
+                )
             ){
                 name = `<a href="slowedit.html?filename=slowtask-${task.name}.py" target="_blank">${task.name}</a>`;
                 $('<td>').appendTo(tr).html(name);

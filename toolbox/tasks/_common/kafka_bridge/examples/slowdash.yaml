@@ -1,6 +1,9 @@
 slowdash_project:
   name: KafkaBridge
 
+  system:
+    our_security_is_perfect: true
+
   tasks:
     - name: "@toolbox/kafka_bridge"
       auto_start: true
