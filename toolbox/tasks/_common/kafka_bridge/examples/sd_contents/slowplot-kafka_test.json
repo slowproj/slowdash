@@ -1,7 +1,7 @@
 {
     "control": {
         "range": { "length": 900, "to": 0 },
-        "reload": 300,
+        "reload": 10,
         "mode": "normal",
         "grid": { "rows": "2", "columns": "2" }
     },
@@ -23,7 +23,8 @@
             ],
             "axes": { "xfixed": false, "yfixed": false, "yminw": 0, "xlog": false, "ylog": false, "zlog": false },
             "legend": { "style": "transparent", "position": "left" }
-        }
+        },
+        { "type": "html", "location": "project", "file": "kafka_info", "title": "", "reload": true }
     ],
     "meta": { "name": "kafka_test", "title": "", "description": "" }
 }

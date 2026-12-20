@@ -1,5 +1,5 @@
 slowdash_project:
-  name: KafkaBridge
+  name: KafkaBridgeTest
 
   system:
     our_security_is_perfect: true
@@ -11,7 +11,7 @@ slowdash_project:
         bootstrap.servers: localhost:9092
         auto.offset.reset: latest
         exports:
-          - mesh_topic: control.*
+          - mesh_topic: control.>
             kafka_topic: control
             kafka_key_offset: 1
         imports:

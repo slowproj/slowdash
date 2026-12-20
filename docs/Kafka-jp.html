@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>SlowDash で Kafka を使う</title>
+  <style type="text/css">
+      code{white-space: pre-wrap;}
+      span.smallcaps{font-variant: small-caps;}
+      span.underline{text-decoration: underline;}
+      div.column{display: inline-block; vertical-align: top; width: 50%;}
+  </style>
+  <style type="text/css">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+    color: #aaaaaa;
+  }
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+code span.at { color: #7d9029; } /* Attribute */
+code span.bn { color: #40a070; } /* BaseN */
+code span.bu { color: #008000; } /* BuiltIn */
+code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+code span.ch { color: #4070a0; } /* Char */
+code span.cn { color: #880000; } /* Constant */
+code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+code span.dt { color: #902000; } /* DataType */
+code span.dv { color: #40a070; } /* DecVal */
+code span.er { color: #ff0000; font-weight: bold; } /* Error */
+code span.ex { } /* Extension */
+code span.fl { color: #40a070; } /* Float */
+code span.fu { color: #06287e; } /* Function */
+code span.im { color: #008000; font-weight: bold; } /* Import */
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+code span.op { color: #666666; } /* Operator */
+code span.ot { color: #007020; } /* Other */
+code span.pp { color: #bc7a00; } /* Preprocessor */
+code span.sc { color: #4070a0; } /* SpecialChar */
+code span.ss { color: #bb6688; } /* SpecialString */
+code span.st { color: #4070a0; } /* String */
+code span.va { color: #19177c; } /* Variable */
+code span.vs { color: #4070a0; } /* VerbatimString */
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+  <link rel="stylesheet" href="style.css" />
+
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({startOnLoad: true});
+</script>
+
+</head>
+
+<body>
+
+<header>
+<div class="title">SlowDash で Kafka を使う</div><p>
+<div class="toc">
+<span class="toc-title">Contents</span>
+<nav id="TOC">
+<ul>
+<li><a href="#できること" id="toc-できること">できること</a></li>
+<li><a href="#使い方" id="toc-使い方">使い方</a></li>
+<li><a href="#例" id="toc-例">例</a></li>
+</ul>
+</nav>
+</div>
+</header>
+
+<h1 id="できること">できること</h1>
+<ul>
+<li>Kafka のメッセージを SlowDash の SlowMesh に転送する</li>
+<li>SlowDash の SlowMesh 上のメッセージを Kafka に転送する</li>
+<li>Kafka の統計情報を SlowDash のaブラウザに表示</li>
+</ul>
+<h1 id="使い方">使い方</h1>
+<p>SlowDash の Toolbox に Kafka Bridge
+タスクがあります．<code>slowdash.yaml</code>
+を編集してこれを追加してください．</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">tasks</span><span class="kw">:</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> </span><span class="st">&quot;@toolbox/kafka_bridge&quot;</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">auto_start</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">parameters</span><span class="kw">:</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">bootstrap.servers</span><span class="kw">:</span><span class="at"> localhost:9092</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">auto.offset.reset</span><span class="kw">:</span><span class="at"> latest</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">exports</span><span class="kw">:</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="kw">          - </span><span class="fu">mesh_topic</span><span class="kw">:</span><span class="at"> control.</span><span class="ch">&gt;</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="at">            </span><span class="fu">kafka_topic</span><span class="kw">:</span><span class="at"> control</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="at">            </span><span class="fu">kafka_key_offset</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">imports</span><span class="kw">:</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="kw">-</span><span class="at"> </span><span class="fu">kafka_topic</span><span class="kw">:</span><span class="at"> data</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="at">            </span><span class="fu">mesh_topic</span><span class="kw">:</span><span class="at"> kafka.data</span></span></code></pre></div>
+<p><code>exports</code> で SlowMesh から Kafka
+へのメッセージ転送を指定します． この例では，SlowMesh の
+<code>control.&gt;</code> トピック（<code>control.</code>
+から始まる全て）を Kafka の <code>control</code>
+トピックに転送するようにしています． <code>kafka_key_offset</code>
+により，トピック名階層の（０始まりで）１番め以降を Kafka
+メッセージのキーとしています． つまり，SlowMesh の
+<code>control.HV.ch00.enabled</code> トピックは，Kafka の
+<code>control</code> トピックに，<code>HV.ch00.enabled</code>
+をキーとして送り出されます．</p>
+<p><code>imports</code> で Kafka から SlowMesh
+へのメッセージ転送を指定します． この例では，Kafka の <code>data</code>
+トピックのメッセージを，SlowMesh の <code>kafka.data</code>
+トピックへ転送しています． SlowMesh でのトピック名は，Kafka
+のトピック名とメッセージのキーを結合したものになります． 例えば，Kafka
+の data トピックにある <code>HV.ch00.readback</code>
+は，<code>kafka.data.HV.ch00.readback</code> というトピック名で SlowMesh
+に転送されます．</p>
+<p><code>parameters</code> には，Kafka
+のいくつかのパラメータを設定できます．
+現在サポートされているパラメータは以下のとおりです．</p>
+<table>
+<thead>
+<tr>
+<th>パラメータ名</th>
+<th>Kafka ターゲット</th>
+<th>Kafka パラメータ</th>
+<th>デフォルト値</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enable.idempotence</code></td>
+<td>Producer</td>
+<td><code>enable.idempotence</code></td>
+<td>true</td>
+</tr>
+<tr>
+<td><code>linger.ms</code></td>
+<td>Producer</td>
+<td><code>linger.ms</code></td>
+<td>5</td>
+</tr>
+<tr>
+<td><code>batch.siz</code></td>
+<td>Producer</td>
+<td><code>batch.size</code></td>
+<td>128*1024</td>
+</tr>
+<tr>
+<td><code>compression.type</code></td>
+<td>Producer</td>
+<td><code>compression.type</code></td>
+<td>lz4</td>
+</tr>
+<tr>
+<td><code>group.id</code></td>
+<td>Consumer</td>
+<td><code>group.id</code></td>
+<td>slowtask-{MeshID}</td>
+</tr>
+<tr>
+<td><code>auto.offset.reset</code></td>
+<td>Consumer</td>
+<td><code>auto.offset.reset</code></td>
+<td>latest</td>
+</tr>
+</tbody>
+</table>
+<h1 id="例">例</h1>
+<p>ツールボックスの
+Examples（<code>slowdash/toolbox/tasks/_common/kafka_bridge/examples</code>)
+に Kafka を使う例があります．</p>
+<p>この例では，Kafka Bridge を使って Kafka のメセージと SlowMesh
+のメッセージを接続し，さらに別の SlowTask で SlowMesh
+のメッセージを処理しています．</p>
+<h3 id="kafka-bridge-を使う-slowtask-スクリプト">Kafka Bridge を使う
+SlowTask スクリプト</h3>
+<p><code>slowdash.yaml</code> では，これらの２つの SlowTask
+を定義しています．</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">slowdash_project</span><span class="kw">:</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">name</span><span class="kw">:</span><span class="at"> KafkaBridge</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">system</span><span class="kw">:</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">our_security_is_perfect</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">tasks</span><span class="kw">:</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> </span><span class="st">&quot;@toolbox/kafka_bridge&quot;</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">auto_start</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">parameters</span><span class="kw">:</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">bootstrap.servers</span><span class="kw">:</span><span class="at"> localhost:9092</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">auto.offset.reset</span><span class="kw">:</span><span class="at"> latest</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">exports</span><span class="kw">:</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="kw">          - </span><span class="fu">mesh_topic</span><span class="kw">:</span><span class="at"> control.</span><span class="ch">&gt;</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="at">            </span><span class="fu">kafka_topic</span><span class="kw">:</span><span class="at"> control</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="at">            </span><span class="fu">kafka_key_offset</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">imports</span><span class="kw">:</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="kw">-</span><span class="at"> </span><span class="fu">kafka_topic</span><span class="kw">:</span><span class="at"> data</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="at">            </span><span class="fu">mesh_topic</span><span class="kw">:</span><span class="at"> kafka.data</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> kafka_test</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">auto_start</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span></code></pre></div>
+<p>この例で SlowMesh 上でメッセージを処理する
+SlowTaskスクリプトが，<code>sd_contents</code> にある
+<code>slowtask-kafka_test.py</code>です．
+ここでは，以下のことを行っています．</p>
+<ul>
+<li>Kafka から転送されたデータトピック <code>kafka.data.&gt;</code>
+を購読し，
+<ul>
+<li>トピック名からデータチャンネル名を取得</li>
+<li>メッセージ本体を JSON として解釈し，<code>timestamp</code> と
+<code>value</code> を取得</li>
+<li>SlowDash データストリーム <code>sd.data.stream</code> に
+publish</li>
+<li>チャンネルごとにデータレートのトレンドを作成し，１秒ごとに SlowDash
+データストリームに publish</li>
+</ul></li>
+<li>Kafka へ転送される <code>control</code> トピックに対し，
+<ul>
+<li>SlowMesh へ <code>control.start</code> および
+<code>control.stop</code> メッセージを（HTML から直接）送信</li>
+</ul></li>
+</ul>
+<p>つまり，Kafka 側の何か（接続されている別コンポーネント）が，Kafka の
+<code>control</code> トピックを購読し，それに応じて <code>data</code>
+トピックに事前合意フォーマット（<code>timestamp</code> と
+<code>value</code> を持った
+JSON）でデータを出すことが想定されています．</p>
+<p>以下は，このスクリプトの全体です．</p>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> slowpy</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.control <span class="im">import</span> control_system <span class="im">as</span> ctrl</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>tasklet <span class="op">=</span> slowpy.mesh.Tasklet()</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>trends <span class="op">=</span> {}</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;kafka.data.&gt;&#39;</span>)</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> process_kafka_data(headers, body):</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    topic <span class="op">=</span> headers[<span class="st">&#39;topic&#39;</span>]</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    channel <span class="op">=</span> <span class="st">&#39;.&#39;</span>.join(topic.split(<span class="st">&#39;.&#39;</span>)[<span class="dv">2</span>:])</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    timestamp <span class="op">=</span> body.get(<span class="st">&#39;timestamp&#39;</span>)</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    value <span class="op">=</span> body.get(<span class="st">&#39;value&#39;</span>)</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> tasklet.mesh.aio_publish(</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>        slowpy.mesh.DataPacket(value, tag<span class="op">=</span>channel, timestamp<span class="op">=</span>timestamp).to(<span class="st">&#39;sd.data.stream&#39;</span>)</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> channel <span class="kw">not</span> <span class="kw">in</span> trends:</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>        trends[channel] <span class="op">=</span> slowpy.Trend(length<span class="op">=</span><span class="dv">3600</span>, tick<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>    trends[channel].fill(timestamp, value)</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.loop</span>(interval<span class="op">=</span><span class="fl">1.0</span>)</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> stream():</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> ch, trend <span class="kw">in</span> trends.items():</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> ctrl.aio_stream(<span class="ss">f&#39;trend_</span><span class="sc">{</span>ch<span class="sc">}</span><span class="ss">&#39;</span>, trend)</span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.content</span>(<span class="st">&#39;html-kafka_test.html&#39;</span>)</span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> html():</span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="st">&#39;&#39;&#39;</span></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a><span class="st">    &lt;form name=&quot;kafka_test&quot;&gt;</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a><span class="st">      Target: &lt;input name=&quot;target&quot; value=&quot;10&quot;&gt;</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a><span class="st">      &lt;p&gt;</span></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a><span class="st">      &lt;button name=&quot;publish control.start()&quot;&gt;Start&lt;/button&gt;</span></span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a><span class="st">      &lt;button name=&quot;publish control.stop()&quot;&gt;Stop&lt;/button&gt;</span></span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a><span class="st">    &lt;/form&gt;</span></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="st">    &#39;&#39;&#39;</span></span></code></pre></div>
+<p>最後の <code>html()</code>
+関数で，ブラウザに表示するフォームを作成していて，このフォームから
+<code>publish control.start()</code>
+にバインドされたボタンを作成することにより，このボタンを押したときに
+<code>control.start</code> というトピックのメッセージが SlowMesh に
+publish され，これがさらに Kafka Bridge により Kafka の
+<code>control</code> トピックに転送されます．</p>
+<p>HTMLフォームが <code>target</code> という名前の INPUT
+を持っているため，この名前のフィールドを持った JSON
+ドキュメントがメッセージ本体になります．メッセージ本体のフォーマットを変更したい場合は，この例のように
+HTML から直接 Kafka Bridge へ向けて publish するのではなく，一度
+SlowTask で受け取ってから再度 Kafka Bridge へ向けて publish
+してください．</p>
+<h3 id="kafka-側のダミー">Kafka 側のダミー</h3>
+<p><code>examples</code>
+ディレクトリには，ランダムウォークにより疑似データを生成して Kafka の
+<code>data</code> トピックに publish するテストスクリプト
+<code>test-kafka-randomwalk.py</code> があります．
+このスクリプトは，Kafka の <code>control</code> トピックを subscribe
+して，<code>start</code> および <code>stop</code>
+キーをもつメッセージによりランダムウォークを開始・停止します．
+このテストスクリプトがメッセージ本体に出すデータは，<code>timestamp</code>
+(float) および <code>value</code> (float) をフィールドに持つ JSON です．
+さらに，このスクリプトは，<code>control</code> メッセージの本体の JSON
+を解釈し，<code>target</code>
+というフィールドからランダムウォークの目標値を取得します．</p>
+<p>このスクリプトを走らせる前に，Kafka 本体を走らせておいてください．
+Kafka は，<code>localhost:9092</code>
+で接続できることが想定されています．そうでない場合は，スクリプトの先頭付近を書き換えてください．</p>
+<p>テストスクリプトは，SlowDash の venv を有効にしてから通常の Python
+スクリプトとして実行します．</p>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode console"><code class="sourceCode highlightconsole"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">$ slowdash-activate-venv</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="kw">$ python ./test-kafka-randomwalk</span></span></code></pre></div>
+<p>テストスクリプト開始後，SlowDash の example
+を開始できます（ここの順序は前後しても大丈夫なはずです）．</p>
+<div class="sourceCode" id="cb5"><pre
+class="sourceCode console"><code class="sourceCode highlightconsole"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">$ slowdash</span></span></code></pre></div>
+
+
+</body>
+</html>

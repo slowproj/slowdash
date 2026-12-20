@@ -24,7 +24,7 @@ async def process_kafka_data(headers, body):
 
     
 @tasklet.loop(interval=1.0)
-async def stream():
+async def stream_analyzed():
     for ch, trend in trends.items():
         await ctrl.aio_stream(f'trend_{ch}', trend)
     
