@@ -194,6 +194,12 @@ class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb1-1"><a href="
 </tr>
 </tbody>
 </table>
+<p>このタスクを実行すると，接続された Kafka
+に関する情報を保持する以下のものが生成されます： - データチャンネル
+<code>kafka_info</code>: AdminClient, Producer, および Consumer
+に関する詳細情報の Tree 型データ - HTML フォーム
+<code>html-kafka_info</code>: Kafka Info を簡略表示した HTML
+ページフラグメント</p>
 <h1 id="例">例</h1>
 <p>ツールボックスの
 Examples（<code>slowdash/toolbox/tasks/_common/kafka_bridge/examples</code>)
@@ -280,7 +286,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a hr
 <span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.loop</span>(interval<span class="op">=</span><span class="fl">1.0</span>)</span>
-<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> stream():</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> stream_analyzed():</span>
 <span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> ch, trend <span class="kw">in</span> trends.items():</span>
 <span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> ctrl.aio_stream(<span class="ss">f&#39;trend_</span><span class="sc">{</span>ch<span class="sc">}</span><span class="ss">&#39;</span>, trend)</span>
 <span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>    </span>

@@ -52,12 +52,12 @@
 
 import time, datetime, json, copy, asyncio, logging
 
-from slowpy.mesh import Tasklet
-tasklet = Tasklet()
-
 from confluent_kafka import KafkaException, KafkaError, TopicPartition
 from confluent_kafka.admin import AdminClient, OffsetSpec
 from confluent_kafka.aio import AIOProducer, AIOConsumer
+
+import slowpy
+tasklet = slowpy.mesh.Tasklet()
 
 producer = None
 consumer = None
@@ -65,9 +65,22 @@ admin_client = None
 kafka_subscriptions = {}
 
 
-kafka_info = {}
+admin_info = {}
 producer_info = {}
 consumer_info = {}
+
+
+class KafkaInfoNode(slowpy.control.ControlNode):
+    async def aio_get(self):
+        await get_admin_info()
+        return {
+            'tree': {
+                'admin': admin_info,
+                'producer': producer_info,
+                'consumer': consumer_info,
+            }
+        }
+    
 
 
 async def _wait_for_kafka(servers:str):
@@ -89,6 +102,7 @@ async def _wait_for_kafka(servers:str):
 
     logging.info(f'Kafka is available: {servers}')
 
+    
 
 @tasklet.initialize()
 async def initialize(parameters):
@@ -106,7 +120,7 @@ async def initialize(parameters):
             'batch.size': parameters.get('batch.size', 128*1024),
             'compression.type': parameters.get('compression.type', 'lz4'),
             'statistics.interval.ms': 10000,
-            'stats_cb': on_kafka_producer_statistics,
+            'stats_cb': _on_kafka_producer_statistics,
         },
 #        batch_size=parameters.get('batch_size', 1000),
 #        buffer_timeout=parameters.get('buffer_timeout', 0.01),
@@ -122,7 +136,7 @@ async def initialize(parameters):
         'auto.commit.interval.ms': 1000,
         'topic.metadata.refresh.interval.ms': 5000,  # check new topics
         'statistics.interval.ms': 10000,
-        'stats_cb': on_kafka_consumer_statistics,
+        'stats_cb': _on_kafka_consumer_statistics,
     })
     logging.info(f'Kafka consumer initialized')
 
@@ -163,6 +177,10 @@ async def initialize(parameters):
         logging.error(f'Error on Kafka subscription: {e}')
         kafka_subscriptions.clear()
         
+
+    slowpy.control.ControlSystem.expose('kafka_info', KafkaInfoNode())
+
+        
         
 @tasklet.finalize()
 async def finalize():
@@ -181,6 +199,7 @@ async def finalize():
             logging.warning(f'Error on Kafka consumer closing: {e}')
             
 
+            
 def _create_mesh_message_handler(kafka_topic:str, kafka_key_offset):
     async def handle_mesh_message(headers, body):
         try:
@@ -195,12 +214,14 @@ def _create_mesh_message_handler(kafka_topic:str, kafka_key_offset):
     return handle_mesh_message
 
 
+
 @tasklet.loop(interval=0.1)
 async def _flush_producer():
     if producer is not None:
         await producer.flush()
 
 
+        
 @tasklet.loop(interval=0)
 async def _handle_kafka_message():
     if consumer is None:
@@ -238,41 +259,44 @@ async def _handle_kafka_message():
         logging.error(f'Error on Kafka import: {e}')
 
 
-async def on_kafka_producer_statistics(stats_json):
+        
+async def _on_kafka_producer_statistics(stats_json):
     global producer_info
     producer_info = {}
     copy.deepcopy(json.loads(stats_json), producer_info)
     #print(f"PRO: {producer_info}")
 
+
     
-async def on_kafka_consumer_statistics(stats_json):
+async def _on_kafka_consumer_statistics(stats_json):
     global consumer_info
     consumer_info = {}
     copy.deepcopy(json.loads(stats_json), consumer_info)
     #print(f"CON: {consumer_info}")
 
     
-async def get_kafka_info():
-    global kafka_info
+    
+async def get_admin_info():
+    global admin_info
     now = time.time()
     
-    kafka_info = {
+    admin_info = {
         'timestamp': now,
     }
     
     if admin_client is None:
-        kafka_info = {
-            **kafka_info,
+        admin_info = {
+            **admin_info,
             'available': False,
             'error': 'not connected',
             'last_attempt': now,
         }
-        return kafka_info
+        return admin_info
 
     try:
         metadata = await asyncio.to_thread(admin_client.list_topics, timeout=2.0)
-        kafka_info = {
-            **kafka_info,
+        admin_info = {
+            **admin_info,
             'available': True,
             'cluster_id': metadata.cluster_id,
             'controller_id': metadata.controller_id,
@@ -287,13 +311,13 @@ async def get_kafka_info():
         }
 
     except Exception as e:
-        kafka_info = {
-            **kafka_info,
+        admin_info = {
+            **admin_info,
             'available': False,
             'error': str(e),
             'last_attempt': now,
         }
-        return kafka_info
+        return admin_info
 
     try:
         partitions = [
@@ -315,7 +339,7 @@ async def get_kafka_info():
                 lo = (await asyncio.wrap_future(earliest[p])).offset
                 hi = (await asyncio.wrap_future(latest[p])).offset
 
-                info = kafka_info['topics'].setdefault(p.topic, {
+                info = admin_info['topics'].setdefault(p.topic, {
                     'partitions': 0,
                     'messages_stored': 0,
                     'messages_total': 0,
@@ -327,16 +351,16 @@ async def get_kafka_info():
     except Exception as e:
         pass
 
-    
-    return kafka_info
+    return admin_info
+
 
 
 @tasklet.content('html-kafka_info.html')
 async def html():
-    timestamp = kafka_info.get('timestamp', 0)
+    timestamp = admin_info.get('timestamp', 0)
     if timestamp < time.time() - 3:
-        await get_kafka_info()
-        timestamp = kafka_info.get('timestamp', 0)
+        await get_admin_info()
+        timestamp = admin_info.get('timestamp', 0)
 
     t = datetime.datetime.fromtimestamp(timestamp).astimezone()
     tz = f'{t.utcoffset().total_seconds()/3600.0:+g}h'
@@ -344,15 +368,15 @@ async def html():
     html += f'As of %s {tz}' % t.strftime('%b %d, %H:%M:%S')
     html += f'<br>'
     
-    html += f'<b>Cluster ID</b>: {kafka_info.get('cluster_id')}, '
-    html += f'<b>Controller ID</b>: {kafka_info.get('controller_id')}, '
+    html += f'<b>Cluster ID</b>: {admin_info.get('cluster_id')}, '
+    html += f'<b>Controller ID</b>: {admin_info.get('controller_id')}, '
 
-    brokers = [ f'{b.get("host","???")}:{b.get("port","???")}' for b in kafka_info.get('brokers', {}).values() ]
+    brokers = [ f'{b.get("host","???")}:{b.get("port","???")}' for b in admin_info.get('brokers', {}).values() ]
     html += '<b>Broker(s)</b>: ' + ', '.join(brokers)
     
     html += '<h4>Topics (cluster-wide)</h4>'
     html += '<table class="sd-data-table"><tr><th>Name</th><th>Partitions</th><th>Stored Msgs</th><th>Total Msgs</th></tr>'
-    for name, topic in kafka_info.get('topics', {}).items():
+    for name, topic in admin_info.get('topics', {}).items():
         if name.startswith('_'):
             continue
         html += f'<tr><th>{name}</th><td>{topic["partitions"]}</td><td>{topic["messages_stored"]}</td><td>{topic["messages_total"]}</td></tr>'

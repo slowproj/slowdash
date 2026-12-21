@@ -3,6 +3,7 @@
 /utils/testbench/
 /requirements.txt
 __pycache__/
+sd_management/
 dist/
 .vscode/
 *.egg-info

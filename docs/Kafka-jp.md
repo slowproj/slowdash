@@ -50,6 +50,10 @@ SlowMesh でのトピック名は，Kafka のトピック名とメッセージ�
 | `group.id` | Consumer | `group.id` | slowtask-{MeshID} |
 | `auto.offset.reset` | Consumer | `auto.offset.reset` |  latest |
 
+このタスクを実行すると，接続された Kafka に関する情報を保持する以下のものが生成されます：
+- データチャンネル `kafka_info`: AdminClient, Producer, および Consumer に関する詳細情報の Tree 型データ
+- HTML フォーム `html-kafka_info`: Kafka Info を簡略表示した HTML ページフラグメント
+
 
 # 例
 

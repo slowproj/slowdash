@@ -3,7 +3,7 @@
         "range": { "length": 900, "to": 0 },
         "reload": 10,
         "mode": "normal",
-        "grid": { "rows": "2", "columns": "2" }
+        "grid": { "rows": 2, "columns": 3 }
     },
     "style": { },
     "panels": [
@@ -12,9 +12,21 @@
             "type": "singles",
             "item_type": "square",
             "items": [
-                { "channel": "randomwalk" }
+                {
+                    "channel": "randomwalk",
+                    "gauge": { "min": 0, "max": 0 },
+                    "ranges": {
+                        "normal": { "min": 0, "max": 0 },
+                        "warn": { "min": 0, "max": 0 },
+                        "error": { "min": 0, "max": 0 }
+                    },
+                    "format": "%.5f"
+                }
             ],
-            "color": { "base": "rgb(0, 0, 0)", "normal": "#06b6d4", "warn": "#f59e0b", "error": "#d81b60" }
+            "color": { "base": "rgb(0, 0, 0)", "normal": "#06b6d4", "warn": "#f59e0b", "error": "#d81b60", "value_opacity": 1, "gauge_opacity": 0.4, "tile_opacity": 0.1 },
+            "grid": { "rows": 0, "columns": 0 },
+            "margin": { "top": 0, "right": 0, "bottom": 0, "left": 0 },
+            "ranges": { "apply_to_value": false, "apply_to_gauge": true, "apply_to_tile": false }
         },
         {
             "type": "plot",
@@ -24,7 +36,8 @@
             "axes": { "xfixed": false, "yfixed": false, "yminw": 0, "xlog": false, "ylog": false, "zlog": false },
             "legend": { "style": "transparent", "position": "left" }
         },
-        { "type": "html", "location": "project", "file": "kafka_info", "title": "", "reload": true }
+        { "type": "html", "location": "project", "file": "kafka_info", "title": "", "reload": true },
+        { "type": "tree", "channel": "kafka_bridge.kafka_info", "title": "Kafka Info" }
     ],
     "meta": { "name": "kafka_test", "title": "", "description": "" }
 }
