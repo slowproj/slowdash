@@ -26,13 +26,13 @@ class DataSource_PostgreSQL_NoAsync(DataSource_SQL):
         try:
             conn = db.connect(self.url)
         except Exception as e:
-            logging.error("PostgreSQL: %s: %s" % (self.url, str(e)))
+            logging.error(f"PostgreSQL: {e}")
             conn = None
             
         if conn is None:
             return await super().connect()
 
-        logging.info('PostgreSQL: DB connected: "%s"' % self.url)
+        logging.info('PostgreSQL: DB connected')
         
         return SQLServer(conn)
 

@@ -29,7 +29,7 @@ slowdash:
 		fi; \
 		$(GIT) submodule update --init --recursive; \
 		if [ ! -f "$(SLOWDASH_DIR)/app/site/slowjs/jagaimo/jagaimo.mjs" ]; then \
-			echo 'unable obtain to submodules'; \
+			echo 'unable to obtain submodules'; \
 			exit 255; \
 		fi; \
 		echo "submodules updated"; \

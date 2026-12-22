@@ -30,7 +30,7 @@ class DataSource_MySQL_mysqlclient(DataSource_SQL):
                 self.port     = int(match.group(4))
                 self.database = match.group(5)
             else:
-                logging.error("Syntax error in the URL: %s" % (self.url))
+                logging.error("Syntax error in the URL")
 
                 
     async def connect(self):
@@ -44,13 +44,13 @@ class DataSource_MySQL_mysqlclient(DataSource_SQL):
                 autocommit=True
             )
         except Exception as e:
-            logging.error("MySQL: %s: %s" % (self.url, str(e)))
+            logging.warning(f'MySQL: mysql://{self.host}:{self.port}/{self.database}: {e}')
             conn = None
         
         if conn is None:
             return await super().connect()
         
-        logging.info('MySQL: DB connected: "%s"' % self.url)
+        logging.info(f'MySQL: DB connected: mysql://{self.host}:{self.port}/{self.database}')
         
         return SQLServer(conn)
 

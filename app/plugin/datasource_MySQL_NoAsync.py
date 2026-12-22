@@ -43,13 +43,13 @@ class DataSource_MySQL_NoAsync(DataSource_SQL):
                 autocommit=True
             )
         except Exception as e:
-            logging.error("MySQL: %s: %s" % (self.url, str(e)))
+            logging.warning(f'MySQL: mysql://{self.host}:{self.port}/{self.database}: {e}')
             conn = None
         
         if conn is None:
             return await super().connect()
         
-        logging.info('MySQL: DB connected: "%s"' % self.url)
+        logging.info(f'MySQL: DB connected: mysql://{self.host}:{self.port}/{self.database}')
         
         return SQLServer(conn)
 

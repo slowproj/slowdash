@@ -66,7 +66,7 @@ class DataSource_CouchDB(DataSource):
             self.db = None
                 
         if self.db is not None:
-            logging.info('connected to CouchDB, server: %s, db: %s' % (self.server_url, self.db_name))
+            logging.info('connected to CouchDB, server: db: %s' % self.db_name)
             
         
     def scan_channels(self):

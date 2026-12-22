@@ -45,7 +45,7 @@ class KeyValueSource:
             logging.error(f'Redis: unable to connect to server: {e}')
             return False
                 
-        logging.info(f'Redis: loaded for {self.__class__.__name__}: {self.url}')
+        logging.info(f'Redis: loaded for {self.__class__.__name__}')
         return True
 
         

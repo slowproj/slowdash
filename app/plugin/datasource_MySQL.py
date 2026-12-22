@@ -126,13 +126,13 @@ class DataSource_MySQL(DataSource_SQL):
                 autocommit=True
             )
         except Exception as e:
-            logging.warning(f'AsyncMySQL: {self.url}: {e}')
+            logging.warning(f'AsyncMySQL: mysql://{self.host}:{self.port}/{self.database}: {e}')
             pool = None
         
         if pool is None:
             return await super().connect()
         
-        logging.info(f'AsyncMySQL: DB connected: {self.url}')
+        logging.info(f'AsyncMySQL: DB connected: mysql://{self.host}:{self.port}/{self.database}')
         
         return AsyncMySQLServer(pool)
 

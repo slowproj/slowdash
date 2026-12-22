@@ -138,13 +138,13 @@ class DataSource_PostgreSQL(DataSource_SQL):
         try:
             pool = await asyncpg.create_pool(self.url)
         except Exception as e:
-            logging.warning(f'AsyncPostgreSQL: {self.url}: {e}')
+            logging.warning(f'AsyncPostgreSQL: {e}')
             pool = None
             
         if pool is None:
             return await super().connect()
 
-        logging.info(f'AsyncPostgreSQL: DB connected: {self.url}')
+        logging.info(f'AsyncPostgreSQL: DB connected')
         
         return AsyncPostgreSQLServer(pool)
 
