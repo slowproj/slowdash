@@ -229,6 +229,14 @@ summary {
     box-shadow: 0 2px 8px rgba(0,0,0,0.16);
 }
 
+/* The popup list is drawn outside the header, so the translucent
+   header colors are unreadable there (Chrome on Windows).
+   Use opaque colors for the list items. */
+.sd-header-sel option {
+    background-color: var(--sd-color-bg);
+    color: var(--sd-color-text);
+}
+
 /* Keyboard-focus ring in a color that shows on any header. */
 .sd-header-sel:focus-visible {
     outline: 2px solid rgba(255,255,255,0.70);
