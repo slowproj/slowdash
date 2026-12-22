@@ -215,6 +215,8 @@ export class StreamingReceiver extends DataReceiver {
     #callbacks;
     #url;
     #sse;
+    #sharedWorker = null;
+    #sharedChannels = new Set();
     #clientId;
     #subscriptionList;
     #subscriptionRequestList;
@@ -237,11 +239,59 @@ export class StreamingReceiver extends DataReceiver {
         this.#subscriptionList = new Set();
         this.#subscriptionRequestList = new Set();
 
+        this.#openReceiver();
+    }
+
+    #openReceiver() {
+        if (typeof SharedWorker !== 'undefined' && window.location.origin === new URL(import.meta.url).origin) {
+            try {
+                const worker = new SharedWorker(new URL('./webmesh-worker.js', import.meta.url));
+                this.#sharedWorker = worker;
+                worker.port.onmessage = ({data}) => {
+                    if (data.type === 'connected') this.#callbacks.onServerConnect();
+                    if (data.type === 'disconnected') this.#callbacks.onServerDisconnect();
+                    if (data.type === 'message') this.#receiveStream(data.data);
+                };
+                worker.onerror = () => {
+                    if (this.#sharedWorker !== worker) return;
+                    worker.port.close();
+                    this.#sharedWorker = null;
+                    this.#setup();
+                    this.subscribe([...this.#sharedChannels]);
+                };
+                window.addEventListener('pagehide', event => {
+                    worker.port.postMessage('close');
+                    worker.port.close();
+                    if (event.persisted && this.#sharedWorker === worker) {
+                        window.addEventListener('pageshow', () => {
+                            this.#openReceiver();
+                            this.subscribe([...this.#sharedChannels]);
+                        }, {once:true});
+                    }
+                }, {once:true});
+                return;
+            } catch (error) {
+                console.warn('Using a dedicated SlowDash stream', error);
+                this.#sharedWorker = null;
+            }
+        }
         this.#setup();
     }
 
+    #receiveStream(data) {
+        const message = this.parseDataJson(data);
+        const topic = message.subscribed_topic;
+        if (!topic) return;
+        this.#onReceiveData(topic.startsWith('sd.data.') ? message.body : {[`@mesh:${topic}`]:message.body});
+    }
 
     async subscribe(channels) {
+        if (this.#sharedWorker) {
+            for (const ch of channels) this.#sharedChannels.add(ch);
+            this.#sharedWorker.port.postMessage(channels.map(ch =>
+                ch.startsWith('@mesh:') ? ch.slice(6) : 'sd.data.*.' + ch));
+            return;
+        }
         if (this.#clientId == null) {
             //console.log('StreamingReceiver: client-id is null, deferring subscription');
             for (const channel of channels) {
@@ -302,6 +352,11 @@ export class StreamingReceiver extends DataReceiver {
 
     
     async unsubscribe() {
+        this.#sharedChannels.clear();
+        if (this.#sharedWorker) {
+            this.#sharedWorker.port.postMessage('clear');
+            return;
+        }
         if (this.#clientId == null) {
             return;
         }
@@ -371,7 +426,7 @@ export class StreamingReceiver extends DataReceiver {
             this.#sse = new EventSource(this.#url.toString() + 'event/webmesh/attach');
         }
         catch(error) {
-            this.#sse.close();
+            this.#sse?.close();
             this.#sse = null;
             this.#clientId = null;
             console.error('SSE setup error: ' + error);
@@ -414,14 +469,7 @@ export class StreamingReceiver extends DataReceiver {
         });
         
         this.#sse.addEventListener('message', (event) => {
-            const message = this.parseDataJson(event.data);
-            const topic = message.subscribed_topic;
-            if (topic.startsWith('sd.data.')) {
-                this.#onReceiveData(message.body);
-            }
-            else {
-                this.#onReceiveData({[`@mesh:${topic}`]: message.body});
-            }
+            this.#receiveStream(event.data);
         });
 
         this.#sse.onerror = (e) => {
