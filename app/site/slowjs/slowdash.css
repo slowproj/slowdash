@@ -233,7 +233,7 @@ summary {
    header colors are unreadable there (Chrome on Windows).
    Use opaque colors for the list items. */
 .sd-header-sel option {
-    background-color: var(--sd-color-bg);
+    background-color: var(--sd-popup-bg);
     color: var(--sd-color-text);
 }
 
