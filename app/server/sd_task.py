@@ -369,7 +369,6 @@ class TaskComponent(Component):
         self._proc_set_table: dict[str, set[subprocess.Popen]] = {}     # { task_name => [ process ] }
         self._life_event_table: dict[str, str] = {}   # { task_name => last_life_event }
 
-
         self._mesh_log_handler = MeshLogHandler(name='slowdash')
         logging.getLogger().addHandler(self._mesh_log_handler)
 
@@ -411,7 +410,10 @@ class TaskComponent(Component):
     @slowlette.on_event('pre_shutdown')
     async def pre_shutdown(self):
         for i in range(2):
-            tasks = [ task for task in list(self._task_table.values()) if not task._is_dead ]
+            tasks = [
+                task for task in list(self._task_table.values())
+                if not task._is_dead and task.name in self._proc_set_table
+            ]
             if len(tasks) == 0:
                 break
             await asyncio.sleep(0.1)  # the task might have received a signal to stop; wait for it being processed
