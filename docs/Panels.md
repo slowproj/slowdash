@@ -145,7 +145,7 @@ index,x,y
 ```
 
 ```console
-$ PATH/TO/SLOWDASH/xy2map.py NAME.csv > map-NAME.json
+$ PATH/TO/SLOWDASH/utils/xy2map.py NAME.csv > map-NAME.json
 ```
 - [TODO] This utility will be further improved. Currently hard-coded values are:
   - `width` and `height` are both 1.0.

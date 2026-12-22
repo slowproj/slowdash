@@ -54,8 +54,6 @@ export class SlowDash {
         this.serverNoResponseDiv.css(serverStatusCss);
         this.serverDisconnectedDiv.html('No Server<br>Connection');
         this.serverNoResponseDiv.html('No Server<br>Response');
-        
-        setInterval(()=>{this._watchServer()}, 5000);
     }
 
     
@@ -166,7 +164,13 @@ export class SlowDash {
                 this.serverNoResponseDiv.css('display', 'none');
             },
         });
-            
+
+        let timeout = parseInt(this.config?._project?.project?.server_timeout ?? 0);
+        if (timeout > 0) {
+            setInterval(()=>{this._watchServer(1000*timeout)}, 1000*timeout);
+        }
+        console.log(timeout);
+        
         return this.config;
     }
 
@@ -388,10 +392,10 @@ export class SlowDash {
     }
 
 
-    async _watchServer() {
+    async _watchServer(timeout_ms) {
         try {
             const response = await fetch('api/ping', {
-                signal: AbortSignal.timeout(5000),
+                signal: AbortSignal.timeout(timeout_ms),
             });
             if (! response.ok) {
                 throw new Error(`HTTP Error: ${response.status}`)

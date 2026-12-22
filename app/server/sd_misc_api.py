@@ -28,6 +28,7 @@ class MiscApiComponent(Component):
                 'name': config.get('name', 'Untitled Project'),
                 'title': config.get('title', ''),
                 'server_url': self.project.server_url,
+                'server_timeout': self.project.server_timeout,
                 'is_secure': self.project.is_secure,
                 'is_cgi': self.app.is_cgi,
                 'is_command': self.app.is_command,

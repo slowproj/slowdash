@@ -1,7 +1,11 @@
 slowdash_project:
   name: DummyDataSource
   title: Plot Demo with Dummy Data Source
-  
+
+
+  system:
+    server_timeout: 10
+
   style:
     theme: light
     title_color: darkgreen

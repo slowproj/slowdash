@@ -10,6 +10,7 @@ class Project:
         self.sys_dir = Project.find_sys_dir()
         self.project_dir = project_dir if project_dir is not None else Project.find_project_dir()
         self.port = port
+        self.server_timeout = 0
         
         self.mesh_url = None
         self.is_secure = False
@@ -161,7 +162,8 @@ class Project:
         if 'system' not in self.config:
             self.config['system'] = {}
         self.is_secure = self.config['system'].get('our_security_is_perfect', False)
-            
+        self.server_timeout = self.config['system'].get('server_timeout', 10)
+
         auth_key = self.config.get('authentication', {}).get('key', None)
         if auth_key is None:
             self.auth_list = None

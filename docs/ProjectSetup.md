@@ -67,6 +67,7 @@ See [Styles](#styles) below.
 #### System Entry (`system`, optional)
 - `file_mode` (default '0644`): Access mode of configuration files uploaded from Web clients
 - `file_gid`: Group ID of configuration files uploaded from Web clients
+- `server_timeout`: set the timeout for server ping checks; 0 to disable 
 - `our_security_is_perfect`: set `true` to enable Python script uploading; be extremely careful to use this
 
 #### Authentication Entry (`authentication`, for special purposes)

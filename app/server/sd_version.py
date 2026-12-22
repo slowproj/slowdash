@@ -1,1 +1,1 @@
-slowdash_version = '261222 "Mamquam"'
+slowdash_version = '261221 "Mamquam"'
