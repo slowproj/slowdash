@@ -169,7 +169,6 @@ export class SlowDash {
         if (timeout > 0) {
             setInterval(()=>{this._watchServer(1000*timeout)}, 1000*timeout);
         }
-        console.log(timeout);
         
         return this.config;
     }

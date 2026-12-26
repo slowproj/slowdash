@@ -47,7 +47,7 @@ SlowMesh でのトピック名は，Kafka のトピック名とメッセージ�
 |`linger.ms` | Producer | `linger.ms` | 5 |
 |`batch.siz` | Producer | `batch.size` | 128*1024 |
 |`compression.type` | Producer | `compression.type` |  lz4 |
-| `group.id` | Consumer | `group.id` | slowtask-{MeshID} |
+| `group.id` | Consumer | `group.id` | slowtask-{TaskName} |
 | `auto.offset.reset` | Consumer | `auto.offset.reset` |  latest |
 
 このタスクを実行すると，接続された Kafka に関する情報を保持する以下のものが生成されます：

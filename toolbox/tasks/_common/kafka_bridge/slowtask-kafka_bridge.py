@@ -129,7 +129,7 @@ async def initialize(parameters):
     
     consumer = AIOConsumer({
         'bootstrap.servers': servers,
-        'group.id': parameters.get('group.id', f'slowtask-{tasklet.mesh.mesh_id}'),
+        'group.id': parameters.get('group.id', f'slowtask-{tasklet.name}'),
         'auto.offset.reset': parameters.get('auto.offset.reset', 'latest'),
         'enable.auto.commit': True,
         'enable.auto.offset.store': False,
@@ -262,16 +262,14 @@ async def _handle_kafka_message():
         
 async def _on_kafka_producer_statistics(stats_json):
     global producer_info
-    producer_info = {}
-    copy.deepcopy(json.loads(stats_json), producer_info)
+    producer_info = copy.deepcopy(json.loads(stats_json))
     #print(f"PRO: {producer_info}")
 
 
     
 async def _on_kafka_consumer_statistics(stats_json):
     global consumer_info
-    consumer_info = {}
-    copy.deepcopy(json.loads(stats_json), consumer_info)
+    consumer_info = copy.deepcopy(json.loads(stats_json))
     #print(f"CON: {consumer_info}")
 
     
