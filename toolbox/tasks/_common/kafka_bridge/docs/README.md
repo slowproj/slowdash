@@ -78,9 +78,6 @@ slowdash_project:
 | `group.id` | `slowtask-{task_name}` | Kafka consumer group for imports | `slowdash-monitor` |
 | `auto.offset.reset` | `latest` | Where to start reading when the group has no valid committed offset | `earliest` |
 | `enable.idempotence` | `true` | Enable Kafka producer idempotence | `true` |
-| `linger.ms` | `5` | Time in milliseconds to wait for more messages to fill a batch | `10` |
-| `batch.size` | `131072` | Producer batch size in bytes | `65536` |
-| `compression.type` | `lz4` | Compression used by the producer | `gzip` |
 
 Each of `exports` and `imports` accepts a single mapping or a list of mappings. The singular names `export` and `import` are also accepted.
 

@@ -1,6 +1,6 @@
 # Created by Sanshiro Enomoto on 19 Mar 2022 #
 
-import sys, os, socket, subprocess, yaml, enum, logging
+import sys, os, socket, time, subprocess, yaml, enum, logging
 from sd_version import slowdash_version
 
 
@@ -28,6 +28,7 @@ class Project:
             self.server_url = f'http://{self.hostname}:{self.port}'
         else:
             self.server_url = None
+        self.server_start_time = time.time()
 
         self.config_file = project_file
         if self.config_file is None:

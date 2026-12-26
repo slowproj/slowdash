@@ -345,16 +345,15 @@ export class StreamingReceiver extends DataReceiver {
             else {
                 topic = 'sd.data.*.' + channel;
             }
-            const body = JSON.stringify({
-                'client_id': this.#clientId,
-                'topic': topic,
-            });
             
             try {
                 const response = await fetch(this.#url.toString() + 'api/webmesh/subscribe', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json; charset=utf-8' },
-                    body: body,
+                    body: JSON.stringify({
+                        'client_id': this.#clientId,
+                        'topic': topic,
+                    }),
                 });
                 if (! response.ok) {
                     console.error('SSE subscription failed: ' + response.statusText);
@@ -391,12 +390,14 @@ export class StreamingReceiver extends DataReceiver {
         }
         this.#subscriptionList.clear();
         
-        const url = this.#url.toString() + 'api/webmesh/unsubscribe?client_id=' + this.#clientId;
         try {
-            const response = await fetch(url, {
+            const response = await fetch(this.#url.toString() + 'api/webmesh/unsubscribe', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json; charset=utf-8' },
-                body: '',
+                body: JSON.stringify({
+                    'client_id': this.#clientId,
+                    'topic': null,
+                }),
             });
             if (! response.ok) {
                 console.error('SSE unsubscription failed: ' + response.statusText);

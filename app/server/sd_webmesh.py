@@ -55,8 +55,8 @@ class DataCache:
         for channel, data in body.items():
             self._last_data[channel] = data
             if channel in self._channel_table:
-                return
-
+                continue
+            
             value = data.get('x', None)
             datatype = self.find_data_type(value)
             if datatype is None:
@@ -86,7 +86,7 @@ class ChannelMergerResponse(slowlette.Response):
         if response.content is None:
             response.content = []
         elif type(response.content) is not list:
-            logging.error(f'WebMesh:ChannelMergerResponse: bad response data type to merge: {type(resonse.content)}')
+            logging.error(f'WebMesh:ChannelMergerResponse: bad response data type to merge: {type(response.content)}')
             return super().merge_response(response)
             
         existing_channels = set([ ch.get('name', '__') for ch in response.content ])
@@ -97,6 +97,7 @@ class ChannelMergerResponse(slowlette.Response):
         super().merge_response(response)
 
 
+        
 class DataMergerResponse(slowlette.Response):
     def __init__(self, channels, length, to, data_cache):
         super().__init__(content=None)
@@ -115,7 +116,7 @@ class DataMergerResponse(slowlette.Response):
         if response.content is None:
             response.content = {}
         elif type(response.content) is not dict:
-            logging.error(f'WebMesh:DataMergerResponse: bad response data type to merge: {type(resonse.content)}')
+            logging.error(f'WebMesh:DataMergerResponse: bad response data type to merge: {type(response.content)}')
             return super().merge_response(response)
 
         for ch in self._channels:
@@ -140,11 +141,42 @@ class DataMergerResponse(slowlette.Response):
 
 
             
+class WebMeshQueue(asyncio.Queue):
+    """One SSE client. Allow three bursts of one message per subscribed topic."""
+    def __init__(self):
+        super().__init__()
+        self.topics = set()
+        self._capacity = 10
+
+        
+    @property
+    def maxsize(self):
+        limit = max(10, 3 * len(self.topics))
+        # If a smaller limit would immediately overflow, let the backlog drain.
+        if self.qsize() < limit:
+            self._capacity = limit
+        return self._capacity
+
+    
+    def full(self):
+        return self.qsize() >= self.maxsize
+
+    
+    def discard_pending(self, topic):
+        # Filter in FIFO order before shrinking the limit. Keep the same queue
+        # because attach() may already be waiting on its get().
+        for _ in range(self.qsize()):
+            item = self.get_nowait()
+            self.task_done()
+            if topic is not None and item[0] != topic:
+                self.put_nowait(item)
+
+
+                
 class WebMeshComponent(Component):
     def __init__(self, app, project):
         super().__init__(app, project)
 
-        self._max_queue_size = 10    # some "disconnect" can be detected only by queue-full
         self._send_timeout = 10
         
         self.enabled = app.is_async
@@ -152,7 +184,7 @@ class WebMeshComponent(Component):
 
         self._queue_lock = asyncio.Lock()
         self._topic_client_table: dict[str,set[str]] = {}     # topic -> set of client_id
-        self._client_queue_table: dict[str, asyncio.Queue] = {}   # client_id -> input message queue
+        self._client_queue_table: dict[str, WebMeshQueue] = {}   # client_id -> input message queue
         self._client_stop_table: dict[str, asyncio.Event] = {}   # client_id -> stop event (on quque full)
 
         self._is_stopping = False
@@ -240,8 +272,7 @@ class WebMeshComponent(Component):
                         # Queue full can be caused by browser "suspend" (PC suspend on which the browser was running);
                         # No "http.disconnect" will be sent out in this case (no TCP FIN packet).
                         # Such cases can be detected only by Queue-Full
-                        for clients in self._topic_client_table.values():
-                            clients.discard(client_id)
+                        self._remove_subscriptions(client_id, queue)
                         
         await self._mesh.aio_subscribe('sd.data.>', handle_message)
         await self._mesh.aio_subscribe('sd.form.>', handle_message)
@@ -262,7 +293,7 @@ class WebMeshComponent(Component):
             return
         logging.debug(f'Browser EventStream Connected: {client_id}')
 
-        queue = asyncio.Queue(maxsize=self._max_queue_size)
+        queue = WebMeshQueue()
         stop_event = asyncio.Event()
 
         async with self._queue_lock:
@@ -290,6 +321,9 @@ class WebMeshComponent(Component):
                     break
 
                 subscribed_topic, headers, body = queue_task.result()
+                queue.task_done()
+                if subscribed_topic not in queue.topics:
+                    continue
                 message = {
                     'subscribed_topic': subscribed_topic,
                     'headers':headers,
@@ -331,16 +365,9 @@ class WebMeshComponent(Component):
 
             try:
                 async with self._queue_lock:
+                    self._remove_subscriptions(client_id, queue)
                     self._client_queue_table.pop(client_id, None)
                     self._client_stop_table.pop(client_id, None)
-                    
-                    empty_topics = []
-                    for topic, clients in self._topic_client_table.items():
-                        clients.discard(client_id)
-                        if not clients:
-                            empty_topics.append(topic)
-                    for topic in empty_topics:
-                        self._topic_client_table.pop(topic, None)
             except BaseException:  
                 pass  # including interruption of lock acquisition by an CancelledError
 
@@ -360,17 +387,21 @@ class WebMeshComponent(Component):
             
             
     @slowlette.post('/api/webmesh/subscribe')
-    async def subscribe(self, client_id:str, doc:slowlette.DictJSON):
+    async def subscribe(self, doc:slowlette.DictJSON):
         client_id = doc.get('client_id')
         topic = doc.get('topic')
-
+        
+        if not client_id:
+            return { 'status': 'error', 'message': f'missing client id' }
         if not (topic.startswith('sd.data.*.') or topic.startswith('sd.form.') or topic in self._topic_list):
             return { 'status': 'error', 'message': f'invalid topic: {topic}' }
 
         async with self._queue_lock:
-            if client_id not in self._client_queue_table:
+            queue = self._client_queue_table.get(client_id)
+            if queue is None or self._client_stop_table[client_id].is_set():
                 return { 'status': 'error', 'message': f'unknown client id: {client_id}' }
 
+            queue.topics.add(topic)
             self._topic_client_table.setdefault(topic, set()).add(client_id)
 
         if self._mesh is not None and topic.startswith('sd.data.*.'):
@@ -382,22 +413,44 @@ class WebMeshComponent(Component):
         return { 'status': 'ok' }
             
 
-    @slowlette.post('/api/webmesh/unsubscribe')
-    async def unsubscribe(self, client_id:str):
-        async with self._queue_lock:
-            empty_topics = []
-            for topic, clients in self._topic_client_table.items():
+    def _remove_subscriptions(self, client_id, queue, topic=None):
+        # Called under _queue_lock. Keep both directions of the index in sync.
+        topics = queue.topics if topic is None else {topic}
+        for name in topics:
+            clients = self._topic_client_table.get(name)
+            if clients is not None:
                 clients.discard(client_id)
                 if not clients:
-                    empty_topics.append(topic)
-            for topic in empty_topics:
-                self._topic_client_table.pop(topic, None)
+                    del self._topic_client_table[name]
+        if topic is None:
+            queue.topics.clear()
+        else:
+            queue.topics.discard(topic)
 
-        await self._mesh.aio_publish(f'sd.web.data.subscription.{client_id}', {
-            'action': 'unsubscribe',
-            'client': client_id,
-        })
+
+    @slowlette.post('/api/webmesh/unsubscribe')
+    async def unsubscribe(self, doc:slowlette.DictJSON):
+        """Omit topic to unsubscribe all. Otherwise remove one exact subscription."""
+        client_id = doc.get('client_id')
+        topic = doc.get('topic', None)
         
+        if not client_id:
+            return { 'status': 'error', 'message': f'missing client id' }
+        
+        async with self._queue_lock:
+            queue = self._client_queue_table.get(client_id)
+            if queue is None or (topic is not None and topic not in queue.topics):
+                return { 'status': 'ok' }  # already unsubscribed
+
+            queue.discard_pending(topic)
+            self._remove_subscriptions(client_id, queue, topic)
+
+        if self._mesh is not None and (topic is None or topic.startswith('sd.data.*.')):
+            await self._mesh.aio_publish(f'sd.web.data.subscription.{client_id}', {
+                'action': 'unsubscribe',
+                'client': client_id,
+            })
+
         return { 'status': 'ok' }
 
 
