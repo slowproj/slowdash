@@ -10,9 +10,8 @@
       div.column{display: inline-block; vertical-align: top; width: 50%;}
   </style>
   <style type="text/css">
-html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span { line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -231,8 +230,7 @@ plugin-backed components.</li>
 <li><code>sd_content.py</code>: <code>/api/content/*</code> routes:
 listing and loading content items (including Python-generated items),
 and listing, reading, uploading, and deleting files in the project
-<code>sd_contents</code> directory. This replaces
-<code>sd_config.py</code> of earlier versions.</li>
+<code>sd_contents</code> directory.</li>
 <li><code>sd_datasource.py</code>: data source plugin base class and
 <code>/api/channels</code>, <code>/api/data</code>,
 <code>/api/blob</code> routes.</li>
@@ -411,17 +409,17 @@ still accepted with a deprecation warning:</p>
 <col style="width: 50%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Current</th>
 <th>Old (deprecated)</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>Project file <code>slowdash.yaml</code></td>
 <td><code>SlowdashProject.yaml</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td>Contents directory <code>sd_contents</code></td>
 <td><code>config</code> (used only if <code>sd_contents</code> does not
 exist)</td>
@@ -449,8 +447,7 @@ other responses using its cache.</li>
 <li><code>UserModuleComponent</code> and <code>TaskComponent</code> are
 placed before <code>DataSourceComponent</code>; user modules and tasks
 might create the database that a data source reads.</li>
-<li><code>ContentComponent</code> (formerly
-<code>ConfigComponent</code>) and <code>MiscApiComponent</code> are
+<li><code>ContentComponent</code> and <code>MiscApiComponent</code> are
 placed at the end.</li>
 <li><code>ConsoleComponent</code> is not included. Task standard I/O and
 logging use <code>MeshStdio</code> and <code>MeshLogHandler</code>.</li>
@@ -609,8 +606,7 @@ form.</li>
 <p>When the app is not async, <code>_NoAsync</code> plugin files are
 preferred when available.</p>
 <h2 id="contentcomponent"><code>ContentComponent</code></h2>
-<p><code>sd_content.py</code> (formerly <code>sd_config.py</code> with
-<code>ConfigComponent</code>) manages the files in the project contents
+<p><code>sd_content.py</code> manages the files in the project contents
 directory, <code>project.contents_dir</code> (normally
 <code>PROJECT_DIR/sd_contents</code>). Content files are named
 <code>TYPE-NAME.EXT</code>, such as <code>slowplot-Overview.json</code>,
@@ -726,9 +722,7 @@ optionally use the main event loop only when <code>_run()</code> and
 <code>_loop()</code> are async-compatible.</p>
 <h2 id="taskcomponent"><code>TaskComponent</code></h2>
 <p><code>sd_task.py</code> provides HTTP proxies for Mesh tasks and
-manages locally launched task processes. It replaces the removed
-<code>sd_taskmodule.py</code> rather than continuing its in-process
-thread execution model.</p>
+manages locally launched task processes.</p>
 <p>Main routes:</p>
 <pre class="text"><code>GET  /api/task/catalog
 GET  /api/task/status
@@ -848,7 +842,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb16-1"><a h
 <span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a><span class="at">@task.loop</span>(interval<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> publish_temperature():</span>
 <span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> task.mesh.aio_publish(</span>
-<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>        <span class="st">&#39;data.stream&#39;</span>, DataPacket(temperature, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>)</span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>        DataPacket(temperature, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>).to(<span class="st">&#39;sd.data.stream&#39;</span>)</span>
 <span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>    )</span>
 <span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">&#39;__main__&#39;</span>:</span>
@@ -962,35 +956,59 @@ without changing the core server. These are standalone pages, distinct
 from the HTML forms (<code>html-*.html</code>) in
 <code>sd_contents</code> that are embedded in SlowDash panels.</p>
 <h2 id="webmeshcomponent"><code>WebMeshComponent</code></h2>
-<p><code>sd_webmesh.py</code> bridges Mesh and browser clients. The
-current-data cache role of the removed <code>sd_mesh.py</code> is now
-implemented by <code>DataCache</code> and merge-response classes in this
-file. Browser delivery uses SSE.</p>
+<p><code>sd_webmesh.py</code> bridges Mesh and browser clients.
+<code>DataCache</code> and the merge-response classes in this file
+provide the current-data cache. Browser delivery uses SSE.</p>
 <pre class="text"><code>SSE  /event/webmesh/attach
 POST /api/webmesh/subscribe
 POST /api/webmesh/unsubscribe
 POST /api/webmesh/publish/{topic}
 GET  /api/channels
 GET  /api/data/{*}</code></pre>
-<p>It subscribes to <code>data.&gt;</code>, <code>form.&gt;</code>, task
-life-event/heartbeat/stdout topics, and <code>log.&gt;</code>. It caches
-data and queues matching messages for each subscribed browser client.
-The SSE <code>register</code> event returns a <code>client_id</code>;
-<code>message</code> events contain <code>subscribed_topic</code>,
-<code>headers</code>, and <code>body</code>. Each client queue holds at
-most 10 messages; a full queue causes that client to be detached.</p>
-<p>Browser subscriptions use <code>data.*.&lt;channel&gt;</code>, form
-topics such as <code>form.&lt;form&gt;.&gt;</code>, and the fixed topic
-list in the code. Delivery currently follows the topic normalization in
-<code>_subscribe_mesh()</code>, not a general-purpose wildcard matcher.
-<code>unsubscribe</code> removes all subscriptions for the specified
-client.</p>
+<p>It subscribes to <code>sd.data.&gt;</code>,
+<code>sd.form.&gt;</code>, task life-event/heartbeat/stdout topics, and
+<code>sd.log.&gt;</code>. It caches data and queues matching messages
+for each subscribed SSE client. The SSE <code>register</code> event
+returns a <code>client_id</code>; <code>message</code> events contain
+<code>subscribed_topic</code>, <code>headers</code>, and
+<code>body</code>.</p>
+<p>Browser subscriptions use <code>sd.data.*.&lt;channel&gt;</code>,
+form topics such as <code>sd.form.&lt;form&gt;.&gt;</code>, and the
+fixed topic list in the code. Delivery currently follows the topic
+normalization in <code>_subscribe_mesh()</code>, not a general-purpose
+wildcard matcher.</p>
+<p><code>unsubscribe</code> removes one subscription when the body
+contains <code>topic</code>, or all subscriptions of the client when
+<code>topic</code> is omitted or <code>null</code>. The SSE connection
+stays open in both cases. Messages already queued for the removed topics
+are discarded. Unsubscribing a topic that is not subscribed returns
+<code>ok</code>.</p>
 <p><code>ChannelMergerResponse</code> adds missing streamed channels
 with <code>streaming: True</code>. <code>DataMergerResponse</code> fills
 data only when another response has not provided that channel and the
 cached <code>t</code> is a single number within the requested time
 range. It does not overwrite existing channel data or combine
 time-series arrays.</p>
+<h3 id="sse-clients-and-queues">SSE clients and queues</h3>
+<p>One SSE client is one <code>EventSource</code> connection, not
+necessarily one browser tab. SlowJS normally shares a single connection
+among all tabs through a <code>SharedWorker</code>
+(<code>app/site/slowjs/webmesh-worker.js</code>), because browsers limit
+the number of simultaneous HTTP/1.1 connections to a server (typically
+six) and each SSE stream occupies one of them permanently. The server
+does not distinguish the two cases: the worker is an ordinary client
+whose subscriptions are the union of the topics needed by its tabs.
+Consequently, <code>n_connections</code> and <code>subscribers</code>
+under <code>webmesh</code> in <code>/api/config</code> count
+connections, not tabs.</p>
+<p>Each client has a <code>WebMeshQueue</code>, which also holds the set
+of topics subscribed by the client. Because a shared client can have
+many topics, the queue limit scales with the number of subscriptions:
+<code>max(10, 3 * number_of_topics)</code>. When topics are removed, the
+limit is lowered only after the backlog fits in it, so that
+unsubscribing does not itself cause an overflow. A full queue causes the
+client to be detached, which affects all the tabs sharing the connection
+until the worker reconnects.</p>
 <h3 id="browser-connection-sequence">Browser connection sequence</h3>
 <ol type="1">
 <li>Open <code>/event/webmesh/attach</code> with
@@ -998,22 +1016,29 @@ time-series arrays.</p>
 <li>Read <code>client_id</code> from the JSON in the
 <code>register</code> event.</li>
 <li>POST JSON such as
-<code>{"client_id":"...","topic":"data.*.temperature"}</code> to
+<code>{"client_id":"...","topic":"sd.data.*.temperature"}</code> to
 <code>/api/webmesh/subscribe</code>. This route takes
 <code>client_id</code> from the body.</li>
 <li>Decode each <code>message</code> event and display channel data from
 <code>body</code>. <code>headers.topic</code> is the original topic;
 <code>subscribed_topic</code> is the topic normalized for browser
 subscription matching.</li>
-<li>To remove all subscriptions, POST to
-<code>/api/webmesh/unsubscribe?client_id=...</code>. Disconnecting the
-SSE stream also removes its queue and subscriptions.</li>
+<li>To remove one subscription, POST
+<code>{"client_id":"...","topic":"sd.data.*.temperature"}</code> to
+<code>/api/webmesh/unsubscribe</code>. Omit <code>topic</code> to remove
+all subscriptions. Disconnecting the SSE stream also removes its queue
+and subscriptions.</li>
 </ol>
-<p>The client in <code>app/site/slowjs/control.mjs</code> maps ordinary
-channels to <code>data.*.&lt;channel&gt;</code> and treats names
-starting with <code>@mesh:</code> as topics after removing that prefix.
-On errors it recreates the connection and resubmits subscriptions after
-registering the new <code>client_id</code>.</p>
+<p>In SlowJS, <code>StreamingReceiver</code> in
+<code>app/site/slowjs/control.mjs</code> maps ordinary channels to
+<code>sd.data.*.&lt;channel&gt;</code> and treats names starting with
+<code>@mesh:</code> as topics after removing that prefix. The sequence
+above is then performed by <code>webmesh-worker.js</code> on behalf of
+all tabs, or by <code>StreamingReceiver</code> itself when
+<code>SharedWorker</code> is not available. On errors, either one
+recreates the connection and resubmits subscriptions after registering
+the new <code>client_id</code>. See the frontend source structure
+document for details.</p>
 <p>Neither attaching an SSE connection nor subscribing replays cached
 values. Use <code>/api/data</code> or registry reads for initial state.
 WebMesh queues deliver live messages; they are not persistent storage
@@ -1056,7 +1081,7 @@ names at these boundaries. A scalar publication looks like this (with an
 illustrative timestamp):</p>
 <div class="sourceCode" id="cb22"><pre
 class="sourceCode json"><code class="sourceCode json"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
-<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;headers&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;topic&quot;</span><span class="fu">:</span> <span class="st">&quot;data.stream.temperature&quot;</span><span class="fu">},</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;headers&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;topic&quot;</span><span class="fu">:</span> <span class="st">&quot;sd.data.stream.temperature&quot;</span><span class="fu">},</span></span>
 <span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;data&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;temperature&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;t&quot;</span><span class="fu">:</span> <span class="fl">1780000000.0</span><span class="fu">,</span> <span class="dt">&quot;x&quot;</span><span class="fu">:</span> <span class="fl">12.3</span><span class="fu">}}</span></span>
 <span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
 <p>An omitted <code>action</code> means publish.
@@ -1095,11 +1120,11 @@ Subtree writes do not implement CAS.</li>
 under <code>pubsub.&lt;topic&gt;</code>, excluding topics starting with
 <code>sd.rpc</code>. This registry is separate from WebMesh’s channel
 cache.</li>
-<li>Treats <code>pubsub.form.</code> and subtrees loaded from
-<code>registry-*.json</code> in the working directory as persistent,
-saving them when values are set. It does not persist every key.</li>
-<li>Keeps <code>log.&gt;</code> records in memory and returns them as a
-table through <code>/api/log</code>. Data channel names beginning with
+<li>Treats <code>pubsub.sd.form.</code> and subtrees loaded from
+<code>sd_management/registry-*.json</code> as persistent, saving them
+when values are set. It does not persist every key.</li>
+<li>Keeps <code>sd.log.&gt;</code> records in memory and returns them as
+a table through <code>/api/log</code>. Data channel names beginning with
 <code>@registry:</code> expose registry values through
 <code>/api/data</code>.</li>
 </ul>
@@ -1112,7 +1137,7 @@ table through <code>/api/log</code>. Data channel names beginning with
 <col style="width: 25%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Location</th>
 <th>Contents</th>
 <th>Read path</th>
@@ -1120,26 +1145,26 @@ table through <code>/api/log</code>. Data channel names beginning with
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>WebMesh <code>DataCache</code></td>
 <td>Latest streamed channel records and types</td>
 <td><code>/api/channels</code> and <code>/api/data</code> fallback</td>
 <td>Server process memory</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Mesh <code>Registry</code></td>
 <td>Shared keys and latest pub/sub bodies</td>
 <td>Registry RPC, <code>/api/registry/*</code>,
 <code>@registry:</code></td>
 <td>Mainly memory; selected subtrees saved as JSON</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Exported task nodes</td>
 <td>Current values managed by a task</td>
 <td>Node RPC and <code>TaskComponent</code> data API</td>
 <td>Depends on task/device</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>slowpy.store</code> / data sources</td>
 <td>Stored time series and objects</td>
 <td>Data-source <code>/api/data</code></td>
@@ -1152,7 +1177,7 @@ explicitly call a writer such as <code>DataStore.append()</code>.
 Publishing to Mesh alone does not store data in a database.</p>
 <p>Registry examples:</p>
 <ul>
-<li><code>mesh.registry.aio_get('pubsub.form.settings.&gt;')</code>:
+<li><code>mesh.registry.aio_get('pubsub.sd.form.settings.&gt;')</code>:
 retrieve the latest messages for the settings form as a subtree.</li>
 <li><code>mesh.registry.aio_get('state.run', with_meta=True)</code>:
 retrieve <code>key</code>, <code>value</code>, <code>revision</code>,
@@ -1237,23 +1262,23 @@ order.</p>
 <h1 id="publish-and-current-data-flow">Publish and Current-Data
 Flow</h1>
 <pre class="text"><code>Tasklet / Mesh producer
-    |  Mesh.aio_publish(&#39;data.stream&#39;, DataPacket(..., tag=&#39;channel&#39;))
+    |  Mesh.aio_publish(DataPacket(..., tag=&#39;channel&#39;).to(&#39;sd.data.stream&#39;))
     v
-Mesh transport / broker: data.stream.channel
+Mesh transport / broker: sd.data.stream.channel
     |
     +-- WebMeshComponent -&gt; DataCache
     |                    -&gt; attached browser clients (SSE)
     |
-    +-- MeshRegistryComponent -&gt; pubsub.data.stream.channel</code></pre>
+    +-- MeshRegistryComponent -&gt; pubsub.sd.data.stream.channel</code></pre>
 <p>HTTP clients can publish a JSON body through
 <code>POST /api/webmesh/publish/{topic}</code>. The
 <code>publish &lt;topic&gt;(...)</code> form of
 <code>POST /api/control</code> also maps to pub/sub. Form updates use
 <code>FormPacket</code> and
-<code>form.&lt;form&gt;.&lt;element&gt;</code>; the registry retains
-their latest values under <code>pubsub.form</code>.</p>
+<code>sd.form.&lt;form&gt;.&lt;element&gt;</code>; the registry retains
+their latest values under <code>pubsub.sd.form</code>.</p>
 <p><code>ControlSystem.aio_publish()</code> and <code>stream()</code>
-also send <code>data.stream.&lt;name&gt;</code> through the bound
+also send <code>sd.data.stream.&lt;name&gt;</code> through the bound
 <code>Tasklet</code>’s Mesh. Streamed data and exported control nodes
 accessed through RPC are separate paths.</p>
 <h1 id="control-flow">Control Flow</h1>
@@ -1271,12 +1296,12 @@ TaskComponent.execute_command() -&gt; MeshRequest
                                   -&gt; exported function in task process
                                   -&gt; sd.rpc_reply.&lt;caller_mesh_id&gt;
                                   -&gt; HTTP reply</code></pre>
-<p><code>MeshRequest</code> parses command names and parameters. The old
-<code>await</code>, <code>reentrant</code>, <code>async</code>, and
-<code>parallel</code> prefixes are stripped with an obsolete-modifier
-warning for compatibility; they no longer select an execution mode. The
-RPC receiver calls the exported function and awaits a coroutine result.
-Replies contain <code>status</code>, <code>message</code>, and
+<p><code>MeshRequest</code> parses command names and parameters. The
+prefixes <code>await</code>, <code>reentrant</code>, <code>async</code>,
+and <code>parallel</code> are accepted for compatibility, but are
+stripped with a warning and do not affect execution. The RPC receiver
+calls the exported function and awaits a coroutine result. Replies
+contain <code>status</code>, <code>message</code>, and
 <code>return_value</code> and are matched to calls using correlation
 IDs.</p>
 <p>Control nodes are accessed with
@@ -1294,15 +1319,33 @@ model</h3>
 keeps a reply queue for each correlation ID;
 <code>aio_call_many()</code> waits for the requested reply count or a
 timeout. <code>TaskProxy</code> function calls request one reply with a
-five-second timeout. <code>aio_call()</code> checks the reply status and
-returns <code>return_value</code>, whereas <code>aio_call_many()</code>
+five-second timeout. <code>aio_call()</code> returns
+<code>return_value</code> if the reply status is <code>ok</code> or
+<code>accepted</code> (<code>None</code> for <code>accepted</code>) and
+raises an exception otherwise, whereas <code>aio_call_many()</code>
 returns reply records for the caller to inspect.</p>
-<p>A Mesh instance’s RPC receive loop waits for a function to finish
-before handling the next request. Using <code>async def</code> does not
-make that receive loop run multiple RPCs concurrently. Synchronous
-functions execute directly on the event loop and are not automatically
-moved to worker threads. Keep RPC handlers short, for example by putting
-ongoing work in Tasklet loops.</p>
+<p>A Mesh instance handles RPC requests one at a time in its receive
+loop. Coroutine functions run on the event loop, and synchronous
+functions run in a worker thread through
+<code>asyncio.to_thread()</code>, so blocking in a synchronous function
+does not stop the event loop. The <code>concurrency</code> option of
+<code>export</code> determines whether the receive loop waits for the
+function:</p>
+<ul>
+<li><code>sync</code> (default): waits for completion and replies with
+the return value. The next request is not handled until then, even if
+the function is <code>async</code> or runs in a worker thread.</li>
+<li><code>single</code>: starts the function in the background and
+immediately replies with the status <code>accepted</code>. While it is
+running, further calls to the same function are not executed and get the
+status <code>notice</code>.</li>
+<li><code>parallel</code>: same as <code>single</code>, but the function
+can run multiple times concurrently, up to 100. Calls beyond this limit
+get the status <code>error</code>.</li>
+</ul>
+<p>The return value of a background function is not sent to the caller;
+its completion or error is only logged. Use <code>single</code> or
+<code>parallel</code>, or a Tasklet loop, for long-running work.</p>
 <p>A caller-side timeout does not mean the remote function was never
 executed or was cancelled. Retrying an operation that changes state must
 account for possible duplicate execution.</p>
@@ -1338,10 +1381,12 @@ control nodes and the shared registry.</li>
 </ul>
 <p><code>DataPacket</code> converts scalar values, data elements, field
 dictionaries, and <code>TimeSeries</code> into Mesh bodies and appends
-<code>tag</code> to the topic when present. <code>FormPacket</code>
-generates <code>form.&lt;form&gt;.&lt;element&gt;</code> with a body
-containing <code>form</code>, <code>element</code>, and
-<code>value</code>.</p>
+<code>tag</code> to the topic when present. The topic prefix is
+<code>sd.data.store</code> by default and can be selected with
+<code>to()</code>, for example <code>to('sd.data.stream')</code>.
+<code>FormPacket</code> generates
+<code>sd.form.&lt;form&gt;.&lt;element&gt;</code> with a body containing
+<code>form</code>, <code>element</code>, and <code>value</code>.</p>
 <div class="sourceCode" id="cb31"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
 <span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.mesh <span class="im">import</span> Mesh, DataPacket</span>
@@ -1350,7 +1395,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb31-1"><a h
 <span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>    mesh <span class="op">=</span> Mesh(<span class="st">&#39;slowmq://localhost:18881&#39;</span>, name<span class="op">=</span><span class="st">&#39;producer&#39;</span>)</span>
 <span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> mesh.aio_start()</span>
 <span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
-<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_publish(<span class="st">&#39;data.stream&#39;</span>, DataPacket(<span class="fl">12.3</span>, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>))</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_publish(DataPacket(<span class="fl">12.3</span>, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>).to(<span class="st">&#39;sd.data.stream&#39;</span>))</span>
 <span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">finally</span>:</span>
 <span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_close()</span>
 <span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a></span>
@@ -1373,7 +1418,7 @@ can continue running.</p>
 <code>sd.task.stdin.&lt;mesh_id&gt;</code> and
 <code>sd.task.stdout.&lt;mesh_id&gt;</code> (stderr shares the stdout
 topic by default). <code>MeshLogHandler</code> publishes Python logs
-under <code>log.&gt;</code>. <code>Tasklet.dash</code> separately
+under <code>sd.log.&gt;</code>. <code>Tasklet.dash</code> separately
 provides reads from SlowDash’s HTTP API.</p>
 <h3 id="tasklet-callbacks-and-execution-boundaries">Tasklet callbacks
 and execution boundaries</h3>
@@ -1390,39 +1435,39 @@ specifications and heartbeats.</p>
 <col style="width: 50%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Decorator</th>
 <th>Runtime behavior</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>@tasklet.initialize()</code></td>
 <td>Runs during initialization; a callback accepting an argument
 receives the task parameter dictionary.</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>@tasklet.finalize()</code></td>
 <td>Runs during orderly shutdown, after running task callbacks are
 cancelled.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>@tasklet.once(delay=0)</code></td>
 <td>Runs once after initialization and the specified delay.</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>@tasklet.loop(interval=1, ticks=None)</code></td>
 <td>Repeatedly runs a callback; an integer <code>ticks</code> supplies a
 periodic boolean argument, while a dictionary supplies named flags such
 as <code>tick.store</code>.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>@tasklet.schedule("08:00", use_utc=False)</code></td>
 <td>Runs on matching clock times; supports comma-separated
 <code>HH:MM</code> entries and <code>*</code> fields, using local time
 unless UTC is selected.</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>@tasklet.content("html-status.html")</code></td>
 <td>Registers an on-demand content generator, fetched through the task’s
 <code>_sd_get_content</code> RPC; it is not a periodic callback.</td>
@@ -1535,12 +1580,11 @@ command.</li>
 class="sourceCode python"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>Vout.<span class="bu">set</span>(<span class="dv">10</span>)        <span class="co"># sends SCPI &quot;VOLT 10;*OPC?&quot;</span></span>
 <span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>value <span class="op">=</span> V.get()     <span class="co"># sends SCPI &quot;MEAS:VOLT:DC?&quot; and returns the reply</span></span></code></pre></div>
 <p><code>ControlNode</code> does not define operators or type
-conversions that implicitly call <code>get()</code> / <code>set()</code>
-(earlier versions had shortcuts such as <code>node &lt;= value</code>
-and <code>float(node)</code>); always call <code>get()</code> /
-<code>set()</code> explicitly. Comparison (<code>==</code>,
-<code>!=</code>) and truth-value testing (<code>if node:</code>)
-therefore apply to the node object, not to its value.</p>
+conversions that implicitly call <code>get()</code> /
+<code>set()</code>; always call <code>get()</code> / <code>set()</code>
+explicitly. Comparison (<code>==</code>, <code>!=</code>) and
+truth-value testing (<code>if node:</code>) therefore apply to the node
+object, not to its value.</p>
 <p>The asynchronous equivalents are
 <code>await node.aio_set(value)</code> and
 <code>value = await node.aio_get()</code>, available on every node
@@ -1731,7 +1775,7 @@ separate communication path.</p>
 <h3 id="current-data">Current data</h3>
 <pre class="text"><code>Mesh.aio_publish() / POST /api/webmesh/publish/{topic}
   -&gt; Mesh transport / broker
-  -&gt; WebMesh cache and browser SSE
+  -&gt; WebMesh cache and browser SSE (one connection shared by tabs)
   -&gt; registry pubsub cache</code></pre>
 <h3 id="plugin-loading">Plugin loading</h3>
 <pre class="text"><code>project config

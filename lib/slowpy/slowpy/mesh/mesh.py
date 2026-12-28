@@ -337,7 +337,8 @@ class Mesh:
         
         if len(reply) != 1:
             raise Exception(f'Mesh: RPC error: {name}: no reply')
-        if reply[0].get('status').lower() != 'ok':
+        # "accepted": started in background (concurrency = single or parallel); return_value is None
+        if reply[0].get('status').lower() not in ['ok', 'accepted']:
             raise Exception(f'Mesh: RPC remote error: {name}: {reply[0].get("message")}')
         
         return reply[0].get('return_value')

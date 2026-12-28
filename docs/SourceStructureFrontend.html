@@ -10,9 +10,8 @@
       div.column{display: inline-block; vertical-align: top; width: 50%;}
   </style>
   <style type="text/css">
-html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span { line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -118,8 +117,8 @@ id="toc-ownership-and-references">Ownership and references</a></li>
 sequence</a></li>
 <li><a href="#update-loop-sequence"
 id="toc-update-loop-sequence">Update-loop sequence</a></li>
-<li><a href="#streaming-and-emit-sequence"
-id="toc-streaming-and-emit-sequence">Streaming and emit
+<li><a href="#streaming-and-publish-sequence"
+id="toc-streaming-and-publish-sequence">Streaming and publish
 sequence</a></li>
 </ul></li>
 <li><a href="#built-in-panel-modules-1"
@@ -214,7 +213,11 @@ point.</li>
 loading, data list setup, upload/save dialogs.</li>
 <li><code>control.mjs</code>: <code>DataRequest</code>,
 <code>Controller</code>, <code>Scheduler</code>, update loop, API
-fetching, websocket streaming.</li>
+fetching, SSE streaming (<code>StreamingReceiver</code>).</li>
+<li><code>webmesh-worker.js</code>: <code>SharedWorker</code> that
+shares one SSE connection among all tabs. It is loaded by
+<code>control.mjs</code> as a classic worker script, not imported as a
+module.</li>
 <li><code>layout.mjs</code>: panel grid layout, panel creation, panel
 configuration, redraw.</li>
 <li><code>frame.mjs</code>: page frame widgets, time range controls,
@@ -303,8 +306,8 @@ POST /api/content/file/{filename}</code></pre>
 <p><code>slowcruise.html</code> loads the <code>autocruise</code>
 submodule:</p>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode html"><code class="sourceCode html"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">script</span><span class="ot"> type=</span><span class="st">&quot;text/javascript&quot;</span><span class="ot"> src</span><span class="op">=</span><span class="st">&quot;slowjs/autocruise/autocruise.js&quot;</span><span class="dt">&gt;&lt;/</span><span class="kw">script</span><span class="dt">&gt;</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">body</span><span class="ot"> autocruise-configbase</span><span class="op">=</span><span class="st">&quot;api/content/item/&quot;</span><span class="ot"> autocruise-interval</span><span class="op">=</span><span class="st">&quot;10&quot;</span><span class="dt">&gt;</span></span></code></pre></div>
+class="sourceCode html"><code class="sourceCode html"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">script</span><span class="ot"> type=</span><span class="st">&quot;text/javascript&quot;</span> <span class="er">src</span><span class="ot">=</span><span class="st">&quot;slowjs/autocruise/autocruise.js&quot;</span><span class="dt">&gt;&lt;/</span><span class="kw">script</span><span class="dt">&gt;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">body</span> <span class="er">autocruise-configbase</span><span class="ot">=</span><span class="st">&quot;api/content/item/&quot;</span> <span class="er">autocruise-interval</span><span class="ot">=</span><span class="st">&quot;10&quot;</span><span class="dt">&gt;</span></span></code></pre></div>
 <p>It uses <code>autocruise.js</code> to rotate through multiple
 dashboard/config pages.</p>
 <h1 id="main-dashboard-runtime-flow">Main Dashboard Runtime Flow</h1>
@@ -452,8 +455,9 @@ need.</li>
 <li>Fetch data from <code>api/data/...</code>.</li>
 <li>Merge received data into <code>currentData</code>.</li>
 <li>Ask the <code>Layout</code> to draw panels.</li>
-<li>Emit messages to <code>/api/emit/{topic}</code>.</li>
-<li>Maintain websocket streaming for <code>current_data</code>.</li>
+<li>Publish messages to <code>/api/webmesh/publish/{topic}</code>.</li>
+<li>Subscribe to the streaming data needed by panels, through
+<code>StreamingReceiver</code>.</li>
 </ul>
 <p>Data update flow:</p>
 <pre class="text"><code>Scheduler.update()
@@ -484,46 +488,117 @@ id), plus a <code>__meta</code> entry that describes the packet:</p>
     ...
     __meta: {
         range: { from, to },
-        isPartial,        // true while a multi-query update is still in progress
-        isCurrent,        // true for websocket-pushed current data
-        currentDataTime,  // timestamp of the pushed current data
+        isStreaming,      // true for data pushed through streaming
     }
 }</code></pre>
 <p><code>DataRequest.queryList()</code> skips request ids already
 present in <code>currentData</code>, so an unchanged time range reuses
-previously loaded data instead of refetching it. A multi-query update
-sets <code>isPartial</code> while queries remain, and the view is
-redrawn once when the last query completes.</p>
-<p>Emit flow:</p>
+previously loaded data instead of refetching it. In a multi-query
+update, the view is redrawn once when the last query completes. Streamed
+data is not merged into <code>currentData</code>; it is passed to
+<code>view.draw()</code> as a separate packet with
+<code>isStreaming: true</code>.</p>
+<p>Publish flow:</p>
 <pre class="text"><code>Panel or view callback
     |
     v
-Controller.emit(topic, doc)
-    |
-    +-- if websocket is open and topic == current_data:
-    |       socket.send(message)
-    |
-    +-- otherwise:
-            POST ./api/emit/{topic}</code></pre>
-<h3 id="websocket-streaming">WebSocket streaming</h3>
-<p><code>Controller</code> attempts to attach to:</p>
-<pre class="text"><code>ws://.../ws/attach/current_data
-wss://.../ws/attach/current_data</code></pre>
-<p>The URL is derived from the current page URL. When websocket setup
-fails, data streaming is disabled and the dashboard continues to use
-HTTP polling.</p>
-<p>Incoming websocket messages are parsed as current data and pushed to
-the active view:</p>
-<pre class="text"><code>WebSocket message
+Controller.publish(topic, doc)
     |
     v
-parse JSON
-    |
-    v
-merge/update current data
-    |
-    v
-view.draw(data)</code></pre>
+POST ./api/webmesh/publish/{topic}</code></pre>
+<h3 id="streaming-streamingreceiver-and-webmesh-worker.js">Streaming
+(<code>StreamingReceiver</code> and <code>webmesh-worker.js</code>)</h3>
+<p>Streaming uses Server-Sent Events (SSE) from the server’s
+<code>WebMeshComponent</code>. An SSE stream permanently occupies one
+HTTP connection, and browsers limit the number of simultaneous HTTP/1.1
+connections to a server (typically six) across all tabs. With one stream
+per tab, six tabs would use up all the connections when the SlowDash
+server is accessed directly without an HTTP/2 reverse proxy. To avoid
+this, all tabs share one stream held by a <code>SharedWorker</code>:</p>
+<pre class="text"><code>tab 1: Controller -&gt; StreamingReceiver --+
+                                         |  MessagePort
+tab 2: Controller -&gt; StreamingReceiver --+--&gt; webmesh-worker.js ==(one SSE)==&gt; server
+                                         |
+tab 3: Controller -&gt; StreamingReceiver --+</code></pre>
+<h4 id="streamingreceiver"><code>StreamingReceiver</code></h4>
+<p><code>Controller.configure()</code> creates one
+<code>StreamingReceiver</code> per page, and passes it the channels
+collected by <code>DataRequest.streamingChannelList()</code>. On
+reconfiguration, it calls <code>unsubscribe()</code> and then
+<code>subscribe()</code> with the new list.</p>
+<ul>
+<li>Ordinary channels are converted to the topic
+<code>sd.data.*.&lt;channel&gt;</code>. For names starting with
+<code>@mesh:</code>, the rest of the name is used as the topic.</li>
+<li>Received messages are parsed here, not in the worker.
+<code>sd.data.</code> messages are passed on as they are; the body of
+other topics is passed as the channel
+<code>@mesh:&lt;topic&gt;</code>.</li>
+<li><code>Controller</code> draws streamed data only when the end of the
+displayed time range is the current time (<code>range.to</code> is
+0).</li>
+</ul>
+<p>If <code>SharedWorker</code> is not available (e.g., Chrome on
+Android), if <code>control.mjs</code> is loaded from a different origin,
+or if the worker fails, <code>StreamingReceiver</code> opens its own
+<code>EventSource</code> and makes the subscription requests itself. In
+this case, the limit on the number of tabs still applies. If no
+connection is established within 10 seconds, a warning that mentions
+this limit is written to the console. HTTP polling continues regardless
+of the streaming state.</p>
+<h4 id="messages-between-tabs-and-the-worker">Messages between tabs and
+the worker</h4>
+<pre class="text"><code>tab -&gt; worker
+    [topic, ...]     add topics to this tab
+    &#39;clear&#39;          remove all topics of this tab
+    &#39;close&#39;          this tab is closing
+
+worker -&gt; tab
+    {type: &#39;connected&#39;}             SSE registered
+    {type: &#39;disconnected&#39;}          SSE lost (the worker will reconnect)
+    {type: &#39;timeout&#39;}               SSE setup failed, or not registered within 10 s
+    {type: &#39;message&#39;, data}         SSE message, in the original JSON text
+    {type: &#39;log&#39;, level, args}      log message to be printed in the console of the tab</code></pre>
+<p><code>connected</code> and <code>disconnected</code> drive the server
+connection indicator in <code>SlowDash</code>. The console of a
+<code>SharedWorker</code> is not visible in the normal developer tools
+of a tab, so the worker sends its log messages to the tabs, where they
+are printed with the <code>[WebMeshWorker]</code> prefix.</p>
+<p>A tab sends <code>close</code> on <code>pagehide</code>. If the page
+is restored from the back/forward cache, it connects to the worker again
+on <code>pageshow</code> and resubscribes.</p>
+<h4 id="subscription-handling-in-the-worker">Subscription handling in
+the worker</h4>
+<p>The worker keeps the set of topics for each tab, and forwards a
+message only to the tabs that requested its
+<code>subscribed_topic</code>. The union of these sets is the desired
+state of the server-side subscriptions. <code>reconcile()</code> brings
+the server to that state, sending one request at a time so that a topic
+removed by one tab and added by another at the same time ends up in the
+correct state.</p>
+<ul>
+<li>Additions are sent immediately. Removals are delayed by 500 ms,
+because a tab being reconfigured sends <code>clear</code> followed by
+its new topics.</li>
+<li>Failed requests are retried after 5 seconds. Topics rejected by the
+server are not retried on the same connection unless they are dropped
+and requested again.</li>
+<li>After an SSE error, the worker reconnects in 1.5 seconds. The new
+connection has a new <code>client_id</code>, and all the requested
+topics are subscribed again.</li>
+<li>When the last tab closes, the worker closes the SSE connection,
+which removes all the subscriptions on the server.</li>
+</ul>
+<h4 id="scope-of-sharing">Scope of sharing</h4>
+<p>A <code>SharedWorker</code> is shared by pages of the same origin and
+browser profile that use the same script URL. The worker derives the
+server URL from its own script URL, so SlowDash installations under
+different base paths use separate workers, as do pages using
+<code>/userhtml/slowjs</code>. The script URL also includes the server
+start time (<code>server_timestamp</code> in <code>/api/config</code>).
+Pages loaded after a server restart therefore start a new worker, while
+pages that have not been reloaded keep the old one with its own SSE
+connection.</p>
 <h3 id="scheduler"><code>Scheduler</code></h3>
 <p><code>Scheduler</code> controls periodic updates, pending update
 requests, reset timing, suspend behavior, and status/progress
@@ -625,7 +700,7 @@ helper (it is not instantiated).</p>
 <pre class="mermaid">
 flowchart TD
     HTML["HTML entry page"]
-    API[("SlowDash server: ./api, /ws")]
+    API[("SlowDash server: ./api, ./event")]
 
     HTML -->|new| SD["SlowDash"]
     HTML -->|new| FR["Frame"]
@@ -639,7 +714,9 @@ flowchart TD
     PF -->|"GET ./api/config, content, theme"| API
 
     CO -->|"view"| LO
-    CO -->|"fetch api/data, websocket"| API
+    CO -->|"fetch api/data (QueryReceiver)"| API
+    CO -->|"StreamingReceiver"| WW["webmesh-worker.js (SharedWorker, one for all tabs)"]
+    WW -->|"SSE, subscribe / unsubscribe"| API
     LO -->|"PanelPluginLoader.load()"| PP["PanelPluginLoader"]
     LO -->|"creates and owns"| PA["Panel (one per config entry)"]
 </pre>
@@ -701,33 +778,37 @@ sequenceDiagram
     LO->>PA: draw(currentData, displayTimeRange)
     SC-->>FR: setStatus() / setProgress() (via SlowDash callbacks)
 </pre>
-<h2 id="streaming-and-emit-sequence">Streaming and emit sequence</h2>
-<p>Current-data updates can also arrive over the websocket, bypassing
-the scheduler. Panel callbacks send control or current-data messages
-back through the <code>Controller</code>.</p>
+<h2 id="streaming-and-publish-sequence">Streaming and publish
+sequence</h2>
+<p>Current-data updates can also arrive over SSE, bypassing the
+scheduler. Panel callbacks publish messages, such as form input changes,
+through the <code>Controller</code>. The diagram shows the normal case
+using the <code>SharedWorker</code>.</p>
 <pre class="mermaid">
 sequenceDiagram
     participant API as server
-    participant CO as Controller
+    participant WW as webmesh-worker.js
+    participant CO as Controller (StreamingReceiver)
     participant LO as Layout
     participant PA as Panel
 
-    API-->>CO: ws message (current_data)
-    CO->>CO: parse JSON, set __meta.isCurrent
-    CO->>LO: draw(data)
-    LO->>PA: draw(data, displayTimeRange)
+    CO->>WW: connect, postMessage([topics])
+    WW->>API: EventSource ./event/webmesh/attach (first tab only)
+    API-->>WW: register (client_id)
+    WW-->>CO: connected
+    WW->>API: POST ./api/webmesh/subscribe (topics not yet subscribed)
 
-    PA->>CO: callbacks.emit(topic, message)
-    alt websocket open and topic == current_data
-        CO->>API: socket.send(message)
-    else
-        CO->>API: POST ./api/emit/{topic}
-        CO->>SC2: callbacks.forceUpdate()
-    end
+    API-->>WW: message (subscribed_topic, headers, body)
+    WW-->>CO: message (only to tabs requesting the topic)
+    CO->>CO: parse JSON, set __meta.isStreaming
+    CO->>LO: draw(dataPacket)
+    LO->>PA: draw(dataPacket, displayTimeRange)
+
+    PA->>CO: callbacks.publish(topic, message)
+    CO->>API: POST ./api/webmesh/publish/{topic}
 </pre>
-<p>Here <code>SC2</code> is the same <code>Scheduler</code> shown
-earlier; <code>forceUpdate()</code> requests an immediate refresh after
-an emit.</p>
+<p>Publishing uses an ordinary HTTP request from the page and does not
+go through the worker.</p>
 <h1 id="built-in-panel-modules-1">Built-In Panel Modules</h1>
 <h3 id="plot-panels">Plot panels</h3>
 <p><code>panel-plot.mjs</code> exports:</p>
@@ -1021,7 +1102,7 @@ rotates through a list of pages, usually dashboard pages.</p>
 </ul>
 <p>SlowDash configures it with:</p>
 <div class="sourceCode" id="cb41"><pre
-class="sourceCode html"><code class="sourceCode html"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">body</span><span class="ot"> autocruise-configbase</span><span class="op">=</span><span class="st">&quot;api/content/item/&quot;</span><span class="ot"> autocruise-interval</span><span class="op">=</span><span class="st">&quot;10&quot;</span><span class="dt">&gt;</span></span></code></pre></div>
+class="sourceCode html"><code class="sourceCode html"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">body</span> <span class="er">autocruise-configbase</span><span class="ot">=</span><span class="st">&quot;api/content/item/&quot;</span> <span class="er">autocruise-interval</span><span class="ot">=</span><span class="st">&quot;10&quot;</span><span class="dt">&gt;</span></span></code></pre></div>
 <p>This lets users open a cruise page such as:</p>
 <pre class="text"><code>slowcruise.html?config=slowcruise-example.json</code></pre>
 <p>and have <code>autocruise.js</code> fetch:</p>
@@ -1070,12 +1151,16 @@ POST ./api/control/task/{taskname}</code></pre>
 <h3 id="console">Console</h3>
 <pre class="text"><code>GET  api/console?since={revision}
 POST ./api/console/</code></pre>
-<h3 id="current-data-streaming-and-emit">Current-data streaming and
-emit</h3>
-<pre class="text"><code>WebSocket /ws/attach/current_data
-POST      ./api/emit/{topic}</code></pre>
-<p>The dashboard prefers websocket streaming when available, but falls
-back to HTTP data polling.</p>
+<h3 id="current-data-streaming-and-publish">Current-data streaming and
+publish</h3>
+<pre class="text"><code>SSE   ./event/webmesh/attach
+POST  ./api/webmesh/subscribe
+POST  ./api/webmesh/unsubscribe
+POST  ./api/webmesh/publish/{topic}</code></pre>
+<p>The first three are normally called by <code>webmesh-worker.js</code>
+on behalf of all tabs. The dashboard uses streaming in addition to HTTP
+data polling, and continues with polling alone when streaming is not
+available.</p>
 <h1 id="data-flow-into-panels">Data Flow into Panels</h1>
 <p>The panel data flow is intentionally pull-based for historical data
 and optionally push-assisted for current data.</p>
@@ -1096,19 +1181,19 @@ Layout.draw(currentData)
     v
 Panel.draw(currentData)</code></pre>
 <p>For current-data streaming:</p>
-<pre class="text"><code>server emits current_data
+<pre class="text"><code>Mesh message arrives at the server
     |
     v
-WebSocket /ws/attach/current_data
+SSE /event/webmesh/attach
     |
     v
-Controller receives message
+webmesh-worker.js (forwards to the tabs requesting the topic)
     |
     v
-currentData update
+StreamingReceiver -&gt; Controller
     |
     v
-Layout.draw(...)</code></pre>
+Layout.draw(dataPacket)</code></pre>
 <p>Panels are responsible for interpreting their configured channels and
 data types.</p>
 <h1 id="configuration-flow-into-panels">Configuration Flow into
@@ -1135,8 +1220,8 @@ one panel config per panel instance</code></pre>
 <ul>
 <li>its own config entry;</li>
 <li>inherited layout/style information through options;</li>
-<li>callbacks for reconfigure, force update, suspend, popout, emit, and
-display range changes.</li>
+<li>callbacks for reconfigure, force update, suspend, popout, publish,
+and display range changes.</li>
 </ul>
 <h1 id="extension-points">Extension Points</h1>
 <h3 id="adding-a-new-html-entry-page">Adding a new HTML entry page</h3>
@@ -1182,11 +1267,13 @@ draw(dataPacket, displayTimeRange)</code></pre>
 <h3 id="user-interaction">User interaction</h3>
 <pre class="text"><code>panel UI
   -&gt; callback to Layout/Controller
-  -&gt; reconfigure, force update, popout, emit, or control API</code></pre>
+  -&gt; reconfigure, force update, popout, publish, or control API</code></pre>
 <h3 id="streaming">Streaming</h3>
 <pre class="text"><code>Controller
-  -&gt; WebSocket /ws/attach/current_data
-  -&gt; receive current_data
+  -&gt; StreamingReceiver
+  -&gt; webmesh-worker.js (shared by tabs)
+  -&gt; SSE /event/webmesh/attach
+  -&gt; receive messages of the requested topics
   -&gt; redraw panels</code></pre>
 <h3 id="autocruise">Autocruise</h3>
 <pre class="text"><code>slowcruise.html
@@ -1199,7 +1286,12 @@ draw(dataPacket, displayTimeRange)</code></pre>
 <li><code>slowdash.mjs</code> is the best starting point for
 understanding normal dashboard startup.</li>
 <li><code>control.mjs</code> is the best starting point for API polling,
-websocket streaming, and scheduler behavior.</li>
+SSE streaming, and scheduler behavior. Read
+<code>webmesh-worker.js</code> together with it for streaming.</li>
+<li>To debug <code>webmesh-worker.js</code> itself, use the browser’s
+worker inspector (<code>chrome://inspect/#workers</code> in Chrome,
+<code>about:debugging</code> in Firefox). Reloading one tab does not
+restart the worker while other tabs are using it.</li>
 <li><code>layout.mjs</code> and <code>panel.mjs</code> define the panel
 lifecycle.</li>
 <li><code>panel-plugin-loader.mjs</code> defines which panel modules are

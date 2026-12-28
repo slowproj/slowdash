@@ -10,9 +10,8 @@
       div.column{display: inline-block; vertical-align: top; width: 50%;}
   </style>
   <style type="text/css">
-html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span { line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -225,8 +224,7 @@ API のヘルパー．</li>
 <li><code>sd_content.py</code>: <code>/api/content/*</code>
 の各ルート．コンテンツアイテムの一覧と読み込み（Python
 による動的生成を含む），およびプロジェクトの <code>sd_contents</code>
-ディレクトリ内のファイルの一覧・読み出し・アップロード・削除．以前のバージョンの
-<code>sd_config.py</code> を置き換えたもの．</li>
+ディレクトリ内のファイルの一覧・読み出し・アップロード・削除．</li>
 <li><code>sd_datasource.py</code>:
 データソースプラグインの基底クラスと，<code>/api/channels</code>，<code>/api/data</code>，<code>/api/blob</code>
 の各ルート．</li>
@@ -398,17 +396,17 @@ Slowlette ルーターに組み込む．</li>
 <col style="width: 50%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>現在</th>
 <th>旧名（非推奨）</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>プロジェクトファイル <code>slowdash.yaml</code></td>
 <td><code>SlowdashProject.yaml</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td>コンテンツディレクトリ <code>sd_contents</code></td>
 <td><code>config</code>（<code>sd_contents</code>
 が存在しない場合のみ使用）</td>
@@ -436,8 +434,7 @@ MiscApiComponent</code></pre>
 <li><code>UserModuleComponent</code> と <code>TaskComponent</code> は
 <code>DataSourceComponent</code>
 より前に置かれます．ユーザーモジュールやタスクが，データソースが読むデータベースを作成する場合があるためです．</li>
-<li><code>ContentComponent</code>（以前の
-<code>ConfigComponent</code>）と <code>MiscApiComponent</code>
+<li><code>ContentComponent</code> と <code>MiscApiComponent</code>
 は最後に置かれます．</li>
 <li><code>ConsoleComponent</code>
 は組み込まれません．タスクの標準入出力とログには <code>MeshStdio</code>
@@ -600,8 +597,7 @@ id="組み込みサーバーコンポーネント">組み込みサーバーコ�
 <p>アプリが非同期でない場合は，利用可能であれば <code>_NoAsync</code>
 版のプラグインファイルが優先されます．</p>
 <h2 id="contentcomponent"><code>ContentComponent</code></h2>
-<p><code>sd_content.py</code>（以前の <code>sd_config.py</code> と
-<code>ConfigComponent</code>）は，プロジェクトのコンテンツディレクトリ
+<p><code>sd_content.py</code> は，プロジェクトのコンテンツディレクトリ
 <code>project.contents_dir</code>（通常は
 <code>PROJECT_DIR/sd_contents</code>）にあるファイルを管理します．コンテンツファイルは
 <code>slowplot-Overview.json</code>，<code>slowcruise-Main.yaml</code>，<code>html-Control.html</code>
@@ -710,9 +706,7 @@ _finalize()</code></pre>
 が非同期に対応している場合に限り，設定によってメインのイベントループを使えます．</p>
 <h2 id="taskcomponent"><code>TaskComponent</code></h2>
 <p><code>sd_task.py</code> は，Mesh 上のタスクを HTTP API
-に公開するプロキシと，ローカルタスクのプロセスマネージャです．削除された
-<code>sd_taskmodule.py</code>
-のプロセス内スレッド実行を引き継ぐ実装ではありません．</p>
+に公開するプロキシと，ローカルタスクのプロセスマネージャです．</p>
 <p>主なルート:</p>
 <pre class="text"><code>GET  /api/task/catalog
 GET  /api/task/status
@@ -825,7 +819,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb16-1"><a h
 <span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a><span class="at">@task.loop</span>(interval<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> publish_temperature():</span>
 <span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> task.mesh.aio_publish(</span>
-<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>        <span class="st">&#39;data.stream&#39;</span>, DataPacket(temperature, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>)</span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>        DataPacket(temperature, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>).to(<span class="st">&#39;sd.data.stream&#39;</span>)</span>
 <span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>    )</span>
 <span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">&#39;__main__&#39;</span>:</span>
@@ -935,10 +929,9 @@ Windows では，SlowDash が異常終了しても <code>ssh</code>
 フォーム（<code>html-*.html</code>）とは別のものです．</p>
 <h2 id="webmeshcomponent"><code>WebMeshComponent</code></h2>
 <p><code>sd_webmesh.py</code> は Mesh
-とブラウザの橋渡しを行います．削除された <code>sd_mesh.py</code>
-の現在値キャッシュに相当する処理は，このファイルの
+とブラウザの橋渡しを行います．現在値のキャッシュは，このファイルの
 <code>DataCache</code>
-とマージ用レスポンスに移っています．ブラウザへの配信には SSE
+とマージ用レスポンスが提供します．ブラウザへの配信には SSE
 を使います．</p>
 <pre class="text"><code>SSE  /event/webmesh/attach
 POST /api/webmesh/subscribe
@@ -946,24 +939,45 @@ POST /api/webmesh/unsubscribe
 POST /api/webmesh/publish/{topic}
 GET  /api/channels
 GET  /api/data/{*}</code></pre>
-<p><code>data.&gt;</code>，<code>form.&gt;</code>，タスクの
-life-event/heartbeat/stdout，<code>log.&gt;</code>
-を購読します．データをキャッシュし，ブラウザの購読に一致するメッセージをクライアントごとのキューへ送ります．SSE
-の <code>register</code> イベントは <code>client_id</code>
-を返し，<code>message</code> イベントは
+<p><code>sd.data.&gt;</code>，<code>sd.form.&gt;</code>，タスクの
+life-event/heartbeat/stdout，<code>sd.log.&gt;</code>
+を購読します．データをキャッシュし，購読に一致するメッセージを SSE
+クライアントごとのキューへ送ります．SSE の <code>register</code>
+イベントは <code>client_id</code> を返し，<code>message</code>
+イベントは
 <code>subscribed_topic</code>，<code>headers</code>，<code>body</code>
-を含みます．キューの上限は 10
-件で，満杯になったクライアントは切断されます．</p>
+を含みます．</p>
 <p>ブラウザは
-<code>data.*.&lt;channel&gt;</code>，<code>form.&lt;form&gt;.&gt;</code>
+<code>sd.data.*.&lt;channel&gt;</code>，<code>sd.form.&lt;form&gt;.&gt;</code>
 のようなフォーム用トピック，およびコード内の固定トピックリストを使って購読します．現在の振り分けは完全な汎用ワイルドカードマッチングではなく，<code>_subscribe_mesh()</code>
-のトピック正規化に基づきます．<code>unsubscribe</code>
-は指定クライアントの全購読を解除します．</p>
+のトピック正規化に基づきます．</p>
+<p><code>unsubscribe</code> は，ボディに <code>topic</code>
+があればその購読だけを，<code>topic</code> を省略するか
+<code>null</code>
+にすればクライアントの全購読を解除します．どちらの場合も SSE
+接続は維持されます．解除したトピックの未送信メッセージはキューから破棄されます．購読していないトピックの解除には
+<code>ok</code> を返します．</p>
 <p><code>ChannelMergerResponse</code> は，配信されたチャンネルを
 <code>streaming: True</code>
 として不足分だけ追加します．<code>DataMergerResponse</code>
 は，他の応答にチャンネルが存在せず，キャッシュの <code>t</code>
 が単一の数値で要求時間範囲に入る場合だけデータを補います．既存チャンネルの値は上書きせず，時系列配列も結合しません．</p>
+<h3 id="sse-クライアントとキュー">SSE クライアントとキュー</h3>
+<p>1 つの SSE クライアントは 1 本の <code>EventSource</code>
+接続であり，ブラウザのタブと 1 対 1
+に対応するとは限りません．ブラウザは同じサーバーへの HTTP/1.1
+の同時接続数を制限しており（通常は 6），SSE はそのうちの 1
+本を占有し続けます．このため SlowJS
+は，通常，<code>SharedWorker</code>（<code>app/site/slowjs/webmesh-worker.js</code>）を使って
+1
+本の接続を全タブで共有します．サーバーは両者を区別しません．ワーカーは，各タブが必要とするトピックの和集合を購読する普通のクライアントです．したがって，<code>/api/config</code>
+の <code>webmesh</code> にある <code>n_connections</code> と
+<code>subscribers</code>
+は，タブではなく接続を数えたものになります．</p>
+<p>クライアントごとに <code>WebMeshQueue</code>
+があり，そのクライアントが購読しているトピックの集合も保持します．共有クライアントは多数のトピックを購読しうるので，キューの上限は購読数に応じて
+<code>max(10, 3 * トピック数)</code>
+になります．購読を減らしたときは，溜まっているメッセージが新しい上限に収まってから上限を下げるので，購読解除自体があふれの原因になることはありません．キューが満杯になったクライアントは切断されます．この影響は，ワーカーが再接続するまで，接続を共有する全タブに及びます．</p>
 <h3 id="ブラウザ接続の手順">ブラウザ接続の手順</h3>
 <ol type="1">
 <li><code>EventSource</code> で <code>/event/webmesh/attach</code>
@@ -971,22 +985,28 @@ life-event/heartbeat/stdout，<code>log.&gt;</code>
 <li><code>register</code> イベントの JSON から <code>client_id</code>
 を取得する．</li>
 <li><code>/api/webmesh/subscribe</code> に
-<code>{"client_id":"...","topic":"data.*.temperature"}</code> を JSON
+<code>{"client_id":"...","topic":"sd.data.*.temperature"}</code> を JSON
 として POST する．<code>client_id</code>
 はこのルートではボディに含める．</li>
 <li><code>message</code> イベントの JSON を読み，<code>body</code>
 のチャンネルデータを表示する．<code>headers.topic</code>
 は元のトピック，<code>subscribed_topic</code>
 はブラウザの購読用に正規化されたトピックである．</li>
-<li>全購読を解除する場合は
-<code>/api/webmesh/unsubscribe?client_id=...</code> に POST する．SSE
+<li>1 つの購読を解除する場合は，<code>/api/webmesh/unsubscribe</code> に
+<code>{"client_id":"...","topic":"sd.data.*.temperature"}</code> を POST
+する．<code>topic</code> を省略すると全購読を解除する．SSE
 が切断された場合も，その接続のキューと購読は削除される．</li>
 </ol>
-<p><code>app/site/slowjs/control.mjs</code>
-のクライアントは，通常のチャンネルを <code>data.*.&lt;channel&gt;</code>
-に変換し，<code>@mesh:</code>
-で始まる指定はプレフィックスを除いたトピックとして扱います．エラー時には接続を作り直し，新しい
-<code>client_id</code> の登録後に購読を再送します．</p>
+<p>SlowJS では，<code>app/site/slowjs/control.mjs</code> の
+<code>StreamingReceiver</code> が，通常のチャンネルを
+<code>sd.data.*.&lt;channel&gt;</code> に変換し，<code>@mesh:</code>
+で始まる指定はプレフィックスを除いたトピックとして扱います．そのうえで，上記の手順は
+<code>webmesh-worker.js</code>
+が全タブを代表して行います．<code>SharedWorker</code> が使えない場合は
+<code>StreamingReceiver</code>
+自身が行います．どちらの場合も，エラー時には接続を作り直し，新しい
+<code>client_id</code>
+の登録後に購読を再送します．詳細はフロントエンドのソース構造の文書を参照してください．</p>
 <p>SSE 接続や subscribe
 自体はキャッシュ済みの値を再送しません．初期表示には
 <code>/api/data</code> やレジストリの取得を併用します．また WebMesh
@@ -1028,7 +1048,7 @@ life-event/heartbeat/stdout，<code>log.&gt;</code>
 というフィールド名でブラウザに渡します．同じメッセージでも境界ごとにボディの名前が異なります．スカラー値を配信した例は次のとおりです（時刻は例示）．</p>
 <div class="sourceCode" id="cb22"><pre
 class="sourceCode json"><code class="sourceCode json"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
-<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;headers&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;topic&quot;</span><span class="fu">:</span> <span class="st">&quot;data.stream.temperature&quot;</span><span class="fu">},</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;headers&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;topic&quot;</span><span class="fu">:</span> <span class="st">&quot;sd.data.stream.temperature&quot;</span><span class="fu">},</span></span>
 <span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;data&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;temperature&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;t&quot;</span><span class="fu">:</span> <span class="fl">1780000000.0</span><span class="fu">,</span> <span class="dt">&quot;x&quot;</span><span class="fu">:</span> <span class="fl">12.3</span><span class="fu">}}</span></span>
 <span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
 <p><code>action</code> を省略すると publish
@@ -1069,10 +1089,11 @@ GET /api/log</code></pre>
 で始まるトピックを除く最新のメッセージボディを
 <code>pubsub.&lt;topic&gt;</code> に保存する．これは WebMesh
 のチャンネル用キャッシュとは別のレジストリである．</li>
-<li><code>pubsub.form.</code> と，作業ディレクトリ内の
-<code>registry-*.json</code>
+<li><code>pubsub.sd.form.</code>
+と，<code>sd_management/registry-*.json</code>
 から読み込んだ領域を永続化対象とし，値の設定時に保存する．すべてのキーを永続化する仕組みではない．</li>
-<li><code>log.&gt;</code> のログをメモリに保持し，<code>/api/log</code>
+<li><code>sd.log.&gt;</code>
+のログをメモリに保持し，<code>/api/log</code>
 で表形式として返す．<code>@registry:</code>
 で始まるデータチャンネルは，レジストリ値を <code>/api/data</code>
 の形式で読むための経路となる．</li>
@@ -1086,7 +1107,7 @@ GET /api/log</code></pre>
 <col style="width: 25%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>保存先</th>
 <th>内容</th>
 <th>読み取り経路</th>
@@ -1094,26 +1115,26 @@ GET /api/log</code></pre>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>WebMesh <code>DataCache</code></td>
 <td>配信チャンネルの最新レコードと型</td>
 <td><code>/api/channels</code>，<code>/api/data</code> の補完</td>
 <td>サーバープロセス内</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Mesh <code>Registry</code></td>
 <td>共有キーと最新の pub/sub ボディ</td>
 <td>レジストリ
 RPC，<code>/api/registry/*</code>，<code>@registry:</code></td>
 <td>主にメモリ，指定領域のみ JSON 保存</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Task のエクスポート済みノード</td>
 <td>タスクが管理する現在値</td>
 <td>ノード RPC，<code>TaskComponent</code> のデータ API</td>
 <td>タスク/デバイス側に依存</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>slowpy.store</code> / データソース</td>
 <td>保存済み時系列やオブジェクト</td>
 <td>データソースの <code>/api/data</code></td>
@@ -1126,7 +1147,7 @@ RPC，<code>/api/registry/*</code>，<code>@registry:</code></td>
 に配信するだけでデータベースへ保存されるわけではありません．</p>
 <p>レジストリの読み方の例:</p>
 <ul>
-<li><code>mesh.registry.aio_get('pubsub.form.settings.&gt;')</code>:
+<li><code>mesh.registry.aio_get('pubsub.sd.form.settings.&gt;')</code>:
 settings フォームの最新メッセージをサブツリーとして取得する．</li>
 <li><code>mesh.registry.aio_get('state.run', with_meta=True)</code>:
 <code>key</code>，<code>value</code>，<code>revision</code>，<code>updated</code>
@@ -1209,23 +1230,23 @@ dict
 の応答で，独自のマージ処理は持ちません．最終的な応答はコンポーネントの組み込み順序にも依存します．</p>
 <h1 id="配信現在値データのフロー">配信・現在値データのフロー</h1>
 <pre class="text"><code>Tasklet / Mesh producer
-    |  Mesh.aio_publish(&#39;data.stream&#39;, DataPacket(..., tag=&#39;channel&#39;))
+    |  Mesh.aio_publish(DataPacket(..., tag=&#39;channel&#39;).to(&#39;sd.data.stream&#39;))
     v
-Mesh transport / broker: data.stream.channel
+Mesh transport / broker: sd.data.stream.channel
     |
     +-- WebMeshComponent -&gt; DataCache
     |                    -&gt; attached browser clients (SSE)
     |
-    +-- MeshRegistryComponent -&gt; pubsub.data.stream.channel</code></pre>
+    +-- MeshRegistryComponent -&gt; pubsub.sd.data.stream.channel</code></pre>
 <p>HTTP クライアントは <code>POST /api/webmesh/publish/{topic}</code>
 から JSON ボディを Mesh に配信できます．<code>POST /api/control</code>
 の <code>publish &lt;topic&gt;(...)</code> 形式も pub/sub
 に変換されます．フォーム更新には <code>FormPacket</code> と
-<code>form.&lt;form&gt;.&lt;element&gt;</code> を使い，レジストリの
-<code>pubsub.form</code> に最新値が保持されます．</p>
+<code>sd.form.&lt;form&gt;.&lt;element&gt;</code> を使い，レジストリの
+<code>pubsub.sd.form</code> に最新値が保持されます．</p>
 <p><code>ControlSystem.aio_publish()</code> と <code>stream()</code>
 も，バインドされた <code>Tasklet</code> の Mesh を使って
-<code>data.stream.&lt;name&gt;</code> を送ります．配信データと，RPC
+<code>sd.data.stream.&lt;name&gt;</code> を送ります．配信データと，RPC
 で読み書きするエクスポート済み制御ノードは別の経路です．</p>
 <h1 id="制御フロー">制御フロー</h1>
 <pre class="text"><code>POST /api/control
@@ -1242,9 +1263,9 @@ TaskComponent.execute_command() -&gt; MeshRequest
                                   -&gt; exported function in task process
                                   -&gt; sd.rpc_reply.&lt;caller_mesh_id&gt;
                                   -&gt; HTTP reply</code></pre>
-<p><code>MeshRequest</code> はコマンド名とパラメータを解析します．旧
-<code>await</code>，<code>reentrant</code>，<code>async</code>，<code>parallel</code>
-接頭辞は，互換性のため警告を出して取り除かれるだけで，実行モードを選択しません．RPC
+<p><code>MeshRequest</code>
+はコマンド名とパラメータを解析します．<code>await</code>，<code>reentrant</code>，<code>async</code>，<code>parallel</code>
+の接頭辞は互換性のために受け付けますが，警告を出して取り除くだけで，実行には影響しません．RPC
 の受信側ではエクスポート済み関数を呼び，戻り値がコルーチンなら await
 します．返信は
 <code>status</code>，<code>message</code>，<code>return_value</code>
@@ -1264,15 +1285,30 @@ TaskComponent.execute_command() -&gt; MeshRequest
 ごとの返信キューを保持し，<code>aio_call_many()</code>
 で必要な返信数またはタイムアウトまで待ちます．<code>TaskProxy</code>
 の関数呼び出しは 1 件の返信，5
-秒のタイムアウトを指定します．<code>aio_call()</code> は返信の
-<code>status</code> を確認して <code>return_value</code>
-を返しますが，<code>aio_call_many()</code>
+秒のタイムアウトを指定します．<code>aio_call()</code> は，返信の
+<code>status</code> が <code>ok</code> か <code>accepted</code> なら
+<code>return_value</code> を返し（<code>accepted</code> では
+<code>None</code>），それ以外なら例外を投げます．一方，<code>aio_call_many()</code>
 は返信レコードのリストを返すため，呼び出し側が結果を確認します．</p>
-<p>同一 Mesh インスタンスの RPC
-受信ループは，関数の完了を待ってから次の要求を処理します．<code>async def</code>
-にしても，同じ受信ループが複数 RPC
-を並列実行するわけではありません．また同期関数はそのイベントループ上で直接呼ばれ，自動的にワーカースレッドへ移されません．長い処理は
-Tasklet のループへ分離するなど，RPC が短時間で返るように設計します．</p>
+<p>Mesh インスタンスは，RPC 要求を受信ループで 1
+つずつ処理します．コルーチン関数はイベントループ上で，同期関数は
+<code>asyncio.to_thread()</code>
+によりワーカースレッドで実行されるので，同期関数の中でブロックしてもイベントループは止まりません．受信ループが関数の完了を待つかどうかは，<code>export</code>
+の <code>concurrency</code> オプションで決まります．</p>
+<ul>
+<li><code>sync</code>（デフォルト）:
+完了を待ち，戻り値を返信する．関数が <code>async</code>
+の場合やワーカースレッドで実行される場合でも，完了するまで次の要求は処理されない．</li>
+<li><code>single</code>:
+関数をバックグラウンドで開始し，すぐにステータス <code>accepted</code>
+を返信する．実行中に同じ関数が呼ばれた場合は，実行せずにステータス
+<code>notice</code> を返信する．</li>
+<li><code>parallel</code>: <code>single</code> と同様だが，同じ関数を
+100 個まで同時に実行できる．上限を超えた呼び出しにはステータス
+<code>error</code> を返信する．</li>
+</ul>
+<p>バックグラウンドで実行した関数の戻り値は，呼び出し側には送られません．完了やエラーはログに記録されるだけです．時間のかかる処理には，<code>single</code>
+か <code>parallel</code>，または Tasklet のループを使います．</p>
 <p>呼び出し側のタイムアウトは，遠隔側で関数が実行されなかったことや，実行が取り消されたことを意味しません．更新操作を再試行する場合は，処理の重複を考慮する必要があります．</p>
 <h1 id="slowpy-ライブラリの役割">SlowPy ライブラリの役割</h1>
 <p>SlowPy
@@ -1305,8 +1341,10 @@ Tasklet のループへ分離するなど，RPC が短時間で返るように�
 <p><code>DataPacket</code>
 はスカラー，データ要素，フィールド辞書，<code>TimeSeries</code> を Mesh
 のボディへ変換し，<code>tag</code>
-がある場合はトピックにも追加します．<code>FormPacket</code> は
-<code>form.&lt;form&gt;.&lt;element&gt;</code>
+がある場合はトピックにも追加します．トピックのプレフィックスは，デフォルトでは
+<code>sd.data.store</code> で，<code>to('sd.data.stream')</code>
+のように <code>to()</code> で選べます．<code>FormPacket</code> は
+<code>sd.form.&lt;form&gt;.&lt;element&gt;</code>
 と，<code>form</code>，<code>element</code>，<code>value</code>
 を含むボディを生成します．</p>
 <div class="sourceCode" id="cb31"><pre
@@ -1317,7 +1355,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb31-1"><a h
 <span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>    mesh <span class="op">=</span> Mesh(<span class="st">&#39;slowmq://localhost:18881&#39;</span>, name<span class="op">=</span><span class="st">&#39;producer&#39;</span>)</span>
 <span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> mesh.aio_start()</span>
 <span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
-<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_publish(<span class="st">&#39;data.stream&#39;</span>, DataPacket(<span class="fl">12.3</span>, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>))</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_publish(DataPacket(<span class="fl">12.3</span>, tag<span class="op">=</span><span class="st">&#39;temperature&#39;</span>).to(<span class="st">&#39;sd.data.stream&#39;</span>))</span>
 <span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">finally</span>:</span>
 <span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> mesh.aio_close()</span>
 <span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a></span>
@@ -1337,9 +1375,9 @@ I/O を使い，Mesh の受信やハートビートを止めないようにし�
 <code>sd.task.stdout.&lt;mesh_id&gt;</code>
 に標準入出力を接続します（既定では stderr も stdout
 と同じトピック）．<code>MeshLogHandler</code> は Python ログを
-<code>log.&gt;</code> のトピックに配信します．<code>Tasklet.dash</code>
-は Mesh RPC とは別に SlowDash の HTTP API
-を読み取るためのヘルパーです．</p>
+<code>sd.log.&gt;</code>
+のトピックに配信します．<code>Tasklet.dash</code> は Mesh RPC とは別に
+SlowDash の HTTP API を読み取るためのヘルパーです．</p>
 <h3 id="tasklet-コールバックと実行単位">Tasklet
 コールバックと実行単位</h3>
 <p>ユーザー向けの概念と詳しい使用例は <a
@@ -1355,36 +1393,36 @@ PubSub・RPC・Registry を提供する通信基盤，SlowTask
 <col style="width: 50%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>デコレータ</th>
 <th>ランタイムの動作</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>@tasklet.initialize()</code></td>
 <td>初期化時に実行する．引数を受け取る関数にはタスクパラメータの辞書が渡る．</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>@tasklet.finalize()</code></td>
 <td>通常の終了処理で，実行中のタスクコールバックをキャンセルした後に実行する．</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>@tasklet.once(delay=0)</code></td>
 <td>初期化完了後，指定秒数の遅延を経て一度実行する．</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>@tasklet.loop(interval=1, ticks=None)</code></td>
 <td>周期的に実行する．整数の <code>ticks</code>
 は周期的な真偽値を引数として渡し，辞書なら <code>tick.store</code>
 などの名前付きフラグを渡す．</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>@tasklet.schedule("08:00", use_utc=False)</code></td>
 <td>指定時刻に実行する．カンマ区切りの <code>HH:MM</code> と
 <code>*</code> に対応し，UTC 指定がなければローカル時刻を使う．</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>@tasklet.content("html-status.html")</code></td>
 <td><code>_sd_get_content</code> RPC
 から要求時に呼ばれるコンテンツ生成関数を登録する．周期実行のコールバックではない．</td>
@@ -1495,11 +1533,8 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb35-1"><a h
 class="sourceCode python"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>Vout.<span class="bu">set</span>(<span class="dv">10</span>)        <span class="co"># SCPI &quot;VOLT 10;*OPC?&quot; を送る</span></span>
 <span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>value <span class="op">=</span> V.get()     <span class="co"># SCPI &quot;MEAS:VOLT:DC?&quot; を送り，応答を返す</span></span></code></pre></div>
 <p><code>ControlNode</code> には，暗黙的に <code>get()</code> /
-<code>set()</code>
-を呼び出す演算子や型変換は定義されていません（以前のバージョンには
-<code>node &lt;= value</code> や <code>float(node)</code>
-などのショートカットがありました）．常に <code>get()</code> /
-<code>set()</code>
+<code>set()</code> を呼び出す演算子や型変換は定義されていません．常に
+<code>get()</code> / <code>set()</code>
 を明示的に呼んでください．このため，比較（<code>==</code>，<code>!=</code>）や真偽値評価（<code>if node:</code>）は，ノードの値ではなくノードのオブジェクトに対して行われます．</p>
 <p>非同期版は <code>await node.aio_set(value)</code> と
 <code>value = await node.aio_get()</code>
@@ -1685,7 +1720,7 @@ pub/sub と RPC は，これとは別の通信経路です．</p>
 <h3 id="現在値データ">現在値データ</h3>
 <pre class="text"><code>Mesh.aio_publish() / POST /api/webmesh/publish/{topic}
   -&gt; Mesh transport / broker
-  -&gt; WebMesh cache and browser SSE
+  -&gt; WebMesh cache and browser SSE (one connection shared by tabs)
   -&gt; registry pubsub cache</code></pre>
 <h3 id="プラグインの読み込み">プラグインの読み込み</h3>
 <pre class="text"><code>project config

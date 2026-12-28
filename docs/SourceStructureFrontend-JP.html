@@ -10,9 +10,8 @@
       div.column{display: inline-block; vertical-align: top; width: 50%;}
   </style>
   <style type="text/css">
-html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span { line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -113,8 +112,8 @@ id="toc-所有関係と参照">所有関係と参照</a></li>
 id="toc-起動シーケンス">起動シーケンス</a></li>
 <li><a href="#更新ループのシーケンス"
 id="toc-更新ループのシーケンス">更新ループのシーケンス</a></li>
-<li><a href="#ストリーミングと-emit-のシーケンス"
-id="toc-ストリーミングと-emit-のシーケンス">ストリーミングと emit
+<li><a href="#ストリーミングと-publish-のシーケンス"
+id="toc-ストリーミングと-publish-のシーケンス">ストリーミングと publish
 のシーケンス</a></li>
 </ul></li>
 <li><a href="#組み込みパネルモジュール-1"
@@ -212,7 +211,11 @@ submodules and external browser libraries
 プロジェクト/ページ設定の読み込み，テーマの読み込み，データ一覧の準備，アップロード/保存ダイアログ．</li>
 <li><code>control.mjs</code>:
 <code>DataRequest</code>，<code>Controller</code>，<code>Scheduler</code>，更新ループ，API
-の取得，websocket ストリーミング．</li>
+の取得，SSE ストリーミング（<code>StreamingReceiver</code>）．</li>
+<li><code>webmesh-worker.js</code>: 1 本の SSE
+接続を全タブで共有するための
+<code>SharedWorker</code>．モジュールとしてインポートされるのではなく，<code>control.mjs</code>
+が従来型のワーカースクリプトとして読み込みます．</li>
 <li><code>layout.mjs</code>:
 パネルのグリッドレイアウト，パネルの生成，パネルの設定，再描画．</li>
 <li><code>frame.mjs</code>:
@@ -303,8 +306,8 @@ POST /api/content/file/{filename}</code></pre>
 <p><code>slowcruise.html</code> は <code>autocruise</code>
 サブモジュールを読み込みます．</p>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode html"><code class="sourceCode html"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">script</span><span class="ot"> type=</span><span class="st">&quot;text/javascript&quot;</span><span class="ot"> src</span><span class="op">=</span><span class="st">&quot;slowjs/autocruise/autocruise.js&quot;</span><span class="dt">&gt;&lt;/</span><span class="kw">script</span><span class="dt">&gt;</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">body</span><span class="ot"> autocruise-configbase</span><span class="op">=</span><span class="st">&quot;api/content/item/&quot;</span><span class="ot"> autocruise-interval</span><span class="op">=</span><span class="st">&quot;10&quot;</span><span class="dt">&gt;</span></span></code></pre></div>
+class="sourceCode html"><code class="sourceCode html"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">script</span><span class="ot"> type=</span><span class="st">&quot;text/javascript&quot;</span> <span class="er">src</span><span class="ot">=</span><span class="st">&quot;slowjs/autocruise/autocruise.js&quot;</span><span class="dt">&gt;&lt;/</span><span class="kw">script</span><span class="dt">&gt;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">body</span> <span class="er">autocruise-configbase</span><span class="ot">=</span><span class="st">&quot;api/content/item/&quot;</span> <span class="er">autocruise-interval</span><span class="ot">=</span><span class="st">&quot;10&quot;</span><span class="dt">&gt;</span></span></code></pre></div>
 <p>これは，<code>autocruise.js</code>
 を使って複数のダッシュボード/設定ページを巡回表示します．</p>
 <h1
@@ -449,9 +452,10 @@ prior_data = 0    範囲の直前のデータ点を 1 つ含める</code></pre>
 <li><code>api/data/...</code> からデータを取得する．</li>
 <li>受け取ったデータを <code>currentData</code> にマージする．</li>
 <li><code>Layout</code> にパネルの描画を依頼する．</li>
-<li><code>/api/emit/{topic}</code> にメッセージを送出する．</li>
-<li><code>current_data</code> 用の websocket
-ストリーミングを維持する．</li>
+<li><code>/api/webmesh/publish/{topic}</code>
+にメッセージを配信する．</li>
+<li>パネルが必要とするストリーミングデータを，<code>StreamingReceiver</code>
+を通じて購読する．</li>
 </ul>
 <p>データ更新のフローは次のとおりです．</p>
 <pre class="text"><code>Scheduler.update()
@@ -484,46 +488,112 @@ ID）をキーとする辞書に，パケットを説明する <code>__meta</cod
     ...
     __meta: {
         range: { from, to },
-        isPartial,        // 複数クエリの更新がまだ進行中の間は true
-        isCurrent,        // websocket でプッシュされた現在値データなら true
-        currentDataTime,  // プッシュされた現在値データのタイムスタンプ
+        isStreaming,      // ストリーミングでプッシュされたデータなら true
     }
 }</code></pre>
 <p><code>DataRequest.queryList()</code> は，すでに
 <code>currentData</code> に存在するリクエスト ID
-をスキップします．そのため，時間範囲が変わらない場合は再取得せず，以前に読み込んだデータを再利用します．複数クエリの更新では，クエリが残っている間は
-<code>isPartial</code>
-を立て，最後のクエリが完了した時点で一度だけビューを再描画します．</p>
-<p>送出（emit）のフローは次のとおりです．</p>
+をスキップします．そのため，時間範囲が変わらない場合は再取得せず，以前に読み込んだデータを再利用します．複数クエリの更新では，最後のクエリが完了した時点で一度だけビューを再描画します．ストリーミングのデータは
+<code>currentData</code>
+にはマージされず，<code>isStreaming: true</code>
+を持つ別のパケットとして <code>view.draw()</code> に渡されます．</p>
+<p>配信（publish）のフローは次のとおりです．</p>
 <pre class="text"><code>Panel or view callback
     |
     v
-Controller.emit(topic, doc)
-    |
-    +-- if websocket is open and topic == current_data:
-    |       socket.send(message)
-    |
-    +-- otherwise:
-            POST ./api/emit/{topic}</code></pre>
-<h3 id="websocket-ストリーミング">WebSocket ストリーミング</h3>
-<p><code>Controller</code> は，次の websocket への接続を試みます．</p>
-<pre class="text"><code>ws://.../ws/attach/current_data
-wss://.../ws/attach/current_data</code></pre>
-<p>URL は現在のページ URL から作られます．websocket
-のセットアップに失敗した場合，データのストリーミングは無効化され，ダッシュボードは
-HTTP ポーリングを継続します．</p>
-<p>受信した websocket
-メッセージは現在値データとして解析され，アクティブなビューに渡されます．</p>
-<pre class="text"><code>WebSocket message
+Controller.publish(topic, doc)
     |
     v
-parse JSON
-    |
-    v
-merge/update current data
-    |
-    v
-view.draw(data)</code></pre>
+POST ./api/webmesh/publish/{topic}</code></pre>
+<h3
+id="ストリーミングstreamingreceiver-と-webmesh-worker.js">ストリーミング（<code>StreamingReceiver</code>
+と <code>webmesh-worker.js</code>）</h3>
+<p>ストリーミングには，サーバーの <code>WebMeshComponent</code> からの
+Server-Sent Events（SSE）を使います．SSE は HTTP 接続を 1
+本占有し続けますが，ブラウザは同じサーバーへの HTTP/1.1
+の同時接続数を，全タブの合計で制限しています（通常は 6）．タブごとに SSE
+接続を張ると，HTTP/2 のリバースプロキシを介さずに SlowDash
+サーバーへ直接アクセスした場合，6
+つのタブで接続を使い切ってしまいます．これを避けるため，<code>SharedWorker</code>
+が持つ 1 本の SSE 接続を全タブで共有します．</p>
+<pre class="text"><code>tab 1: Controller -&gt; StreamingReceiver --+
+                                         |  MessagePort
+tab 2: Controller -&gt; StreamingReceiver --+--&gt; webmesh-worker.js ==(one SSE)==&gt; server
+                                         |
+tab 3: Controller -&gt; StreamingReceiver --+</code></pre>
+<h4 id="streamingreceiver"><code>StreamingReceiver</code></h4>
+<p><code>Controller.configure()</code> は，ページごとに 1 つの
+<code>StreamingReceiver</code>
+を作り，<code>DataRequest.streamingChannelList()</code>
+で集めたチャンネルを渡します．再設定時には，<code>unsubscribe()</code>
+を呼んでから，新しいリストで <code>subscribe()</code> を呼びます．</p>
+<ul>
+<li>通常のチャンネルは，トピック <code>sd.data.*.&lt;channel&gt;</code>
+に変換されます．<code>@mesh:</code>
+で始まる名前では，残りの部分がそのままトピックになります．</li>
+<li>受信メッセージの解析は，ワーカーではなくここで行います．<code>sd.data.</code>
+のメッセージはそのまま渡し，それ以外のトピックのボディは
+<code>@mesh:&lt;topic&gt;</code> というチャンネルとして渡します．</li>
+<li><code>Controller</code>
+は，表示時間範囲の終端が現在時刻の場合（<code>range.to</code> が
+0）にだけ，ストリーミングのデータを描画します．</li>
+</ul>
+<p><code>SharedWorker</code> が使えない場合（Android の Chrome
+など），<code>control.mjs</code>
+が別オリジンから読み込まれた場合，およびワーカーでエラーが起きた場合は，<code>StreamingReceiver</code>
+が自分で <code>EventSource</code>
+を開き，購読のリクエストも自分で行います．この場合，タブ数の制限は残ります．10
+秒以内に接続が確立しなければ，この制限に触れた警告をコンソールに出力します．HTTP
+ポーリングは，ストリーミングの状態にかかわらず継続します．</p>
+<h4
+id="タブとワーカーの間のメッセージ">タブとワーカーの間のメッセージ</h4>
+<pre class="text"><code>tab -&gt; worker
+    [topic, ...]     このタブのトピックを追加する
+    &#39;clear&#39;          このタブのトピックをすべて取り除く
+    &#39;close&#39;          このタブが閉じられる
+
+worker -&gt; tab
+    {type: &#39;connected&#39;}             SSE の登録が完了した
+    {type: &#39;disconnected&#39;}          SSE が切れた（ワーカーが再接続する）
+    {type: &#39;timeout&#39;}               SSE の作成に失敗した，または 10 秒以内に登録されなかった
+    {type: &#39;message&#39;, data}         SSE のメッセージ（元の JSON テキストのまま）
+    {type: &#39;log&#39;, level, args}      タブのコンソールに出力するログ</code></pre>
+<p><code>connected</code> と <code>disconnected</code>
+は，<code>SlowDash</code>
+のサーバー接続状態の表示に使われます．<code>SharedWorker</code>
+のコンソールは，タブの通常の開発者ツールには表示されません．そのためワーカーはログをタブに送り，タブが
+<code>[WebMeshWorker]</code> を付けて出力します．</p>
+<p>タブは <code>pagehide</code> で <code>close</code>
+を送ります．ページが戻る/進むキャッシュ（BFCache）から復元された場合は，<code>pageshow</code>
+でワーカーに接続し直し，購読をやり直します．</p>
+<h4 id="ワーカーでの購読の管理">ワーカーでの購読の管理</h4>
+<p>ワーカーはタブごとにトピックの集合を保持し，メッセージを，その
+<code>subscribed_topic</code>
+を要求したタブにだけ転送します．これらの集合の和が，サーバー側の購読のあるべき状態です．<code>reconcile()</code>
+は，リクエストを 1
+つずつ送ってサーバーをこの状態に合わせます．これにより，あるタブが取り除いたトピックを別のタブが同時に追加した場合でも，最終的に正しい状態に落ち着きます．</p>
+<ul>
+<li>追加はすぐに送ります．削除は 500 ms
+遅らせます．再設定中のタブは，<code>clear</code>
+に続けて新しいトピックを送るためです．</li>
+<li>失敗したリクエストは 5
+秒後に再試行します．サーバーに拒否されたトピックは，いったん要求が取り下げられて再び要求されない限り，同じ接続では再試行しません．</li>
+<li>SSE のエラー後は，1.5 秒後に再接続します．新しい接続には新しい
+<code>client_id</code>
+が割り当てられ，要求されている全トピックを購読し直します．</li>
+<li>最後のタブが閉じると，ワーカーは SSE
+接続を閉じます．これにより，サーバー側の購読もすべて削除されます．</li>
+</ul>
+<h4 id="共有の範囲">共有の範囲</h4>
+<p><code>SharedWorker</code>
+を共有するのは，オリジンとブラウザプロファイルが同じで，同じスクリプト
+URL を使うページです．ワーカーは自身のスクリプト URL からサーバーの URL
+を求めるので，ベースパスの異なる SlowDash
+はそれぞれ別のワーカーを使います．<code>/userhtml/slowjs</code>
+を使うページも別のワーカーになります．スクリプト URL
+には，サーバーの起動時刻（<code>/api/config</code> の
+<code>server_timestamp</code>）も含まれます．このため，サーバーの再起動後に読み込まれたページは新しいワーカーを起動し，再読み込みされていないページは，古いワーカーとその
+SSE 接続を使い続けます．</p>
 <h3 id="scheduler"><code>Scheduler</code></h3>
 <p><code>Scheduler</code>
 は，定期的な更新，保留中の更新リクエスト，リセットのタイミング，サスペンドの挙動，ステータス/進捗のコールバックを制御します．</p>
@@ -623,7 +693,7 @@ id="モジュールの関係と呼び出しシーケンス">モジュールの�
 <pre class="mermaid">
 flowchart TD
     HTML["HTML entry page"]
-    API[("SlowDash server: ./api, /ws")]
+    API[("SlowDash server: ./api, ./event")]
 
     HTML -->|new| SD["SlowDash"]
     HTML -->|new| FR["Frame"]
@@ -637,7 +707,9 @@ flowchart TD
     PF -->|"GET ./api/config, content, theme"| API
 
     CO -->|"view"| LO
-    CO -->|"fetch api/data, websocket"| API
+    CO -->|"fetch api/data (QueryReceiver)"| API
+    CO -->|"StreamingReceiver"| WW["webmesh-worker.js (SharedWorker, one for all tabs)"]
+    WW -->|"SSE, subscribe / unsubscribe"| API
     LO -->|"PanelPluginLoader.load()"| PP["PanelPluginLoader"]
     LO -->|"creates and owns"| PA["Panel (one per config entry)"]
 </pre>
@@ -699,34 +771,38 @@ sequenceDiagram
     LO->>PA: draw(currentData, displayTimeRange)
     SC-->>FR: setStatus() / setProgress() (via SlowDash callbacks)
 </pre>
-<h2 id="ストリーミングと-emit-のシーケンス">ストリーミングと emit
+<h2 id="ストリーミングと-publish-のシーケンス">ストリーミングと publish
 のシーケンス</h2>
-<p>現在値データの更新は，スケジューラを経由せず websocket
-経由で届くこともあります．パネルのコールバックは，制御メッセージや現在値データを
-<code>Controller</code> を通じて送り返します．</p>
+<p>現在値データの更新は，スケジューラを経由せず SSE
+で届くこともあります．パネルのコールバックは，フォーム入力の変更などのメッセージを
+<code>Controller</code>
+を通じて配信します．図は，<code>SharedWorker</code>
+を使う通常の場合を示します．</p>
 <pre class="mermaid">
 sequenceDiagram
     participant API as server
-    participant CO as Controller
+    participant WW as webmesh-worker.js
+    participant CO as Controller (StreamingReceiver)
     participant LO as Layout
     participant PA as Panel
 
-    API-->>CO: ws message (current_data)
-    CO->>CO: parse JSON, set __meta.isCurrent
-    CO->>LO: draw(data)
-    LO->>PA: draw(data, displayTimeRange)
+    CO->>WW: connect, postMessage([topics])
+    WW->>API: EventSource ./event/webmesh/attach (first tab only)
+    API-->>WW: register (client_id)
+    WW-->>CO: connected
+    WW->>API: POST ./api/webmesh/subscribe (topics not yet subscribed)
 
-    PA->>CO: callbacks.emit(topic, message)
-    alt websocket open and topic == current_data
-        CO->>API: socket.send(message)
-    else
-        CO->>API: POST ./api/emit/{topic}
-        CO->>SC2: callbacks.forceUpdate()
-    end
+    API-->>WW: message (subscribed_topic, headers, body)
+    WW-->>CO: message (only to tabs requesting the topic)
+    CO->>CO: parse JSON, set __meta.isStreaming
+    CO->>LO: draw(dataPacket)
+    LO->>PA: draw(dataPacket, displayTimeRange)
+
+    PA->>CO: callbacks.publish(topic, message)
+    CO->>API: POST ./api/webmesh/publish/{topic}
 </pre>
-<p>ここで <code>SC2</code> は前掲と同じ <code>Scheduler</code>
-で，<code>forceUpdate()</code> は emit
-後に即時の再描画を要求します．</p>
+<p>publish は，ワーカーを経由せず，ページからの通常の HTTP
+リクエストで行われます．</p>
 <h1 id="組み込みパネルモジュール-1">組み込みパネルモジュール</h1>
 <h3 id="プロットパネル">プロットパネル</h3>
 <p><code>panel-plot.mjs</code> は，次を export します．</p>
@@ -1021,7 +1097,7 @@ JavaScript ライブラリです．</p>
 </ul>
 <p>SlowDash は，次のように設定します．</p>
 <div class="sourceCode" id="cb41"><pre
-class="sourceCode html"><code class="sourceCode html"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">body</span><span class="ot"> autocruise-configbase</span><span class="op">=</span><span class="st">&quot;api/content/item/&quot;</span><span class="ot"> autocruise-interval</span><span class="op">=</span><span class="st">&quot;10&quot;</span><span class="dt">&gt;</span></span></code></pre></div>
+class="sourceCode html"><code class="sourceCode html"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">body</span> <span class="er">autocruise-configbase</span><span class="ot">=</span><span class="st">&quot;api/content/item/&quot;</span> <span class="er">autocruise-interval</span><span class="ot">=</span><span class="st">&quot;10&quot;</span><span class="dt">&gt;</span></span></code></pre></div>
 <p>これにより，たとえば次のような cruise ページを開けます．</p>
 <pre class="text"><code>slowcruise.html?config=slowcruise-example.json</code></pre>
 <p>その場合，<code>autocruise.js</code> は次を取得します．</p>
@@ -1072,12 +1148,14 @@ POST ./api/control/task/{taskname}</code></pre>
 <pre class="text"><code>GET  api/console?since={revision}
 POST ./api/console/</code></pre>
 <h3
-id="現在値データのストリーミングと送出">現在値データのストリーミングと送出</h3>
-<pre class="text"><code>WebSocket /ws/attach/current_data
-POST      ./api/emit/{topic}</code></pre>
-<p>ダッシュボードは，可能であれば websocket
-ストリーミングを使いますが，HTTP
-のデータポーリングにフォールバックできます．</p>
+id="現在値データのストリーミングと配信">現在値データのストリーミングと配信</h3>
+<pre class="text"><code>SSE   ./event/webmesh/attach
+POST  ./api/webmesh/subscribe
+POST  ./api/webmesh/unsubscribe
+POST  ./api/webmesh/publish/{topic}</code></pre>
+<p>最初の 3 つは，通常，<code>webmesh-worker.js</code>
+が全タブを代表して呼び出します．ダッシュボードは HTTP
+のデータポーリングに加えてストリーミングを使い，ストリーミングが使えない場合はポーリングだけで動作を続けます．</p>
 <h1 id="パネルへのデータフロー">パネルへのデータフロー</h1>
 <p>パネルへのデータフローは，履歴データについてはプル型，現在値データについては任意でプッシュ補助型になっています．</p>
 <pre class="text"><code>Panel.fillDataRequest(dataRequest)
@@ -1097,19 +1175,19 @@ Layout.draw(currentData)
     v
 Panel.draw(currentData)</code></pre>
 <p>現在値データのストリーミングの場合は次のとおりです．</p>
-<pre class="text"><code>server emits current_data
+<pre class="text"><code>Mesh message arrives at the server
     |
     v
-WebSocket /ws/attach/current_data
+SSE /event/webmesh/attach
     |
     v
-Controller receives message
+webmesh-worker.js (forwards to the tabs requesting the topic)
     |
     v
-currentData update
+StreamingReceiver -&gt; Controller
     |
     v
-Layout.draw(...)</code></pre>
+Layout.draw(dataPacket)</code></pre>
 <p>パネルは，自身に設定されたチャンネルとデータタイプを解釈する責任を持ちます．</p>
 <h1 id="パネルへの設定フロー">パネルへの設定フロー</h1>
 <p>ページ設定は，通常 <code>/api/content/item/{filename}</code>
@@ -1133,7 +1211,7 @@ one panel config per panel instance</code></pre>
 <ul>
 <li>自身の設定エントリ．</li>
 <li>options を通じて継承されるレイアウト/スタイルの情報．</li>
-<li>再設定，強制更新，サスペンド，ポップアウト，送出，表示範囲の変更のためのコールバック．</li>
+<li>再設定，強制更新，サスペンド，ポップアウト，配信（publish），表示範囲の変更のためのコールバック．</li>
 </ul>
 <h1 id="拡張ポイント">拡張ポイント</h1>
 <h3 id="新しい-html-エントリーページの追加">新しい HTML
@@ -1183,11 +1261,13 @@ draw(dataPacket, displayTimeRange)</code></pre>
 <h3 id="ユーザー操作">ユーザー操作</h3>
 <pre class="text"><code>panel UI
   -&gt; callback to Layout/Controller
-  -&gt; reconfigure, force update, popout, emit, or control API</code></pre>
+  -&gt; reconfigure, force update, popout, publish, or control API</code></pre>
 <h3 id="ストリーミング">ストリーミング</h3>
 <pre class="text"><code>Controller
-  -&gt; WebSocket /ws/attach/current_data
-  -&gt; receive current_data
+  -&gt; StreamingReceiver
+  -&gt; webmesh-worker.js (shared by tabs)
+  -&gt; SSE /event/webmesh/attach
+  -&gt; receive messages of the requested topics
   -&gt; redraw panels</code></pre>
 <h3 id="autocruise">Autocruise</h3>
 <pre class="text"><code>slowcruise.html
@@ -1199,9 +1279,15 @@ draw(dataPacket, displayTimeRange)</code></pre>
 <ul>
 <li>通常のダッシュボードの起動を理解するには，<code>slowdash.mjs</code>
 から読み始めるのが最適です．</li>
-<li>API ポーリング，websocket ストリーミング，scheduler
+<li>API ポーリング，SSE ストリーミング，scheduler
 の挙動を理解するには，<code>control.mjs</code>
-から読み始めるのが最適です．</li>
+から読み始めるのが最適です．ストリーミングについては，<code>webmesh-worker.js</code>
+もあわせて読んでください．</li>
+<li><code>webmesh-worker.js</code>
+自体をデバッグするには，ブラウザのワーカー用インスペクタ（Chrome では
+<code>chrome://inspect/#workers</code>，Firefox では
+<code>about:debugging</code>）を使います．他のタブがワーカーを使っている間は，1
+つのタブを再読み込みしてもワーカーは再起動しません．</li>
 <li>パネルのライフサイクルは，<code>layout.mjs</code> と
 <code>panel.mjs</code> が定義します．</li>
 <li>通常のダッシュボードに組み込まれるパネルモジュールは，<code>panel-plugin-loader.mjs</code>

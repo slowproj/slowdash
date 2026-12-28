@@ -48,7 +48,7 @@ Key files:
 - `slowdash_wsgi.py` and `slowdash.cgi`: WSGI/CGI entry points.
 - `sd_project.py`: project discovery, YAML loading, environment/command substitution, public project metadata.
 - `sd_component.py`: base classes for components and plugin-backed components.
-- `sd_content.py`: `/api/content/*` routes: listing and loading content items (including Python-generated items), and listing, reading, uploading, and deleting files in the project `sd_contents` directory. This replaces `sd_config.py` of earlier versions.
+- `sd_content.py`: `/api/content/*` routes: listing and loading content items (including Python-generated items), and listing, reading, uploading, and deleting files in the project `sd_contents` directory.
 - `sd_datasource.py`: data source plugin base class and `/api/channels`, `/api/data`, `/api/blob` routes.
 - `sd_datasource_SQL.py`, `sd_datasource_TableStore.py`, `sd_dataschema.py`: common data-source helpers.
 - `sd_blobstorage.py`: blob storage helpers.
@@ -201,7 +201,7 @@ This order matters because Slowlette merges matching responses from bottom to to
 
 - `WebMeshComponent` precedes `DataSourceComponent` so it can fill channels missing from other responses using its cache.
 - `UserModuleComponent` and `TaskComponent` are placed before `DataSourceComponent`; user modules and tasks might create the database that a data source reads.
-- `ContentComponent` (formerly `ConfigComponent`) and `MiscApiComponent` are placed at the end.
+- `ContentComponent` and `MiscApiComponent` are placed at the end.
 - `ConsoleComponent` is not included. Task standard I/O and logging use `MeshStdio` and `MeshLogHandler`.
 
 `MeshRegistryComponent`, `WebMeshComponent`, and `TaskComponent` connect to Mesh during `post_startup`. In ASGI, this event runs after `lifespan.startup.complete` has been sent, allowing connections to the built-in SlowMQ WebSocket service. Mesh-based operation requires a valid `project.mesh_url` and a running transport. WebMesh startup is gated by `app.is_async`.
@@ -345,7 +345,7 @@ When the app is not async, `_NoAsync` plugin files are preferred when available.
 
 ## `ContentComponent`
 
-`sd_content.py` (formerly `sd_config.py` with `ConfigComponent`) manages the files in the project contents directory, `project.contents_dir` (normally `PROJECT_DIR/sd_contents`). Content files are named `TYPE-NAME.EXT`, such as `slowplot-Overview.json`, `slowcruise-Main.yaml`, and `html-Control.html`.
+`sd_content.py` manages the files in the project contents directory, `project.contents_dir` (normally `PROJECT_DIR/sd_contents`). Content files are named `TYPE-NAME.EXT`, such as `slowplot-Overview.json`, `slowcruise-Main.yaml`, and `html-Control.html`.
 
 Main routes:
 
@@ -439,7 +439,7 @@ The user-module thread normally uses its own event loop. It can optionally use t
 
 ## `TaskComponent`
 
-`sd_task.py` provides HTTP proxies for Mesh tasks and manages locally launched task processes. It replaces the removed `sd_taskmodule.py` rather than continuing its in-process thread execution model.
+`sd_task.py` provides HTTP proxies for Mesh tasks and manages locally launched task processes.
 
 Main routes:
 
@@ -519,7 +519,7 @@ async def set_temperature(value: float):
 @task.loop(interval=1)
 async def publish_temperature():
     await task.mesh.aio_publish(
-        'data.stream', DataPacket(temperature, tag='temperature')
+        DataPacket(temperature, tag='temperature').to('sd.data.stream')
     )
 
 if __name__ == '__main__':
@@ -582,7 +582,7 @@ This lets project-specific UI pages live in the project directory without changi
 
 ## `WebMeshComponent`
 
-`sd_webmesh.py` bridges Mesh and browser clients. The current-data cache role of the removed `sd_mesh.py` is now implemented by `DataCache` and merge-response classes in this file. Browser delivery uses SSE.
+`sd_webmesh.py` bridges Mesh and browser clients. `DataCache` and the merge-response classes in this file provide the current-data cache. Browser delivery uses SSE.
 
 ```text
 SSE  /event/webmesh/attach
@@ -593,21 +593,29 @@ GET  /api/channels
 GET  /api/data/{*}
 ```
 
-It subscribes to `data.>`, `form.>`, task life-event/heartbeat/stdout topics, and `log.>`. It caches data and queues matching messages for each subscribed browser client. The SSE `register` event returns a `client_id`; `message` events contain `subscribed_topic`, `headers`, and `body`. Each client queue holds at most 10 messages; a full queue causes that client to be detached.
+It subscribes to `sd.data.>`, `sd.form.>`, task life-event/heartbeat/stdout topics, and `sd.log.>`. It caches data and queues matching messages for each subscribed SSE client. The SSE `register` event returns a `client_id`; `message` events contain `subscribed_topic`, `headers`, and `body`.
 
-Browser subscriptions use `data.*.<channel>`, form topics such as `form.<form>.>`, and the fixed topic list in the code. Delivery currently follows the topic normalization in `_subscribe_mesh()`, not a general-purpose wildcard matcher. `unsubscribe` removes all subscriptions for the specified client.
+Browser subscriptions use `sd.data.*.<channel>`, form topics such as `sd.form.<form>.>`, and the fixed topic list in the code. Delivery currently follows the topic normalization in `_subscribe_mesh()`, not a general-purpose wildcard matcher.
+
+`unsubscribe` removes one subscription when the body contains `topic`, or all subscriptions of the client when `topic` is omitted or `null`. The SSE connection stays open in both cases. Messages already queued for the removed topics are discarded. Unsubscribing a topic that is not subscribed returns `ok`.
 
 `ChannelMergerResponse` adds missing streamed channels with `streaming: True`. `DataMergerResponse` fills data only when another response has not provided that channel and the cached `t` is a single number within the requested time range. It does not overwrite existing channel data or combine time-series arrays.
+
+### SSE clients and queues
+
+One SSE client is one `EventSource` connection, not necessarily one browser tab. SlowJS normally shares a single connection among all tabs through a `SharedWorker` (`app/site/slowjs/webmesh-worker.js`), because browsers limit the number of simultaneous HTTP/1.1 connections to a server (typically six) and each SSE stream occupies one of them permanently. The server does not distinguish the two cases: the worker is an ordinary client whose subscriptions are the union of the topics needed by its tabs. Consequently, `n_connections` and `subscribers` under `webmesh` in `/api/config` count connections, not tabs.
+
+Each client has a `WebMeshQueue`, which also holds the set of topics subscribed by the client. Because a shared client can have many topics, the queue limit scales with the number of subscriptions: `max(10, 3 * number_of_topics)`. When topics are removed, the limit is lowered only after the backlog fits in it, so that unsubscribing does not itself cause an overflow. A full queue causes the client to be detached, which affects all the tabs sharing the connection until the worker reconnects.
 
 ### Browser connection sequence
 
 1. Open `/event/webmesh/attach` with `EventSource`.
 2. Read `client_id` from the JSON in the `register` event.
-3. POST JSON such as `{"client_id":"...","topic":"data.*.temperature"}` to `/api/webmesh/subscribe`. This route takes `client_id` from the body.
+3. POST JSON such as `{"client_id":"...","topic":"sd.data.*.temperature"}` to `/api/webmesh/subscribe`. This route takes `client_id` from the body.
 4. Decode each `message` event and display channel data from `body`. `headers.topic` is the original topic; `subscribed_topic` is the topic normalized for browser subscription matching.
-5. To remove all subscriptions, POST to `/api/webmesh/unsubscribe?client_id=...`. Disconnecting the SSE stream also removes its queue and subscriptions.
+5. To remove one subscription, POST `{"client_id":"...","topic":"sd.data.*.temperature"}` to `/api/webmesh/unsubscribe`. Omit `topic` to remove all subscriptions. Disconnecting the SSE stream also removes its queue and subscriptions.
 
-The client in `app/site/slowjs/control.mjs` maps ordinary channels to `data.*.<channel>` and treats names starting with `@mesh:` as topics after removing that prefix. On errors it recreates the connection and resubmits subscriptions after registering the new `client_id`.
+In SlowJS, `StreamingReceiver` in `app/site/slowjs/control.mjs` maps ordinary channels to `sd.data.*.<channel>` and treats names starting with `@mesh:` as topics after removing that prefix. The sequence above is then performed by `webmesh-worker.js` on behalf of all tabs, or by `StreamingReceiver` itself when `SharedWorker` is not available. On errors, either one recreates the connection and resubmits subscriptions after registering the new `client_id`. See the frontend source structure document for details.
 
 Neither attaching an SSE connection nor subscribing replays cached values. Use `/api/data` or registry reads for initial state. WebMesh queues deliver live messages; they are not persistent storage for replaying messages missed during disconnection.
 
@@ -643,7 +651,7 @@ SlowMQ WebSockets carry JSON with `headers` and `data`. Mesh subscription callba
 
 ```json
 {
-  "headers": {"topic": "data.stream.temperature"},
+  "headers": {"topic": "sd.data.stream.temperature"},
   "data": {"temperature": {"t": 1780000000.0, "x": 12.3}}
 }
 ```
@@ -666,8 +674,8 @@ GET /api/log
 - A key ending in `>` addresses a subtree. `with_meta` returns metadata; `cas_revision` supports compare-and-set checks on individual updates and deletes. Subtree writes do not implement CAS.
 - Stores the SlowDash URL in `server.url`, which `Tasklet` uses to discover the HTTP helper's endpoint.
 - Subscribes to `>` and retains the latest message body under `pubsub.<topic>`, excluding topics starting with `sd.rpc`. This registry is separate from WebMesh's channel cache.
-- Treats `pubsub.form.` and subtrees loaded from `registry-*.json` in the working directory as persistent, saving them when values are set. It does not persist every key.
-- Keeps `log.>` records in memory and returns them as a table through `/api/log`. Data channel names beginning with `@registry:` expose registry values through `/api/data`.
+- Treats `pubsub.sd.form.` and subtrees loaded from `sd_management/registry-*.json` as persistent, saving them when values are set. It does not persist every key.
+- Keeps `sd.log.>` records in memory and returns them as a table through `/api/log`. Data channel names beginning with `@registry:` expose registry values through `/api/data`.
 
 ### Choosing where state lives
 
@@ -682,7 +690,7 @@ To retain published data as history, a task or subscriber must explicitly call a
 
 Registry examples:
 
-- `mesh.registry.aio_get('pubsub.form.settings.>')`: retrieve the latest messages for the settings form as a subtree.
+- `mesh.registry.aio_get('pubsub.sd.form.settings.>')`: retrieve the latest messages for the settings form as a subtree.
 - `mesh.registry.aio_get('state.run', with_meta=True)`: retrieve `key`, `value`, `revision`, and `updated`.
 - `mesh.registry.aio_set('state.run', 'running', cas_revision=revision)`: update only if the previously read revision still matches; return `None` on mismatch.
 
@@ -765,19 +773,19 @@ WebMesh only fills missing channels with cached single-timestamp records. `TaskC
 
 ```text
 Tasklet / Mesh producer
-    |  Mesh.aio_publish('data.stream', DataPacket(..., tag='channel'))
+    |  Mesh.aio_publish(DataPacket(..., tag='channel').to('sd.data.stream'))
     v
-Mesh transport / broker: data.stream.channel
+Mesh transport / broker: sd.data.stream.channel
     |
     +-- WebMeshComponent -> DataCache
     |                    -> attached browser clients (SSE)
     |
-    +-- MeshRegistryComponent -> pubsub.data.stream.channel
+    +-- MeshRegistryComponent -> pubsub.sd.data.stream.channel
 ```
 
-HTTP clients can publish a JSON body through `POST /api/webmesh/publish/{topic}`. The `publish <topic>(...)` form of `POST /api/control` also maps to pub/sub. Form updates use `FormPacket` and `form.<form>.<element>`; the registry retains their latest values under `pubsub.form`.
+HTTP clients can publish a JSON body through `POST /api/webmesh/publish/{topic}`. The `publish <topic>(...)` form of `POST /api/control` also maps to pub/sub. Form updates use `FormPacket` and `sd.form.<form>.<element>`; the registry retains their latest values under `pubsub.sd.form`.
 
-`ControlSystem.aio_publish()` and `stream()` also send `data.stream.<name>` through the bound `Tasklet`'s Mesh. Streamed data and exported control nodes accessed through RPC are separate paths.
+`ControlSystem.aio_publish()` and `stream()` also send `sd.data.stream.<name>` through the bound `Tasklet`'s Mesh. Streamed data and exported control nodes accessed through RPC are separate paths.
 
 # Control Flow
 
@@ -798,15 +806,21 @@ TaskComponent.execute_command() -> MeshRequest
                                   -> HTTP reply
 ```
 
-`MeshRequest` parses command names and parameters. The old `await`, `reentrant`, `async`, and `parallel` prefixes are stripped with an obsolete-modifier warning for compatibility; they no longer select an execution mode. The RPC receiver calls the exported function and awaits a coroutine result. Replies contain `status`, `message`, and `return_value` and are matched to calls using correlation IDs.
+`MeshRequest` parses command names and parameters. The prefixes `await`, `reentrant`, `async`, and `parallel` are accepted for compatibility, but are stripped with a warning and do not affect execution. The RPC receiver calls the exported function and awaits a coroutine result. Replies contain `status`, `message`, and `return_value` and are matched to calls using correlation IDs.
 
 Control nodes are accessed with `mesh.remote_node('<task>.<variable>').aio_get()` / `aio_set()`. These use the `<task>._sd_node_call` RPC to invoke the exported node's `aio_get()` / `aio_set()`. User modules can still participate through their own control hooks.
 
 ### RPC replies and execution model
 
-Requests carry `module`, `function`, `sender_id`, `reply_to`, `correlation_id`, and `message_id` headers, with `args` / `kwargs` in the body. `Mesh` keeps a reply queue for each correlation ID; `aio_call_many()` waits for the requested reply count or a timeout. `TaskProxy` function calls request one reply with a five-second timeout. `aio_call()` checks the reply status and returns `return_value`, whereas `aio_call_many()` returns reply records for the caller to inspect.
+Requests carry `module`, `function`, `sender_id`, `reply_to`, `correlation_id`, and `message_id` headers, with `args` / `kwargs` in the body. `Mesh` keeps a reply queue for each correlation ID; `aio_call_many()` waits for the requested reply count or a timeout. `TaskProxy` function calls request one reply with a five-second timeout. `aio_call()` returns `return_value` if the reply status is `ok` or `accepted` (`None` for `accepted`) and raises an exception otherwise, whereas `aio_call_many()` returns reply records for the caller to inspect.
 
-A Mesh instance's RPC receive loop waits for a function to finish before handling the next request. Using `async def` does not make that receive loop run multiple RPCs concurrently. Synchronous functions execute directly on the event loop and are not automatically moved to worker threads. Keep RPC handlers short, for example by putting ongoing work in Tasklet loops.
+A Mesh instance handles RPC requests one at a time in its receive loop. Coroutine functions run on the event loop, and synchronous functions run in a worker thread through `asyncio.to_thread()`, so blocking in a synchronous function does not stop the event loop. The `concurrency` option of `export` determines whether the receive loop waits for the function:
+
+- `sync` (default): waits for completion and replies with the return value. The next request is not handled until then, even if the function is `async` or runs in a worker thread.
+- `single`: starts the function in the background and immediately replies with the status `accepted`. While it is running, further calls to the same function are not executed and get the status `notice`.
+- `parallel`: same as `single`, but the function can run multiple times concurrently, up to 100. Calls beyond this limit get the status `error`.
+
+The return value of a background function is not sent to the caller; its completion or error is only logged. Use `single` or `parallel`, or a Tasklet loop, for long-running work.
 
 A caller-side timeout does not mean the remote function was never executed or was cancelled. Retrying an operation that changes state must account for possible duplicate execution.
 
@@ -827,7 +841,7 @@ Main APIs:
 - `aio_call()` returns one RPC return value; `aio_call_many()` returns a list of reply records. Requests use `sd.rpc.<module>` and replies use `sd.rpc_reply.<mesh_id>`.
 - `remote_node()` and `registry`: access remote control nodes and the shared registry.
 
-`DataPacket` converts scalar values, data elements, field dictionaries, and `TimeSeries` into Mesh bodies and appends `tag` to the topic when present. `FormPacket` generates `form.<form>.<element>` with a body containing `form`, `element`, and `value`.
+`DataPacket` converts scalar values, data elements, field dictionaries, and `TimeSeries` into Mesh bodies and appends `tag` to the topic when present. The topic prefix is `sd.data.store` by default and can be selected with `to()`, for example `to('sd.data.stream')`. `FormPacket` generates `sd.form.<form>.<element>` with a body containing `form`, `element`, and `value`.
 
 ```python
 import asyncio
@@ -837,7 +851,7 @@ async def main():
     mesh = Mesh('slowmq://localhost:18881', name='producer')
     await mesh.aio_start()
     try:
-        await mesh.aio_publish('data.stream', DataPacket(12.3, tag='temperature'))
+        await mesh.aio_publish(DataPacket(12.3, tag='temperature').to('sd.data.stream'))
     finally:
         await mesh.aio_close()
 
@@ -848,7 +862,7 @@ asyncio.run(main())
 
 Compatibility mode discovers `_initialize`, `_finalize`, `_run`, `_loop`, HTML/layout callbacks, and public functions. Long-running work and loops should use async functions and async I/O so Mesh handlers and heartbeats can continue running.
 
-For tasks, `MeshStdio` connects standard I/O to `sd.task.stdin.<mesh_id>` and `sd.task.stdout.<mesh_id>` (stderr shares the stdout topic by default). `MeshLogHandler` publishes Python logs under `log.>`. `Tasklet.dash` separately provides reads from SlowDash's HTTP API.
+For tasks, `MeshStdio` connects standard I/O to `sd.task.stdin.<mesh_id>` and `sd.task.stdout.<mesh_id>` (stderr shares the stdout topic by default). `MeshLogHandler` publishes Python logs under `sd.log.>`. `Tasklet.dash` separately provides reads from SlowDash's HTTP API.
 
 ### Tasklet callbacks and execution boundaries
 
@@ -960,7 +974,7 @@ Vout.set(10)        # sends SCPI "VOLT 10;*OPC?"
 value = V.get()     # sends SCPI "MEAS:VOLT:DC?" and returns the reply
 ```
 
-`ControlNode` does not define operators or type conversions that implicitly call `get()` / `set()` (earlier versions had shortcuts such as `node <= value` and `float(node)`); always call `get()` / `set()` explicitly. Comparison (`==`, `!=`) and truth-value testing (`if node:`) therefore apply to the node object, not to its value.
+`ControlNode` does not define operators or type conversions that implicitly call `get()` / `set()`; always call `get()` / `set()` explicitly. Comparison (`==`, `!=`) and truth-value testing (`if node:`) therefore apply to the node object, not to its value.
 
 The asynchronous equivalents are `await node.aio_set(value)` and `value = await node.aio_get()`, available on every node through the sync/async model described below.
 
@@ -1147,7 +1161,7 @@ HTTP request
 ```text
 Mesh.aio_publish() / POST /api/webmesh/publish/{topic}
   -> Mesh transport / broker
-  -> WebMesh cache and browser SSE
+  -> WebMesh cache and browser SSE (one connection shared by tabs)
   -> registry pubsub cache
 ```
 
