@@ -10,8 +10,9 @@
       div.column{display: inline-block; vertical-align: top; width: 50%;}
   </style>
   <style type="text/css">
+html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -209,7 +210,7 @@ time)</li>
 <pre><code>GET http://ADDRESS:PORT/api/ping</code></pre>
 <h3 id="reply">Reply</h3>
 <div class="sourceCode" id="cb7"><pre
-class="sourceCode json"><code class="sourceCode json"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="er">&quot;pong&quot;</span></span></code></pre></div>
+class="sourceCode json"><code class="sourceCode json"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="st">&quot;pong&quot;</span></span></code></pre></div>
 <h2 id="echo-request">Echo Request</h2>
 <h3 id="request-1">Request</h3>
 <pre><code>GET http://ADDRESS:PORT/api/echo/PATH?OPTIONS</code></pre>
@@ -358,29 +359,29 @@ before the client connected.</p>
 <col style="width: 50%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th>Channel</th>
 <th>Contents</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td><code>@registry:pubsub.TOPIC</code></td>
 <td>Last message published to <code>TOPIC</code></td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>@registry:pubsub.sd.task.spec.TASK_NAME.&gt;</code></td>
 <td>Spec of the task, as a single JSON object</td>
 </tr>
-<tr class="odd">
+<tr>
 <td><code>@registry:pubsub.sd.task.heartbeat.&gt;</code></td>
 <td>Heartbeats of all tasks, as a single JSON object</td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>@registry:pubsub.form.FORM_NAME.&gt;</code></td>
 <td>Last input values of the web form</td>
 </tr>
-<tr class="odd">
+<tr>
 <td><code>@registry:pubsub.&gt;</code></td>
 <td>Entire PubSub Last-Value Cache, as a tree</td>
 </tr>
@@ -774,9 +775,15 @@ appropriate.
 <code>{ "status": "error", "message": ERROR_MESSAGE }</code></li>
 </ul>
 <h3 id="unsubscribing">Unsubscribing</h3>
-<p>Cancels all subscriptions for the specified client ID.</p>
+<p>Specifies a topic, or cancels all subscriptions for the specified
+client ID.</p>
 <h4 id="request-22">Request</h4>
-<pre><code>POST http://ADDRESS:PORT/api/webmesh/unsubscribe?client_id=CLIENT_ID</code></pre>
+<p>Unsubscribing a topic:</p>
+<pre><code>POST http://ADDRESS:PORT/api/webmesh/unsubscribe
+{ &quot;client_id&quot;: CLIENT_ID, &quot;topic&quot;: TOPIC }</code></pre>
+<p>Cancalling all subscriptions for the client ID:</p>
+<pre><code>POST http://ADDRESS:PORT/api/webmesh/unsubscribe
+{ &quot;client_id&quot;: CLIENT_ID }</code></pre>
 <h3 id="publishing">Publishing</h3>
 <p>Publishes the JSON contents to the SlowMesh topic.</p>
 <h4 id="request-23">Request</h4>
@@ -789,17 +796,17 @@ appropriate.
 <code>{ "status": "error", "message": ERROR_MESSAGE }</code></li>
 </ul>
 <h4 id="javascript-snippet-3">JavaScript Snippet</h4>
-<div class="sourceCode" id="cb48"><pre
-class="sourceCode javascript"><code class="sourceCode javascript"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> topic <span class="op">=</span> <span class="st">&#39;control.start&#39;</span><span class="op">;</span></span>
-<span id="cb48-2"><a href="#cb48-2" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> message <span class="op">=</span> {</span>
-<span id="cb48-3"><a href="#cb48-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;run_number&#39;</span><span class="op">:</span> <span class="dv">10</span><span class="op">,</span></span>
-<span id="cb48-4"><a href="#cb48-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;length&#39;</span><span class="op">:</span> <span class="dv">3600</span><span class="op">,</span></span>
-<span id="cb48-5"><a href="#cb48-5" aria-hidden="true" tabindex="-1"></a>}<span class="op">;</span></span>
-<span id="cb48-6"><a href="#cb48-6" aria-hidden="true" tabindex="-1"></a><span class="fu">fetch</span>(<span class="st">&#39;http://ADDRESS:PORT/api/webmesh/publish/&#39;</span> <span class="op">+</span> <span class="pp">encodeURIComponent</span>(topic)<span class="op">,</span> {</span>
-<span id="cb48-7"><a href="#cb48-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">method</span><span class="op">:</span> <span class="st">&#39;POST&#39;</span><span class="op">,</span></span>
-<span id="cb48-8"><a href="#cb48-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">headers</span><span class="op">:</span> { <span class="st">&#39;Content-Type&#39;</span><span class="op">:</span> <span class="st">&#39;application/json; charset=utf-8&#39;</span> }<span class="op">,</span></span>
-<span id="cb48-9"><a href="#cb48-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">body</span><span class="op">:</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">stringify</span>(message)<span class="op">,</span></span>
-<span id="cb48-10"><a href="#cb48-10" aria-hidden="true" tabindex="-1"></a>})<span class="op">;</span></span></code></pre></div>
+<div class="sourceCode" id="cb49"><pre
+class="sourceCode javascript"><code class="sourceCode javascript"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> topic <span class="op">=</span> <span class="st">&#39;control.start&#39;</span><span class="op">;</span></span>
+<span id="cb49-2"><a href="#cb49-2" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> message <span class="op">=</span> {</span>
+<span id="cb49-3"><a href="#cb49-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;run_number&#39;</span><span class="op">:</span> <span class="dv">10</span><span class="op">,</span></span>
+<span id="cb49-4"><a href="#cb49-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;length&#39;</span><span class="op">:</span> <span class="dv">3600</span><span class="op">,</span></span>
+<span id="cb49-5"><a href="#cb49-5" aria-hidden="true" tabindex="-1"></a>}<span class="op">;</span></span>
+<span id="cb49-6"><a href="#cb49-6" aria-hidden="true" tabindex="-1"></a><span class="fu">fetch</span>(<span class="st">&#39;http://ADDRESS:PORT/api/webmesh/publish/&#39;</span> <span class="op">+</span> <span class="pp">encodeURIComponent</span>(topic)<span class="op">,</span> {</span>
+<span id="cb49-7"><a href="#cb49-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">method</span><span class="op">:</span> <span class="st">&#39;POST&#39;</span><span class="op">,</span></span>
+<span id="cb49-8"><a href="#cb49-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">headers</span><span class="op">:</span> { <span class="st">&#39;Content-Type&#39;</span><span class="op">:</span> <span class="st">&#39;application/json; charset=utf-8&#39;</span> }<span class="op">,</span></span>
+<span id="cb49-9"><a href="#cb49-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">body</span><span class="op">:</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">stringify</span>(message)<span class="op">,</span></span>
+<span id="cb49-10"><a href="#cb49-10" aria-hidden="true" tabindex="-1"></a>})<span class="op">;</span></span></code></pre></div>
 
 
 </body>

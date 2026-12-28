@@ -601,11 +601,19 @@ POST http://ADDRESS:PORT/api/webmesh/subscribe
 - Error (invalid topic, unknown client ID): `{ "status": "error", "message": ERROR_MESSAGE }`
 
 ### Unsubscribing
-Cancels all subscriptions for the specified client ID.
+Specifies a topic, or cancels all subscriptions for the specified client ID.
 
 #### Request
+Unsubscribing a topic:
 ```
-POST http://ADDRESS:PORT/api/webmesh/unsubscribe?client_id=CLIENT_ID
+POST http://ADDRESS:PORT/api/webmesh/unsubscribe
+{ "client_id": CLIENT_ID, "topic": TOPIC }
+```
+
+Cancalling all subscriptions for the client ID:
+```
+POST http://ADDRESS:PORT/api/webmesh/unsubscribe
+{ "client_id": CLIENT_ID }
 ```
 
 ### Publishing

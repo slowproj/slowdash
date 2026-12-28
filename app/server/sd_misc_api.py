@@ -22,13 +22,13 @@ class MiscApiComponent(Component):
 
         doc = {
             'slowdash': {
-                'version': self.project.version
+                'version': self.project.version,
+                'server_timestamp': self._start_time,
             },
             'project': {
                 'name': config.get('name', 'Untitled Project'),
                 'title': config.get('title', ''),
                 'server_url': self.project.server_url,
-                'server_start_time': self.project.server_start_time,
                 'server_timeout': self.project.server_timeout,
                 'is_secure': self.project.is_secure,
                 'is_cgi': self.app.is_cgi,

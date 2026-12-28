@@ -242,6 +242,7 @@ export class StreamingReceiver extends DataReceiver {
         this.#openReceiver();
     }
 
+    
     #openReceiver() {
         if (
             (typeof SharedWorker !== 'undefined') &&    // SharedWorker is available

@@ -2,7 +2,7 @@ from slowpy.mesh import Tasklet
 tasklet = Tasklet()
 
 from slowpy.control import control_system as ctrl
-plant = ctrl.import_control_module('DummyDevice').first_order_plant(gain=0.1, noise=0.1)
+plant = ctrl.import_control_module('DummyDevice').first_order_plant(gain=0.1, process_noise=0.02, measurement_noise=0.1)
 plant.start()
 
 import slowpy.store
@@ -28,13 +28,20 @@ async def initialize():
         # Internals to browsers: fixed initial PID parameters; send them to the browser inputs
         Kp, Ki, Kd = 1, 1, 0
         limits_low, limits_high = -100, 100
-        await ctrl.form('pid_setup').aio_set({
-            'Kp': Kp, 'Ki': Ki,'Kd': Kd,
-            'limits_low': limits_low, 'limits_high': limits_high
-        })
+
+    await ctrl.form('pid_setup').aio_set({
+        'Kp': Kp, 'Ki': Ki,'Kd': Kd,
+        'limits_low': limits_low, 'limits_high': limits_high
+    })
     
     global pid
     pid = plant.control().pid(plant.state(), Kp=Kp, Ki=Ki, Kd=Kd, output_limits=(limits_low, limits_high))
+    
+    print(f'form: {form}')
+    print(f'limits: {limits_low}, {limits_high}')
+    print(f'pid_status: {pid.status().get()}')
+    
+    ctrl.stream('pid_status', pid.status().get())
 
     
 @tasklet.loop(interval=1)
@@ -101,16 +108,16 @@ def html_setup():
         <table>
           <tr><th>Loop Parameters</th>
             <td>
-              Kp: <input type="number" name="Kp" step="any" value="1.0" style="width:5em">
-              Ki: <input type="number" name="Ki" step="any" value="1.0" style="width:5em">
-              Kd: <input type="number" name="Kd" step="any" value="0.0" style="width:5em">
+              Kp: <input type="number" name="Kp" step="any" style="width:5em">
+              Ki: <input type="number" name="Ki" step="any" style="width:5em">
+              Kd: <input type="number" name="Kd" step="any" style="width:5em">
             </td>
             <td></td>
           </tr>
           <tr><th>Output Limits</th>
             <td>
-              Low: <input type="number" name="limits_low" step="any" value="-10.0" style="width:5em">
-              High: <input type="number" name="limits_high" step="any" value="10.0" style="width:5em">
+              Low: <input type="number" name="limits_low" step="any" style="width:5em">
+              High: <input type="number" name="limits_high" step="any" style="width:5em">
             </td>
             <td></td>
           </tr>

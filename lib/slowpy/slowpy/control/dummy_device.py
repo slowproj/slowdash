@@ -137,11 +137,13 @@ class FirstOrderPlant:
     """First-order system:
         dy/dt = (gain * u - y) / tau
     """
+    # TODO: add dead_time to make this more realistic, e.g., dy/dt = (gain * u[t-L]) / tau
 
-    def __init__(self, gain=1.0, tau=10, initial_value=0.0, noise=0):
+    def __init__(self, gain=1.0, tau=10, initial_value=0.0, process_noise=0, measurement_noise=0):
         self.gain = float(gain)
         self.tau = float(tau)
-        self.noise = noise
+        self.process_noise = abs(process_noise)
+        self.measurement_noise = abs(measurement_noise)
 
         self._u = 0.0
         self._y = float(initial_value)
@@ -159,7 +161,11 @@ class FirstOrderPlant:
         
     @property
     def state(self):
-        return self._y
+        if self.measurement_noise > 0:
+            return self._y + normal(0, self.measurement_noise)
+        else:
+            return self._y
+            
         
     @state.setter
     def state(self, value):
@@ -176,7 +182,7 @@ class FirstOrderPlant:
             self._y = y_inf + (self._y - y_inf) * math.exp(-dt / self.tau)
             self._time = now
             
-            self._y += normal(0, self.noise)  # this should be scaled with the time step
+            self._y += normal(0, self.process_noise) * math.sqrt(dt)
             
 
 
@@ -185,11 +191,12 @@ class SecondOrderPlant:
     d2y/dt2 + 2*zeta*omega*dy/dt + omega^2*y = gain*omega^2*u
     """
 
-    def __init__(self, gain=1.0, omega=0.2, zeta=0.5, initial_value=0.0, initial_velocity=0.0, noise=0):
+    def __init__(self, gain=1.0, omega=0.2, zeta=0.5, initial_value=0.0, initial_velocity=0.0, process_noise=0, measurement_noise=0):
         self.gain = float(gain)
         self.omega = float(omega)
         self.zeta = float(zeta)
-        self.noise = noise
+        self.process_noise = abs(process_noise)
+        self.measurement_noise = abs(measurement_noise)
 
         self._u = 0.0
         self._y = float(initial_value)
@@ -200,7 +207,8 @@ class SecondOrderPlant:
     @property
     def control_input(self):
         return self._u
-        
+
+    
     @control_input.setter
     def control_input(self, value):
         self._u = value
@@ -208,8 +216,12 @@ class SecondOrderPlant:
         
     @property
     def state(self):
-        return self._y
+        if self.measurement_noise > 0:
+            return self._y + normal(0, self.measurement_noise)
+        else:
+            return self._y
         
+    
     @state.setter
     def state(self, value):
         self._y = value
@@ -260,6 +272,6 @@ class SecondOrderPlant:
         self._v = v_new
         self._time = now
 
-        self._y += normal(0, self.noise)  # this should be scaled with the time step
+        self._y += normal(0, self.process_noise) * math.sqrt(dt)
 
         
