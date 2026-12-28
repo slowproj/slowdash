@@ -211,34 +211,34 @@ export class QueryReceiver extends DataReceiver {
 
 
 export class StreamingReceiver extends DataReceiver {
-    #onReceiveData;
-    #callbacks;
-    #url;
-    #sse;
+    #url = null;
+    #sse = null;
+    #clientId = null;
+    #onReceiveData = ()=>{};
+    #onServerConnect = ()=>{};
+    #onServerDisconnect = ()=>{};
     #sharedWorker = null;
     #sharedChannels = new Set();
-    #clientId;
-    #subscriptionList;
-    #subscriptionRequestList;
+    #serverTimestamp = 0;
+    #subscriptionList = new Set();
+    #subscriptionRequestList = new Set();
     #registerTimer = null;
     #warnedNotConnected = false;
     
-    constructor(onReceiveData, callbacks={}) {
-        const default_callbacks = {
+    constructor(onReceiveData, options={}) {
+        const defaults = {
             onServerConnect: () => {}, 
             onServerDisconnect: () => {},
+            serverTimestamp: 0,
         };
+        const opts = $.extend({}, defaults, options);
         
         super();
         this.#onReceiveData = onReceiveData;
-        this.#callbacks = $.extend({}, default_callbacks, callbacks);
+        this.#onServerConnect = opts.onServerConnect;
+        this.#onServerDisconnect = opts.onServerDisconnect;
 
-        this.#url = null;
-        this.#sse = null;
-        this.#clientId = null;
-        this.#subscriptionList = new Set();
-        this.#subscriptionRequestList = new Set();
-
+        this.#serverTimestamp = opts.serverTimestamp;
         this.#openReceiver();
     }
 
@@ -248,14 +248,28 @@ export class StreamingReceiver extends DataReceiver {
             (typeof SharedWorker !== 'undefined') &&    // SharedWorker is available
             (window.location.origin === new URL(import.meta.url).origin)
         ) {
+            const workerScript = './webmesh-worker.js?server_timestamp=' + this.#serverTimestamp;
             try {
-                const worker = new SharedWorker(new URL('./webmesh-worker.js', import.meta.url));
+                const worker = new SharedWorker(new URL(workerScript, import.meta.url));
                 this.#sharedWorker = worker;
                 
                 worker.port.onmessage = ({data}) => {
-                    if (data.type === 'connected') this.#callbacks.onServerConnect();
-                    if (data.type === 'disconnected') this.#callbacks.onServerDisconnect();
-                    if (data.type === 'message') this.#receiveStream(data.data);
+                    if (data.type === 'connected') {
+                        this.#warnedNotConnected = false;
+                        this.#onServerConnect();
+                    }
+                    if (data.type === 'disconnected') {
+                        this.#onServerDisconnect();
+                    }
+                    if (data.type === 'message') {
+                        this.#receiveStream(data.data);
+                    }
+                    if (data.type === 'timeout') {
+                        this.#warnNotConnected('timeout');
+                    }
+                    if (data.type === 'log') {
+                        (console[data.level] ?? console.log)('[WebMeshWorker]', ...data.args);
+                    }
                 };
                 
                 worker.onerror = () => {
@@ -264,20 +278,26 @@ export class StreamingReceiver extends DataReceiver {
                     }
                     worker.port.close();
                     this.#sharedWorker = null;
-                    this.#setup();
+                    this.#setupDirectStream();
                     this.subscribe([...this.#sharedChannels]);
                 };
                 
-                window.addEventListener('pagehide', event => {
-                    worker.port.postMessage('close');
-                    worker.port.close();
-                    if (event.persisted && this.#sharedWorker === worker) {
-                        window.addEventListener('pageshow', () => {
-                            this.#openReceiver();
-                            this.subscribe([...this.#sharedChannels]);
-                        }, {once:true});
-                    }
-                }, {once:true});
+                window.addEventListener(
+                    'pagehide', event => {
+                        worker.port.postMessage('close');
+                        worker.port.close();
+                        if (event.persisted && this.#sharedWorker === worker) /* for BFCache */ {
+                            window.addEventListener(
+                                'pageshow', () => {
+                                    this.#openReceiver();
+                                    this.subscribe([...this.#sharedChannels]);
+                                },
+                                { once: true }
+                            );
+                        }
+                    },
+                    { once: true }
+                );
                 
                 return;
                 
@@ -287,7 +307,7 @@ export class StreamingReceiver extends DataReceiver {
             }
         }
         
-        this.#setup();
+        this.#setupDirectStream();
     }
 
     
@@ -425,15 +445,16 @@ export class StreamingReceiver extends DataReceiver {
         }
         this.#warnedNotConnected = true;
         console.warn(
-            `SSE: unable to establish the streaming connection (${reason}).` +
-            'If many (>5) SlowDash tabs/windows are open to the same server,' +
-            'the browser\'s per-host HTTP/1.1 connections limit may have been reached;' +
-            'close some tabs, or use HTTP/2 via a reverse proxy.'
+            `SSE: unable to establish the streaming connection (${reason}). ` +
+            'If many (>5) SlowDash tabs/windows are open to the same server, ' +
+            'the browser\'s per-host HTTP/1.1 connections limit may have been reached; ' +
+            'close some tabs, or use HTTP/2 via a reverse proxy. ' +
+            'If this is not the case, the server is not reachable.'
         );
     }
 
     
-    #setup() {
+    #setupDirectStream() {
         if (this.#sse != null) {
             return true;
         }
@@ -475,7 +496,7 @@ export class StreamingReceiver extends DataReceiver {
         this.#sse.onclose = () => {
             console.log('SSE Closed');
             this.#sse = null;
-            this.#callbacks.onServerDisconnect();
+            this.#onServerDisconnect();
             for (const channel of this.#subscriptionList) {
                 this.#subscriptionRequestList.add(channel);
             }
@@ -492,7 +513,7 @@ export class StreamingReceiver extends DataReceiver {
             clearTimeout(this.#registerTimer);
             this.#warnedNotConnected = false;
             console.log('SSE Connected: client_id=' + this.#clientId);
-            this.#callbacks.onServerConnect();
+            this.#onServerConnect();
             this.subscribe([]);
         });
         
@@ -515,8 +536,8 @@ export class StreamingReceiver extends DataReceiver {
                 this.#subscriptionRequestList.add(channel);
             }
             this.#subscriptionList.clear();
-            this.#callbacks.onServerDisconnect();
-            setTimeout(()=>{this.#setup();}, 1000);
+            this.#onServerDisconnect();
+            setTimeout(()=>{this.#setupDirectStream();}, 1000);
         };
 
         return true;
@@ -595,6 +616,7 @@ export class Controller {
             this.streamingReceiver = new StreamingReceiver(handleStreamingData, {
                 onServerConnect: () => { this.callbacks.onServerConnect(); },
                 onServerDisconnect: () => { this.callbacks.onServerDisconnect(); },
+                serverTimestamp: config?._project?.slowdash?.server_timestamp ?? 0,
             });
         }
         else {

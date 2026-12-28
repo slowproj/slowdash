@@ -1,11 +1,20 @@
-// webmesh.js //
+// webmesh-worker.js //
 // Share one HTTP/1.1 event stream per SlowDash installation and browser profile.
 
 
-const clients = new Map();
-const base = new URL('../', self.location.href);
-let stream, id;
-const active = new Set();
+const baseUrl = new URL('../', self.location.href);
+let sse, clientId;
+let registerTimer = null, status='unconnected';
+const activeTopics = new Set();
+const clients = new Map();   //  port-> Set[topics]
+
+
+function client_console(level, ...args) {
+    (console[level] ?? console.log)(...args);
+    for (const port of clients.keys()) {
+        port.postMessage({ type: 'log', level: level, args: args.map(String) });
+    }
+}
 
 
 // The server supports only whole-client unsubscription. Re-register when
@@ -14,13 +23,16 @@ let pruneTimer;
 function prune() {
     clearTimeout(pruneTimer);
     pruneTimer = setTimeout(() => {
-        if (!stream || !id) {
+        if (! sse || ! clientId) {
             return;
         }
-        for (const topic of active) {
-            if ([...clients.values()].some(set => set.has(topic))) continue;
-            stream.close();
-            stream = id = null;
+        for (const topic of activeTopics) {
+            if ([...clients.values()].some(set => set.has(topic))) {
+                continue;
+            }
+            sse.close();
+            sse = null;
+            clientId = null;
             sendAll('disconnected');
             openStream();
             break;
@@ -37,15 +49,15 @@ function sendAll(type) {
 
 
 async function subscribe(topic) {
-    if (!id || active.has(topic)) {
+    if (! clientId || activeTopics.has(topic)) {
         return;
     }
     
-    const current = id;
-    active.add(topic);
+    const current = clientId;
+    activeTopics.add(topic);
     
     try {
-        const response = await fetch(new URL('api/webmesh/subscribe', base), {
+        const response = await fetch(new URL('api/webmesh/subscribe', baseUrl), {
             method: 'POST',
             headers: {'Content-Type':'application/json'},
             body: JSON.stringify({client_id:current, topic})
@@ -55,18 +67,18 @@ async function subscribe(topic) {
         }
         const reply = await response.json();
         if (reply.status !== 'ok') {
-            console.error('SlowDash subscription rejected', topic, reply.message);
-            if (current === id) {
-                active.delete(topic);
+            client_console('error', 'SlowDash subscription rejected', topic, reply.message);
+            if (current === clientId) {
+                activeTopics.delete(topic);
             }
         }
     }
     catch (err) {
-        if (current !== id) {
+        if (current !== clientId) {
             return;
         }
-        active.delete(topic);
-        console.error('SlowDash subscription failed', topic, err);
+        activeTopics.delete(topic);
+        client_console('error', 'SlowDash subscription failed', topic, err);
         
         setTimeout(
             () => {
@@ -81,29 +93,56 @@ async function subscribe(topic) {
 
 
 function openStream() {
-    const source = stream = new EventSource(new URL('event/webmesh/attach', base));
+    let source;
+    try {
+        source = sse = new EventSource(new URL('event/webmesh/attach', baseUrl));
+        status = 'connecting';
+    }
+    catch(error) {
+        sse?.close();
+        sse = null;
+        clientId = null;
+        client_console('error', 'SSE setup error: ' + String(error));
+        client_console('log', 'Data streaming is disabled.');
+        status = 'timeout';
+        sendAll('timeout');
+        return;
+    }
     
-    source.addEventListener('register', e => {
-        if (stream !== source) {
-            return;
-        }
-        id = JSON.parse(e.data).client_id;
-        active.clear();
+    if (registerTimer == null) {
+        registerTimer = setTimeout(() => {
+            registerTimer = null;
+            if (clientId == null) {
+                status = 'timeout';
+                sendAll('timeout');
+            }
+        }, 10000);
+    }
+    
+    sse.addEventListener('register', e => {
+        if (sse !== source) return;
+        clearTimeout(registerTimer);
+        registerTimer = null;
+        
+        clientId = JSON.parse(e.data).client_id;
+        activeTopics.clear();
         
         for (const topics of clients.values()) {
             topics.forEach(subscribe);
         }
+        
+        status = 'connected';
         sendAll('connected');
     });
     
-    source.onmessage = e => {
-        if (stream !== source) {
-            return;
-        }
+    sse.onmessage = e => {
+        if (sse !== source) return;
+        clearTimeout(registerTimer);
+        registerTimer = null;
         
         // The body may contain non-standard NaN values. Decode only the topic.
         const match = e.data.match(/"subscribed_topic"\s*:\s*("(?:[^"\\]|\\.)*")/);
-        if (!match) {
+        if (! match) {
             return;
         }
         const topic = JSON.parse(match[1]);
@@ -114,17 +153,23 @@ function openStream() {
         }
     };
     
-    source.onerror = () => {
-        if (stream !== source) {
-            return;
-        }
-        stream.close();
-        stream = id = null;
+    sse.onerror = () => {
+        if (sse !== source) return;
+        
+        sse.close();
+        sse = null;
+        clientId = null;
+        status = 'disconnected';
         sendAll('disconnected');
+        
         setTimeout(
-            () => { if (clients.size && !stream) openStream(); },
-            1500)
-        ;
+            () => {
+                if (clients.size && ! sse) {
+                    openStream();
+                }
+            },
+            1500
+        );
     };
 }
 
@@ -132,11 +177,14 @@ function openStream() {
 self.onconnect = ({ports:[port]}) => {
     const topics = new Set();
     clients.set(port, topics);
-    
-    if (! stream) {
+
+    if (! sse) {
         openStream();
     }
-    if (id) {
+    if (status === 'timeout') {
+        port.postMessage({type:'timeout'});
+    }
+    if (clientId) {
         port.postMessage({type:'connected'});
     }
     
@@ -145,10 +193,16 @@ self.onconnect = ({ports:[port]}) => {
             clients.delete(port);
             port.close();
             prune();
-            if (!clients.size && stream) {
-                stream.close();
-                stream = id = null;
-                active.clear();
+            
+            if (! clients.size) {
+                clearTimeout(registerTimer);
+                registerTimer = null;
+                if (sse) {
+                    sse.close();
+                    sse = null;
+                }
+                clientId = null;
+                activeTopics.clear();
             }
         }
         else if (data === 'clear') {
