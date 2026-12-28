@@ -29,6 +29,7 @@ export class SlowDash {
         this.currentDisplayTimeRange = null;
         this.resetDelay = 0;
 
+        this.redrawTimer = null;
         this.serverConnected = true;
         this.serverResponded = true;
         const serverStatusCss = {
@@ -220,8 +221,16 @@ export class SlowDash {
     }
 
 
-    redraw() {
-        this.controller.redraw();
+    redraw(debounce_delay=0.2) {
+        if (debounce_delay <= 0) {
+            this.controller.redraw();
+        }
+        else {
+            clearTimeout(this.redrawTimer);
+            this.redrawTimer = setTimeout(() => {
+                this.controller.redraw();
+            }, debounce_delay*1000);
+        }
     }
 
     
