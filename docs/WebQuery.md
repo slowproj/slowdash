@@ -143,7 +143,7 @@ GET http://ADDRESS:PORT/api/channels
 In addition to the channels in the data sources (databases), the list includes:
 
 - Names of variables exported by SlowTasks
-- Data channels flowing on SlowMesh `data.*` topics (via WebMesh)
+- Data channels flowing on SlowMesh `sd.data.*` topics (via WebMesh)
 
 ## Data Query
 ### Request
@@ -171,7 +171,7 @@ In addition to the data in the data sources (databases), the following can be qu
 
 - Values of variables exported by SlowTasks
   - Values are returned only if the query period specified by `length` and `to` includes the current time (typically a query with `to=0`).
-- Data flowing on SlowMesh `data.*` topics, cached by WebMesh (returned only if other components do not return the requested data)
+- Data flowing on SlowMesh `sd.data.*` topics, cached by WebMesh (returned only if other components do not return the requested data)
 
 The same API can also be used to read the SlowMesh Registry and the PubSub Last-Value Cache; see the next section.
 
@@ -220,7 +220,7 @@ Through the Registry, therefore, the last published value of any PubSub topic ca
 | `@registry:pubsub.TOPIC` | Last message published to `TOPIC` |
 | `@registry:pubsub.sd.task.spec.TASK_NAME.>` | Spec of the task, as a single JSON object |
 | `@registry:pubsub.sd.task.heartbeat.>` | Heartbeats of all tasks, as a single JSON object |
-| `@registry:pubsub.form.FORM_NAME.>` | Last input values of the web form |
+| `@registry:pubsub.sd.form.FORM_NAME.>` | Last input values of the web form |
 | `@registry:pubsub.>` | Entire PubSub Last-Value Cache, as a tree |
 
 #### Example
@@ -590,8 +590,8 @@ POST http://ADDRESS:PORT/api/webmesh/subscribe
 ```
 
 - At present, only the following topics can be subscribed to. SlowMesh topic filters cannot be used; use `*` and `>` literally as shown, and replace the `{...}` portion as appropriate.
-  - `data.*.{channel}`
-  - `form.{form_name}.>`
+  - `sd.data.*.{channel}`
+  - `sd.form.{form_name}.>`
   - `sd.task.life_event.>`
   - `sd.task.heartbeat.>`
   - `sd.task.stdout.>`
@@ -631,7 +631,7 @@ POST http://ADDRESS:PORT/api/webmesh/publish/TOPIC
 
 #### JavaScript Snippet
 ```javascript
-const topic = 'control.start';
+const topic = 'sd.control.start';
 const message = {
     'run_number': 10,
     'length': 3600,

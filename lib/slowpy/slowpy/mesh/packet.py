@@ -129,7 +129,7 @@ class DataPacket(MeshPacket):
 class FormPacket(MeshPacket):
     def __init__(self, form:str, element:str, value):
         '''
-        Creates a SlowMesh packet for the "form.>" topics.
+        Creates a SlowMesh packet for the "sd.form.>" topics.
         - Arguments:
             - form: the name of the form
             - element: the name of the form element

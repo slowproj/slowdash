@@ -10,9 +10,8 @@
       div.column{display: inline-block; vertical-align: top; width: 50%;}
   </style>
   <style type="text/css">
-html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span { line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -202,29 +201,29 @@ href="QuickTour.html">Quick Tour</a>
 <col style="width: 33%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>名前</th>
 <th>役割</th>
 <th>外部依存</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>control</td>
 <td>デバイスや外部制御システムのコントロール</td>
 <td>ベンダ提供ライブラリ（もしあれば）</td>
 </tr>
-<tr>
+<tr class="even">
 <td>(トップレベル)</td>
 <td>ヒストグラムなどのデータ解析部品</td>
 <td>-</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>store</td>
 <td>データ記録</td>
 <td>使用するデータベースシステム</td>
 </tr>
-<tr>
+<tr class="even">
 <td>mesh</td>
 <td>SlowMesh 通信</td>
 <td>SlowDash サーバー</td>
@@ -289,8 +288,8 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a hr
 (<code>sd_contents/html-test.html</code>):</p>
 <div class="sourceCode" id="cb6"><pre
 class="sourceCode html"><code class="sourceCode html"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">form</span><span class="dt">&gt;</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  Voltage output: <span class="dt">&lt;</span><span class="kw">input</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;value&quot;</span><span class="dt">&gt;</span></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;test.set_Vout()&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  Voltage output: <span class="dt">&lt;</span><span class="kw">input</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;value&quot;</span><span class="dt">&gt;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;test.set_Vout()&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
 <span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;/</span><span class="kw">form</span><span class="dt">&gt;</span></span></code></pre></div>
 <p>ブラウザ上で <code>Set</code>
 ボタンをクリックすると，<code>&lt;input name="value"&gt;</code>
@@ -776,44 +775,44 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb15-1"><a h
 <col style="width: 33%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>クラス</th>
 <th>URL 形式</th>
 <th>備考</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>DataStore_SQLite</code></td>
 <td><code>sqlite:///FILE_NAME</code></td>
 <td>第２引数はテーブル名</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>DataStore_PostgreSQL</code></td>
 <td><code>postgresql://USER:PASS@HOST:PORT/DB</code></td>
 <td>第２引数はテーブル名</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>DataStore_MySQL</code></td>
 <td><code>mysql://USER:PASS@HOST:PORT/DB</code></td>
 <td>第２引数はテーブル名</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>DataStore_InfluxDB2</code></td>
 <td><code>influxdb2://ORGANIZATION:TOKEN@HOST:PORT/BUCKET</code></td>
 <td>第２引数は measurement 名</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>DataStore_Redis</code></td>
 <td><code>redis://HOST:PORT/DB</code></td>
 <td></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>DataStore_HDF5</code></td>
 <td>（ファイル名）</td>
 <td>第２引数はデータセット名．ランごとのファイル記録など</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>DataStore_CSV</code></td>
 <td><code>csv:///FILE_NAME</code></td>
 <td></td>
@@ -988,7 +987,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb23-1"><a h
 <col style="width: 25%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>コマンド</th>
 <th>動作</th>
 <th>コマンド例</th>
@@ -996,31 +995,31 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb23-1"><a h
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>*IDN?</code></td>
 <td>デバイスIDを返す</td>
 <td><code>*IDN?</code></td>
 <td><code>MyMemoryDevice</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>Volt &lt;Value&gt;</code></td>
 <td>値を設定する</td>
 <td><code>V 10</code></td>
 <td>(なし)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>MEASure:Volt?</code></td>
 <td>値を取得する</td>
 <td><code>MEAS:V?</code></td>
 <td><code>10</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>*OPC?</code></td>
 <td>コマンドの完了を待ち，ステータスを返す</td>
 <td><code>*OPC?</code></td>
 <td><code>1</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>SYSTem:ERRor?</code></td>
 <td>エラーメッセージを返す</td>
 <td><code>SYST:ERR?</code></td>
@@ -1135,35 +1134,35 @@ class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb27-1"><a href=
 <col style="width: 33%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>パラメータ</th>
 <th>内容</th>
 <th>デフォルト</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>name</code></td>
 <td>タスク名</td>
 <td>（必須）</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>auto_start</code></td>
 <td>サーバー開始時にタスクを自動で開始するか（旧名
 <code>auto_load</code> も使用可）</td>
 <td><code>false</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>parameters</code></td>
 <td>スクリプトに渡すパラメータ</td>
 <td>なし</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>file_path</code></td>
 <td>スクリプトファイルのパス</td>
 <td><code>sd_contents/slowtask-{name}.py</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>host</code></td>
 <td>タスクを実行するホスト</td>
 <td>なし（ローカル）</td>
@@ -1381,25 +1380,25 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb33-1"><a h
 <col style="width: 60%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>値</th>
 <th>動作</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>sync</code> (default)</td>
 <td>関数を実行し，終了を待ち，正常終了なら
 <code>{ "status": "ok","return_value": result }</code> を返す　</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>single</code></td>
 <td>関数をバックグランド実行し，終了を待たずに
 <code>{ "status": "accepted" }</code>
 を返す．<br>関数実行中に同じ関数が呼ばれた場合は，実行は行わず，<code>{ "status": "notice", "message": "already running" }</code>
 を返す</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>parallel</code></td>
 <td>関数をバックグランド実行し，終了を待たずに
 <code>{ "status": "accepted" }</code>
@@ -1451,7 +1450,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb34-1"><a h
 <code>&lt;input type="submit"&gt;</code>）をクリックすると，その関数が呼ばれます：</p>
 <div class="sourceCode" id="cb35"><pre
 class="sourceCode html"><code class="sourceCode html"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">form</span><span class="dt">&gt;</span></span>
-<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;test.destroy_apparatus()&quot;</span><span class="dt">&gt;</span>Finish<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;test.destroy_apparatus()&quot;</span><span class="dt">&gt;</span>Finish<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
 <span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;/</span><span class="kw">form</span><span class="dt">&gt;</span></span></code></pre></div>
 <p>ここで，ボタン名の最後の括弧は，このボタンが SlowTask
 の関数に結び付けられていることを示しています．</p>
@@ -1473,9 +1472,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb36-1"><a h
 の値から取られます：</p>
 <div class="sourceCode" id="cb37"><pre
 class="sourceCode html"><code class="sourceCode html"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">form</span><span class="dt">&gt;</span></span>
-<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>  Voltage: <span class="dt">&lt;</span><span class="kw">input</span><span class="ot"> type</span><span class="op">=</span><span class="st">&quot;number&quot;</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;voltage&quot;</span><span class="ot"> value</span><span class="op">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
-<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>  Ramping: <span class="dt">&lt;</span><span class="kw">input</span><span class="ot"> type</span><span class="op">=</span><span class="st">&quot;number&quot;</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;ramping&quot;</span><span class="ot"> value</span><span class="op">=</span><span class="st">&quot;1&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
-<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;test.set_V0()&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>  Voltage: <span class="dt">&lt;</span><span class="kw">input</span> <span class="er">type</span><span class="ot">=</span><span class="st">&quot;number&quot;</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;voltage&quot;</span> <span class="er">value</span><span class="ot">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>  Ramping: <span class="dt">&lt;</span><span class="kw">input</span> <span class="er">type</span><span class="ot">=</span><span class="st">&quot;number&quot;</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;ramping&quot;</span> <span class="er">value</span><span class="ot">=</span><span class="st">&quot;1&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;test.set_V0()&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
 <span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;/</span><span class="kw">form</span><span class="dt">&gt;</span></span></code></pre></div>
 <p><code>&lt;input&gt;</code> の <code>name</code>
 属性が，関数の引数名に対応します． フォーム中の
@@ -1490,15 +1489,15 @@ class="sourceCode html"><code class="sourceCode html"><span id="cb37-1"><a href=
 <p>一つのフォームに複数のボタンを配置することもできます：</p>
 <div class="sourceCode" id="cb38"><pre
 class="sourceCode html"><code class="sourceCode html"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">form</span><span class="dt">&gt;</span></span>
-<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>  Ramping: <span class="dt">&lt;</span><span class="kw">input</span><span class="ot"> type</span><span class="op">=</span><span class="st">&quot;number&quot;</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;ramping&quot;</span><span class="ot"> value</span><span class="op">=</span><span class="st">&quot;1&quot;</span><span class="ot"> style</span><span class="op">=</span><span class="st">&quot;width:5em&quot;</span><span class="dt">&gt;</span>/sec</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>  Ramping: <span class="dt">&lt;</span><span class="kw">input</span> <span class="er">type</span><span class="ot">=</span><span class="st">&quot;number&quot;</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;ramping&quot;</span> <span class="er">value</span><span class="ot">=</span><span class="st">&quot;1&quot;</span> <span class="er">style</span><span class="ot">=</span><span class="st">&quot;width:5em&quot;</span><span class="dt">&gt;</span>/sec</span>
 <span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">p</span><span class="dt">&gt;</span></span>
-<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a>  V0: <span class="dt">&lt;</span><span class="kw">input</span><span class="ot"> type</span><span class="op">=</span><span class="st">&quot;number&quot;</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;V0&quot;</span><span class="ot"> value</span><span class="op">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;test.set_V0()&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
-<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a>  V1: <span class="dt">&lt;</span><span class="kw">input</span><span class="ot"> type</span><span class="op">=</span><span class="st">&quot;number&quot;</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;V1&quot;</span><span class="ot"> value</span><span class="op">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;test.set_V1()&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
-<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a>  V2: <span class="dt">&lt;</span><span class="kw">input</span><span class="ot"> type</span><span class="op">=</span><span class="st">&quot;number&quot;</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;V2&quot;</span><span class="ot"> value</span><span class="op">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;test.set_V2()&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
-<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a>  V3: <span class="dt">&lt;</span><span class="kw">input</span><span class="ot"> type</span><span class="op">=</span><span class="st">&quot;number&quot;</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;V3&quot;</span><span class="ot"> value</span><span class="op">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;test.set_V3()&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a>  V0: <span class="dt">&lt;</span><span class="kw">input</span> <span class="er">type</span><span class="ot">=</span><span class="st">&quot;number&quot;</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;V0&quot;</span> <span class="er">value</span><span class="ot">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;test.set_V0()&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a>  V1: <span class="dt">&lt;</span><span class="kw">input</span> <span class="er">type</span><span class="ot">=</span><span class="st">&quot;number&quot;</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;V1&quot;</span> <span class="er">value</span><span class="ot">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;test.set_V1()&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a>  V2: <span class="dt">&lt;</span><span class="kw">input</span> <span class="er">type</span><span class="ot">=</span><span class="st">&quot;number&quot;</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;V2&quot;</span> <span class="er">value</span><span class="ot">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;test.set_V2()&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a>  V3: <span class="dt">&lt;</span><span class="kw">input</span> <span class="er">type</span><span class="ot">=</span><span class="st">&quot;number&quot;</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;V3&quot;</span> <span class="er">value</span><span class="ot">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;test.set_V3()&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
 <span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">p</span><span class="dt">&gt;</span></span>
-<span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;test.set_all()&quot;</span><span class="dt">&gt;</span>Set All<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
-<span id="cb38-10"><a href="#cb38-10" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;test.stop()&quot;</span><span class="dt">&gt;</span>Stop Ramping<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
+<span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;test.set_all()&quot;</span><span class="dt">&gt;</span>Set All<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
+<span id="cb38-10"><a href="#cb38-10" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;test.stop()&quot;</span><span class="dt">&gt;</span>Stop Ramping<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
 <span id="cb38-11"><a href="#cb38-11" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;/</span><span class="kw">form</span><span class="dt">&gt;</span></span></code></pre></div>
 <div class="sourceCode" id="cb39"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> set_V0(V0:<span class="bu">float</span>, ramping:<span class="bu">float</span>):</span>
@@ -1514,15 +1513,15 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb39-1"><a h
 の名前の中に直接書くこともできます．</p>
 <div class="sourceCode" id="cb40"><pre
 class="sourceCode html"><code class="sourceCode html"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">form</span><span class="dt">&gt;</span></span>
-<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>  Ramping: <span class="dt">&lt;</span><span class="kw">input</span><span class="ot"> type</span><span class="op">=</span><span class="st">&quot;number&quot;</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;ramping&quot;</span><span class="ot"> value</span><span class="op">=</span><span class="st">&quot;1&quot;</span><span class="ot"> style</span><span class="op">=</span><span class="st">&quot;width:5em&quot;</span><span class="dt">&gt;</span>/sec</span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>  Ramping: <span class="dt">&lt;</span><span class="kw">input</span> <span class="er">type</span><span class="ot">=</span><span class="st">&quot;number&quot;</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;ramping&quot;</span> <span class="er">value</span><span class="ot">=</span><span class="st">&quot;1&quot;</span> <span class="er">style</span><span class="ot">=</span><span class="st">&quot;width:5em&quot;</span><span class="dt">&gt;</span>/sec</span>
 <span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">p</span><span class="dt">&gt;</span></span>
-<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a>  V0: <span class="dt">&lt;</span><span class="kw">input</span><span class="ot"> type</span><span class="op">=</span><span class="st">&quot;number&quot;</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;V0&quot;</span><span class="ot"> value</span><span class="op">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;test.set_V(ch=0)&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
-<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a>  V1: <span class="dt">&lt;</span><span class="kw">input</span><span class="ot"> type</span><span class="op">=</span><span class="st">&quot;number&quot;</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;V1&quot;</span><span class="ot"> value</span><span class="op">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;test.set_V(ch=1)&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
-<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a>  V2: <span class="dt">&lt;</span><span class="kw">input</span><span class="ot"> type</span><span class="op">=</span><span class="st">&quot;number&quot;</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;V2&quot;</span><span class="ot"> value</span><span class="op">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;test.set_V(ch=2)&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
-<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a>  V3: <span class="dt">&lt;</span><span class="kw">input</span><span class="ot"> type</span><span class="op">=</span><span class="st">&quot;number&quot;</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;V3&quot;</span><span class="ot"> value</span><span class="op">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;test.set_V(ch=3)&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
+<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a>  V0: <span class="dt">&lt;</span><span class="kw">input</span> <span class="er">type</span><span class="ot">=</span><span class="st">&quot;number&quot;</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;V0&quot;</span> <span class="er">value</span><span class="ot">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;test.set_V(ch=0)&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
+<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a>  V1: <span class="dt">&lt;</span><span class="kw">input</span> <span class="er">type</span><span class="ot">=</span><span class="st">&quot;number&quot;</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;V1&quot;</span> <span class="er">value</span><span class="ot">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;test.set_V(ch=1)&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
+<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a>  V2: <span class="dt">&lt;</span><span class="kw">input</span> <span class="er">type</span><span class="ot">=</span><span class="st">&quot;number&quot;</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;V2&quot;</span> <span class="er">value</span><span class="ot">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;test.set_V(ch=2)&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
+<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a>  V3: <span class="dt">&lt;</span><span class="kw">input</span> <span class="er">type</span><span class="ot">=</span><span class="st">&quot;number&quot;</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;V3&quot;</span> <span class="er">value</span><span class="ot">=</span><span class="st">&quot;0&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;test.set_V(ch=3)&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
 <span id="cb40-8"><a href="#cb40-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">p</span><span class="dt">&gt;</span></span>
-<span id="cb40-9"><a href="#cb40-9" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;test.set_all()&quot;</span><span class="dt">&gt;</span>Set All<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
-<span id="cb40-10"><a href="#cb40-10" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;test.stop()&quot;</span><span class="dt">&gt;</span>Stop Ramping<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
+<span id="cb40-9"><a href="#cb40-9" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;test.set_all()&quot;</span><span class="dt">&gt;</span>Set All<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
+<span id="cb40-10"><a href="#cb40-10" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;test.stop()&quot;</span><span class="dt">&gt;</span>Stop Ramping<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
 <span id="cb40-11"><a href="#cb40-11" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;/</span><span class="kw">form</span><span class="dt">&gt;</span></span></code></pre></div>
 <div class="sourceCode" id="cb41"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> set_V(ch:<span class="bu">int</span>, V0:<span class="bu">float</span>, ramping:<span class="bu">float</span>):</span>
@@ -1538,8 +1537,8 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb41-1"><a h
 の節を参照）．</p>
 <div class="sourceCode" id="cb42"><pre
 class="sourceCode html"><code class="sourceCode html"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">form</span><span class="dt">&gt;</span></span>
-<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;publish mydaq.control.start()&quot;</span><span class="dt">&gt;</span>Start<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
-<span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;publish mydaq.control.stop()&quot;</span><span class="dt">&gt;</span>Stop<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
+<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;publish mydaq.control.start()&quot;</span><span class="dt">&gt;</span>Start<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
+<span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;publish mydaq.control.stop()&quot;</span><span class="dt">&gt;</span>Stop<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
 <span id="cb42-4"><a href="#cb42-4" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;/</span><span class="kw">form</span><span class="dt">&gt;</span></span></code></pre></div>
 <p>publish されるデータは，括弧内の引数とフォームの
 <code>&lt;input&gt;</code> の name-value 対を合わせた dict です．</p>
@@ -1548,11 +1547,11 @@ class="sourceCode html"><code class="sourceCode html"><span id="cb42-1"><a href=
 に名前を付けると，<code>&lt;input&gt;</code> の change
 のたびに値がサーバーへ送られ，複数ブラウザ上でフォームの入力値が（ボタンを押す前でも）同期されます．
 また，フォームの値はプロジェクトディレクトリのファイル
-(<code>registry-pubsub-form.json</code>)
+(<code>registry-pubsub.sd.form.json</code>)
 に保存され，サーバーの終了・再スタート時に，以前のフォームの値が自動で設定されるようになります．</p>
 <div class="sourceCode" id="cb43"><pre
-class="sourceCode html"><code class="sourceCode html"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">form</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;voltage_control&quot;</span><span class="dt">&gt;</span></span>
-<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>  Ramping: <span class="dt">&lt;</span><span class="kw">input</span><span class="ot"> type</span><span class="op">=</span><span class="st">&quot;number&quot;</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;ramping&quot;</span><span class="ot"> value</span><span class="op">=</span><span class="st">&quot;1&quot;</span><span class="ot"> style</span><span class="op">=</span><span class="st">&quot;width:5em&quot;</span><span class="dt">&gt;</span>/sec</span>
+class="sourceCode html"><code class="sourceCode html"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">form</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;voltage_control&quot;</span><span class="dt">&gt;</span></span>
+<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>  Ramping: <span class="dt">&lt;</span><span class="kw">input</span> <span class="er">type</span><span class="ot">=</span><span class="st">&quot;number&quot;</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;ramping&quot;</span> <span class="er">value</span><span class="ot">=</span><span class="st">&quot;1&quot;</span> <span class="er">style</span><span class="ot">=</span><span class="st">&quot;width:5em&quot;</span><span class="dt">&gt;</span>/sec</span>
 <span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a>...</span>
 <span id="cb43-4"><a href="#cb43-4" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;/</span><span class="kw">form</span><span class="dt">&gt;</span></span></code></pre></div>
 <p>名前を付けたフォームの値は，SlowTask
@@ -1565,9 +1564,9 @@ SlowTask
 からストリーミングまたはエクスポートした値（後述）を使えば，タスクの状態に応じて，例えば実行中は
 Start ボタンを無効にする，といったことができます．</p>
 <div class="sourceCode" id="cb44"><pre
-class="sourceCode html"><code class="sourceCode html"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">form</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;run_control&quot;</span><span class="dt">&gt;</span></span>
-<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">input</span><span class="ot"> type</span><span class="op">=</span><span class="st">&quot;submit&quot;</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;test.start()&quot;</span><span class="ot"> value</span><span class="op">=</span><span class="st">&quot;Start&quot;</span><span class="ot"> sd-enabled</span><span class="op">=</span><span class="st">&quot;run_status[&#39;running&#39;]-&gt;invert()&quot;</span><span class="dt">&gt;</span></span>
-<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">input</span><span class="ot"> type</span><span class="op">=</span><span class="st">&quot;submit&quot;</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;test.stop()&quot;</span><span class="ot"> value</span><span class="op">=</span><span class="st">&quot;Stop&quot;</span><span class="ot"> sd-enabled</span><span class="op">=</span><span class="st">&quot;run_status[&#39;running&#39;]&quot;</span><span class="dt">&gt;</span></span>
+class="sourceCode html"><code class="sourceCode html"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">form</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;run_control&quot;</span><span class="dt">&gt;</span></span>
+<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">input</span> <span class="er">type</span><span class="ot">=</span><span class="st">&quot;submit&quot;</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;test.start()&quot;</span> <span class="er">value</span><span class="ot">=</span><span class="st">&quot;Start&quot;</span> <span class="er">sd-enabled</span><span class="ot">=</span><span class="st">&quot;run_status[&#39;running&#39;]-&gt;invert()&quot;</span><span class="dt">&gt;</span></span>
+<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">input</span> <span class="er">type</span><span class="ot">=</span><span class="st">&quot;submit&quot;</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;test.stop()&quot;</span> <span class="er">value</span><span class="ot">=</span><span class="st">&quot;Stop&quot;</span> <span class="er">sd-enabled</span><span class="ot">=</span><span class="st">&quot;run_status[&#39;running&#39;]&quot;</span><span class="dt">&gt;</span></span>
 <span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;/</span><span class="kw">form</span><span class="dt">&gt;</span></span></code></pre></div>
 <p><code>sd-enabled</code>
 に指定する値は真偽値である必要があります．値の変換については <a
@@ -1748,42 +1747,42 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb52-1"><a h
 <col style="width: 33%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>関数</th>
 <th>説明</th>
 <th>Tasklet での相当</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>_initialize(params)</code></td>
 <td>スクリプトのロード時に一度呼ばれる．<code>params</code> の値は
 SlowDash の設定で与えられる．</td>
 <td><code>@tasklet.initialize()</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>_run()</code></td>
 <td><code>_initialize()</code> の後に一度呼ばれる．</td>
 <td><code>@tasklet.once()</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>_loop()</code></td>
 <td><code>_initialize()</code>
 の後，ユーザーがシステムを停止するまで繰り返し呼ばれる．</td>
 <td><code>@tasklet.loop(interval=0)</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>_finalize()</code></td>
 <td><code>_run()</code> または <code>_loop()</code>
 の後に一度呼ばれる．</td>
 <td><code>@tasklet.finalize()</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>_get_html()</code></td>
 <td>HTML コンテンツを返す（後述）．</td>
 <td><code>@tasklet.content('html-{タスク名}.html')</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>_get_layout()</code></td>
 <td>SlowPlot レイアウトを返す（後述）．</td>
 <td><code>@tasklet.content('slowplot-{タスク名}.json')</code></td>
@@ -2092,7 +2091,7 @@ class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb64-1"><a href=
 <col style="width: 25%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>バックボーン</th>
 <th>URL 形式</th>
 <th>ブローカー</th>
@@ -2100,32 +2099,32 @@ class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb64-1"><a href=
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>SlowMQ</td>
 <td><code>slowmq://HOST:PORT</code> (HTTP) または
 <code>slowmqs://HOST:PORT</code> (HTTPS)</td>
 <td>不要 (SlowDash 組み込み)</td>
 <td>デフォルト．ファイアウォールを超えてアクセス可能</td>
 </tr>
-<tr>
+<tr class="even">
 <td>NATS</td>
 <td><code>nats://HOST</code></td>
 <td>別に NATS サーバーが必要</td>
 <td></td>
 </tr>
-<tr>
+<tr class="odd">
 <td>MQTT</td>
 <td><code>mqtt://HOST</code></td>
 <td>別に MQTT ブローカー（eclipse-mosquitto など）が必要</td>
 <td></td>
 </tr>
-<tr>
+<tr class="even">
 <td>RabbitMQ</td>
 <td><code>rabbitmq://USER:PASS@HOST/EXCHANGE</code></td>
 <td>別に RabbitMQ サーバーが必要</td>
 <td></td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Redis-PubSub</td>
 <td><code>redis://HOST/DB</code></td>
 <td>別に Redis サーバーが必要</td>
@@ -2176,25 +2175,25 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb66-1"><a h
 <col style="width: 50%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>関数の形</th>
 <th>渡されるもの</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>def handler()</code></td>
 <td>なし（受信したことだけを知りたい場合）</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>def handler(data)</code></td>
 <td>メッセージ本体</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>def handler(packet:DataPacket)</code></td>
 <td>MeshPacket に変換したメッセージ（後述）</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>def handler(headers, data)</code></td>
 <td>ヘッダとメッセージ本体．受信したトピック名は
 <code>headers['topic']</code></td>
@@ -2246,34 +2245,34 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb66-1"><a h
 <col style="width: 33%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>トピック</th>
 <th>内容</th>
 <th>MeshPacket</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>sd.data.store.{channel}</code></td>
 <td>記録するデータ（通常，記録用のタスクがデータベースに保存する）</td>
 <td><code>DataPacket</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>sd.data.stream.{channel}</code></td>
 <td>表示用のデータ（記録されない）</td>
 <td><code>DataPacket</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>sd.form.{form_name}.{element_name}</code></td>
 <td>名前を付けた HTML フォームの入力値</td>
 <td><code>FormPacket</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>sd.log.{level}.{logger}</code></td>
 <td>ログメッセージ</td>
 <td></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>sd.task.&gt;</code></td>
 <td>SlowDash の内部タスク管理</td>
 <td></td>
@@ -2297,19 +2296,19 @@ MeshPacket
 <col style="width: 33%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>MeshPacket</th>
 <th>対象トピック</th>
 <th>コンストラクタ</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>DataPacket</code></td>
 <td><code>sd.data.*.&gt;</code></td>
 <td><code>DataPacket(values, *, tag=None, timestamp=None)</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>FormPacket</code></td>
 <td><code>sd.form.*.&gt;</code></td>
 <td><code>FormPacket(form, element, value)</code></td>
@@ -2325,7 +2324,7 @@ MeshPacket
 class="sourceCode python"><code class="sourceCode python"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.mesh <span class="im">import</span> DataPacket</span>
 <span id="cb67-2"><a href="#cb67-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb67-3"><a href="#cb67-3" aria-hidden="true" tabindex="-1"></a>temp0 <span class="op">=</span> thermometer.ch(<span class="dv">0</span>).get()</span>
-<span id="cb67-4"><a href="#cb67-4" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> tasklet.mesh.aio_publish(DataPacket(temp0, tag<span class="op">=</span><span class="st">&#39;temp0&#39;</span>).to(<span class="st">&#39;data.store&#39;</span>))</span></code></pre></div>
+<span id="cb67-4"><a href="#cb67-4" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> tasklet.mesh.aio_publish(DataPacket(temp0, tag<span class="op">=</span><span class="st">&#39;temp0&#39;</span>).to(<span class="st">&#39;sd.data.store&#39;</span>))</span></code></pre></div>
 <p>publish するトピックはデフォルトで
 <code>sd.data.store.{channel}</code> で，<code>sd.data.store</code>
 の部分は <code>to(topic_prefix)</code>
@@ -2345,13 +2344,13 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb68-1"><a h
 は，チャンネル名をキー，値を値とする dict です．</p>
 <h4 id="formpacket">FormPacket</h4>
 <p>名前を付けた HTML
-フォームの入力値が変更されると，<code>form.{form_name}.{element_name}</code>
+フォームの入力値が変更されると，<code>sd.form.{form_name}.{element_name}</code>
 トピックにメッセージが publish されます． これを subscribe
 すれば，ボタンを押す前でも，入力値の変更に即座に反応することができます．</p>
 <div class="sourceCode" id="cb69"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb69-1"><a href="#cb69-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.mesh <span class="im">import</span> FormPacket</span>
 <span id="cb69-2"><a href="#cb69-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb69-3"><a href="#cb69-3" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;form.pid_setup.&gt;&#39;</span>)</span>
+<span id="cb69-3"><a href="#cb69-3" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;sd.form.pid_setup.&gt;&#39;</span>)</span>
 <span id="cb69-4"><a href="#cb69-4" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> handle_form(packet:FormPacket):</span>
 <span id="cb69-5"><a href="#cb69-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(packet.form, packet.element, packet.value)</span></code></pre></div>
 <p>逆に，<code>FormPacket</code> を publish
@@ -2545,7 +2544,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb83-1"><a h
 サーバーのメモリ上にのみ保持され，サーバーを再起動すると失われます．
 一部のエントリは，書き込みのたびにプロジェクトディレクトリのファイル（<code>registry-{パス}.json</code>）に保存され，次にサーバーが開始したときに自動で読み込まれます．
 現時点では，名前を付けた HTML
-フォームの入力値（<code>pubsub.form.&gt;</code>）のみが永続化の対象です．</p>
+フォームの入力値（<code>pubsub.sd.form.&gt;</code>）のみが永続化の対象です．</p>
 <h3 id="ブラウザからのアクセス">ブラウザからのアクセス</h3>
 <p>レジストリに記録された値は，データベース中のデータと同じようにブラウザから表示できます．
 データチャンネル名に <code>@registry:{キー}</code>
@@ -2563,7 +2562,7 @@ publish され，SlowDash のホーム画面のコンソールに表示されま
 この転送が不要な場合は，<code>Tasklet(use_mesh_stdio=False)</code>
 としてください．</p>
 <p>Python の標準の <code>logging</code> に書いたメッセージも，SlowMesh
-の <code>log.{レベル}.{ロガー名}</code> トピックに転送されます．</p>
+の <code>sd.log.{レベル}.{ロガー名}</code> トピックに転送されます．</p>
 <h2 id="使用例">使用例</h2>
 <p>SlowMesh を使って SlowTask
 を読み出し・記録・解析の機能ごとに分離する例が，<a

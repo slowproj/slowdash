@@ -67,7 +67,7 @@ HV を担当するタスクは，intent を受信してデバイスを設定し�
 
 # 実装
 ## コントロールメッセージ
-### トピック: `control.intent.{target}`
+### トピック: `sd.control.intent.{target}`
 ```json
 {
     "target": target,
@@ -118,7 +118,7 @@ HV を担当するタスクは，intent を受信してデバイスを設定し�
 
 
 ## データ形式
-### トピック: `data.{category}.{channel}`
+### トピック: `sd.data.{category}.{channel}`
 - `category` は，データ生成側が，データがどのように使われるかの期待を示す．
   - `monitor`: 主に実時間モニタを目的とした高頻度データ
   - `store`: 永続記録装置に記録することを期待した必要データ
@@ -140,14 +140,14 @@ HV を担当するタスクは，intent を受信してデバイスを設定し�
 
 
 ## モニタ
-モニタタスクが `control.intent.>` と `data.>` の両方を subscribe し，状態をチェックします．
+モニタタスクが `sd.control.intent.>` と `sd.data.>` の両方を subscribe し，状態をチェックします．
 期待した状態または状態遷移が起きない場合はエラーを出力します．
 
 - モニタが Intent を傍受したら，発行元に Observed を送る．
   - これにより，送り出し側は，Intent がモニタの対象になったことを確認して安心できる．
   - Observed が来なかったら，メッシュが不通かモニタが死んでいるということ．
 - モニタはエラー状態を時系列データとして送り出す．
-  - `monitor.{category}.{channel}`
+  - `sd.monitor.{category}.{channel}`
   - 各データ点（データがなくても）に対して，エラー状態の点を生成
   - Alarm タスクがこれを見てアラーム処理をする
   - Store タスクがこれを記録しても良い．過去のデータに対するエラー状態を取得できる．
@@ -155,7 +155,7 @@ HV を担当するタスクは，intent を受信してデバイスを設定し�
 エラーは状態で，アラーム発行は状態遷移でトリガされます．
 
 
-### トピック: `control.observed.{mesh_id}`
+### トピック: `sd.control.observed.{mesh_id}`
 ```json
 {
     "intent_id": intent_id,
@@ -165,8 +165,8 @@ HV を担当するタスクは，intent を受信してデバイスを設定し�
 ```
 - `intent_id` は，intent メッセージの Message ID．ヘッダから取得する．
 
-### トピック: `monitor.{category}.{channel}`
-- `category` は，`data` トピックと同じ
+### トピック: `sd.monitor.{category}.{channel}`
+- `category` は，`sd.data` トピックと同じ
 
 ```json
 {

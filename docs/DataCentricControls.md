@@ -67,7 +67,7 @@ Also, for many simple devices, the `consequences` section should be auto-generat
 
 # Implementation
 ## Control Message
-### Topic: `control.intent.{target}`
+### Topic: `sd.control.intent.{target}`
 ```json
 {
     "target": target,
@@ -118,7 +118,7 @@ Also, for many simple devices, the `consequences` section should be auto-generat
 
 
 ## Data Format
-### Topic: `data.{category}.{channel}`
+### Topic: `sd.data.{category}.{channel}`
 - `category` indicates how the data producer expects the data to be used.
   - `monitor`: High-frequency data intended primarily for real-time monitoring.
   - `store`: Essential data expected to be recorded in a persistent storage.
@@ -140,14 +140,14 @@ Also, for many simple devices, the `consequences` section should be auto-generat
 
 
 ## Monitor
-A monitor task subscribes to both `control.intent.>` and `data.>`, and checks the state.
+A monitor task subscribes to both `sd.control.intent.>` and `sd.data.>`, and checks the state.
 If an expected state or state transition does not occur, it outputs an error.
 
 - When the monitor intercepts an intent, it sends an Observed message back to the issuer.
   - This lets the issuing side confirm that the intent is now being monitored, giving it confidence.
   - If no Observed arrives, it means the mesh is down or the monitor has died.
 - The monitor outputs error states as time-series data.
-  - `monitor.{category}.{channel}`
+  - `sd.monitor.{category}.{channel}`
   - For each data point (even if no data arrives), a point representing the error state is generated.
   - An Alarm task watches this and handles alarm processing.
   - A Store task may also record this, enabling retrieval of error states for historical data.
@@ -155,7 +155,7 @@ If an expected state or state transition does not occur, it outputs an error.
 An error is a state; alarm issuance is triggered by a state transition.
 
 
-### Topic: `control.observed.{mesh_id}`
+### Topic: `sd.control.observed.{mesh_id}`
 ```json
 {
     "intent_id": intent_id,
@@ -165,8 +165,8 @@ An error is a state; alarm issuance is triggered by a state transition.
 ```
 - `intent_id` is the Message ID of the intent message, obtained from the header.
 
-### Topic: `monitor.{category}.{channel}`
-- `category` is the same as in the `data` topic.
+### Topic: `sd.monitor.{category}.{channel}`
+- `category` is the same as in the `sd.data` topic.
 
 ```json
 {

@@ -962,7 +962,7 @@ Its body is ordinary Python code, so you can also use a template engine such as 
 
 Giving a `<form>` element a name in an HTML panel causes its input values to be sent to the server whenever they change (on a `change` event).
 The displayed values are then immediately synchronized across browsers viewing the same page.
-When the server shuts down, the values are saved to a file in the project directory (`registry-pubsub-form.json`) and used as the initial form values at the next startup.
+When the server shuts down, the values are saved to a file in the project directory (`registry-pubsub.sd.form.json`) and used as the initial form values at the next startup.
 
 ```html
 <form name="testdaq">
@@ -972,7 +972,7 @@ When the server shuts down, the values are saved to a file in the project direct
 </form>
 ```
 
-For reference, `registry-pubsub-form.json` contains entries like this:
+For reference, `registry-pubsub.sd.form.json` contains entries like this:
 
 ```json
 {

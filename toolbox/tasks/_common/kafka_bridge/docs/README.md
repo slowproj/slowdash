@@ -19,7 +19,7 @@ SlowMesh uses a hierarchy of topic names. In Kafka, messages on the same topic c
 
 For example, with the project file below, the task forwards messages in two directions.
 
-- **Export** (SlowMesh to Kafka). The task subscribes to `control.>` and forwards the messages to the Kafka topic `control`. With `kafka_key_offset: 1`, it drops the first component of the SlowMesh topic name. A message on `control.HV.ch00.enabled` therefore has the Kafka key `HV.ch00.enabled`.
+- **Export** (SlowMesh to Kafka). The task subscribes to `sd.control.>` and forwards the messages to the Kafka topic `control`. With `kafka_key_offset: 2`, it drops the first two components of the SlowMesh topic name. A message on `sd.control.HV.ch00.enabled` therefore has the Kafka key `HV.ch00.enabled`.
 - **Import** (Kafka to SlowMesh). The task subscribes to the Kafka topic `data` and appends each message key to `kafka.data`. A message with the key `HV.ch00.readback` goes to `kafka.data.HV.ch00.readback`. A message with an empty or missing key goes to `kafka.data`.
 
 The Kafka value is the JSON representation of the SlowMesh message body. The key is a UTF-8 string. On import, both a Kafka tombstone and a JSON `null` become Python `None`.
@@ -60,9 +60,9 @@ slowdash_project:
         bootstrap.servers: localhost:9092
         auto.offset.reset: latest
         exports:
-          - mesh_topic: control.>
+          - mesh_topic: sd.control.>
             kafka_topic: control
-            kafka_key_offset: 1
+            kafka_key_offset: 2
         imports:
           - kafka_topic: data
             mesh_topic: kafka.data
@@ -84,8 +84,8 @@ Each of `exports` and `imports` accepts a single mapping or a list of mappings. 
 | Name | Default | Description | Example |
 |---|---|---|---|
 | `kafka_topic` | Required | Kafka topic to write to or read from | `control`, `data` |
-| `mesh_topic` (export) | Required | SlowMesh topic or subscription pattern | `control.>` |
-| `kafka_key_offset` (export) | `0` | Number of leading dot-separated components to remove from the topic name. With `0`, the entire name becomes the key. | `1` |
+| `mesh_topic` (export) | Required | SlowMesh topic or subscription pattern | `sd.control.>` |
+| `kafka_key_offset` (export) | `0` | Number of leading dot-separated components to remove from the topic name. With `0`, the entire name becomes the key. | `2` |
 | `mesh_topic` (import) | Value of `kafka_topic` | SlowMesh topic to which the key is appended | `kafka.data` |
 
 If the same Kafka topic appears more than once in `imports`, the last mapping takes effect.
@@ -107,8 +107,8 @@ The [example project](../examples/slowdash.yaml) runs two tasks, `kafka_bridge` 
 
 | Action | SlowMesh topic | Kafka topic | Kafka key |
 |---|---|---|---|
-| Start (export) | `control.start` | `control` | `start` |
-| Stop (export) | `control.stop` | `control` | `stop` |
+| Start (export) | `sd.control.start` | `control` | `start` |
+| Stop (export) | `sd.control.stop` | `control` | `stop` |
 | Measurement (import) | `kafka.data.randomwalk` | `data` | `randomwalk` |
 
 Clicking **Start** sends the value of the **Target** field in the message body, for example `{"target": "10"}`. The program starts a random walk around the target and sends a JSON object with `timestamp` and `value` fields about every 0.2 seconds.

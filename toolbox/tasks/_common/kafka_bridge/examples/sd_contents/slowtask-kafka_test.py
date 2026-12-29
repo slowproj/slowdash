@@ -36,7 +36,7 @@ def html():
     <form name="kafka_test">
       Target: <input name="target" value="10">
       <p>
-      <button name="publish control.start()">Start</button>
-      <button name="publish control.stop()">Stop</button>
+      <button name="publish sd.control.start()">Start</button>
+      <button name="publish sd.control.stop()">Stop</button>
     </form>
     '''

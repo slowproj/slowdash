@@ -53,7 +53,7 @@ These provide SlowMesh-related services inside the SlowDash server.
 - Registry (Key-Value Store) service
 - PubSub Last-Value Cache (subscribes to all PubSub topics and stores received data in the Registry)
 - WebMesh API: publish using HTTP POST and subscribe using Server-Sent Events (SSE)
-- TODO: Control History (subscribe to the PubSub `control.>` and `sd.rpc.>` topics and store received data in a database)
+- TODO: Control History (subscribe to the PubSub `sd.control.>` and `sd.rpc.>` topics and store received data in a database)
 
 ### SlowMQ Backbone
 SlowMQ is the PubSub broker built into SlowDash. Because it is included in the SlowDash server process, it can be used as-is without any additional configuration.
@@ -66,14 +66,14 @@ Typically, SlowMesh is constructed by the Tasklet described later.
 
 ##### Publish
 ```python
-topic = 'data.store.temp0'
+topic = 'sd.data.store.temp0'
 data = { 'temp0': { 't': t, 'x': temp0 } }
 await tasklet.mesh.aio_publish(topic, data)
 ```
 
 ##### Subscribe
 ```python
-@tasklet.mesh.on('data.store.>')  # Specify a callback to be invoked when a message is received
+@tasklet.mesh.on('sd.data.store.>')  # Specify a callback to be invoked when a message is received
 async def handle_data(headers, data):
     topic = headers.get('topic')
     ...
@@ -116,12 +116,12 @@ When a backbone other than SlowMQ or NATS is used, these special characters are 
 
 | Backbone  | Hierarchy Separator | One-Level Match | Any Number of Trailing Levels | Example 1 | Example 2 |
 |--------------|--------------|------------|--------------------|---|--|
-| (original characters) | `.` | `*` | `>` | `data.store.>` | `data.*.HV.ch100` |
-| SlowMQ       | `.`          | `*`        | `>`                | `data.store.>` | `data.*.HV.ch100` |
-| NATS         | `.`          | `*`        | `>`                | `data.store.>` | `data.*.HV.ch100` |
-| MQTT         | `/`          | `+`        | `#`                | `data/store/#` | `data/+/HV/ch100` |
-| RabbitMQ     | `.`          | `*`        | `#`                | `data.store.#` | `data.*.HV.ch100` |
-| Redis-PubSub | `:`          | `*` (approximate behavior) | `*` (approximate behavior) | `data:store:*` | `data:*:HV:ch100` |
+| (original characters) | `.` | `*` | `>` | `sd.data.store.>` | `sd.data.*.HV.ch100` |
+| SlowMQ       | `.`          | `*`        | `>`                | `sd.data.store.>` | `sd.data.*.HV.ch100` |
+| NATS         | `.`          | `*`        | `>`                | `sd.data.store.>` | `sd.data.*.HV.ch100` |
+| MQTT         | `/`          | `+`        | `#`                | `sd/data/store/#` | `sd/data/+/HV/ch100` |
+| RabbitMQ     | `.`          | `*`        | `#`                | `sd.data.store.#` | `sd.data.*.HV.ch100` |
+| Redis-PubSub | `:`          | `*` (approximate behavior) | `*` (approximate behavior) | `sd:data:store:*` | `sd:data:*:HV:ch100` |
 
 Including characters such as `/`, `#`, `+`, or `:` in topic names can cause problems when using a backbone for which those characters are special.
 It is better to avoid using these characters.
@@ -143,7 +143,7 @@ The following MeshPackets are currently available.
 |`sd.control.>` | `ControlPacket()` TODO: not implemented |
 
 #### Example for Data Topics
-The following example uses `mesh.DataPacket`, the MeshPacket for `data.>` topics. Data sent on this topic uses the SlowDash format described in [Data Model](DataModel.html). It is slightly complex, as follows:
+The following example uses `mesh.DataPacket`, the MeshPacket for `sd.data.>` topics. Data sent on this topic uses the SlowDash format described in [Data Model](DataModel.html). It is slightly complex, as follows:
 ```python
 {
     channel: {
@@ -170,7 +170,7 @@ In other words, writing directly to the data store and publishing through SlowMe
 ```python
 from slowpy.mesh import DataPacket
 
-@tasklet.mesh.on('data.>')  # Specify a callback to be invoked when a message is received
+@tasklet.mesh.on('sd.data.>')  # Specify a callback to be invoked when a message is received
 async def handle_data(data:DataPacket):
     t = data.timestamp
     for ch, value in data.values.items():
@@ -502,7 +502,7 @@ The behavior described here concerns the case where multiple MeshStdio instances
 
 
 ## Log Message Redirection (MeshLogger)
-By setting the `MeshLogHandler` to the Python's standard logging, the log messages will be published to the `log` topic of the Mesh:
+By setting the `MeshLogHandler` to the Python's standard logging, the log messages will be published to the `sd.log` topic of the Mesh:
 
 ```python
     import logging
@@ -511,7 +511,7 @@ By setting the `MeshLogHandler` to the Python's standard logging, the log messag
     logging.getLogger().addHandler(log_handler)
     await log_handler.aio_start(mesh)
 
-    logging.info('hello from MeshLogger')   --> # mesh.aio_publish('log.myscript.INFO', {'message':...})
+    logging.info('hello from MeshLogger')   --> # mesh.aio_publish('sd.log.INFO.myscript', {'message':...})
     #...
 
     await log_handler.aio_stop()
@@ -529,7 +529,7 @@ Otherwise, the messages before pubsub start will not be published. Also, in eith
 ## HTTP Bridge (WebMesh)
 WebMesh is part of the SlowDash server process and allows Publish / Subscribe operations on SlowMesh to be performed over HTTP.
 Publish is implemented using ordinary POST requests, while Subscribe is implemented using Server-Sent Events (SSE).
-At present, only some topics, such as `data.*.`, can be subscribed to.
+At present, only some topics, such as `sd.data.*.`, can be subscribed to.
 
 ### Subscribe
 To subscribe, first establish an SSE connection to `event/webmesh/attach` and obtain a client ID from the `register` event delivered over SSE.
@@ -549,7 +549,7 @@ Then use this client ID to subscribe to a topic.
         headers: { 'Content-Type': 'application/json; charset=utf-8' },
         body: JSON.stringify({
            'client_id': client_id,
-           'topic': 'data.*.HV.ch0.V',
+           'topic': 'sd.data.*.HV.ch0.V',
         })
     });
 ```
@@ -568,8 +568,8 @@ The currently implemented subscribable topics are listed below.
 At present, SlowMesh PubSub topic filters cannot be used in topic names specified for streaming.
 Use `*` and `>` literally as shown in the topic names below, and replace the `{channel}` portion as appropriate.
 
-- `data.*.{channel}`
-- `form.{form_name}.>`
+- `sd.data.*.{channel}`
+- `sd.form.{form_name}.>`
 - `sd.task.life_event.>`
 - `sd.task.heartbeat.>`
 - `sd.task.stdout.>`
@@ -578,7 +578,7 @@ Use `*` and `>` literally as shown in the topic names below, and replace the `{c
 ### Publish
 To Publish, simply POST to `api/webmesh/publish/{topic}`.
 ```javascript
-    const topic = 'control.start';
+    const topic = 'sd.control.start';
     const message = {
        'run_number': 10,
        'length': 3600,
@@ -767,11 +767,11 @@ async def my_work(tick):
     data = await HV.ch(0).aio_get()
     packet = DataPacket(data, tag='HV.ch00')
     
-    await tasklet.mesh.aio_publish(packet.to('data.stream'))
+    await tasklet.mesh.aio_publish(packet.to('sd.data.stream'))
     
     # Record in the database once every 10 calls
     if tick:
-        await tasklet.mesh.aio_publish(packet.to('data.store'))
+        await tasklet.mesh.aio_publish(packet.to('sd.data.store'))
 ```
 
 Multiple tick intervals can also be specified.
@@ -782,15 +782,15 @@ async def my_work(tick):
     data = await HV.ch(0).aio_get()
     packet = DataPacket(data, tag='HV.ch00')
     
-    await tasklet.mesh.aio_publish(packet.to('data.stream'))
+    await tasklet.mesh.aio_publish(packet.to('sd.data.stream'))
     
     # Record in the temporary database (short-term, high-density) once every 10 calls
     if tick.transient_store:
-        await tasklet.mesh.aio_publish(packet.to('data.transient_store'))
+        await tasklet.mesh.aio_publish(packet.to('sd.data.transient_store'))
         
     # Record in the persistent database once every 60 calls
     if tick.store:
-        await tasklet.mesh.aio_publish(packet.to('data.store'))
+        await tasklet.mesh.aio_publish(packet.to('sd.data.store'))
 ```
 
 Again, do not use `time.sleep()` inside user functions. (`await control_system.aio_sleep()` is allowed.)
@@ -885,9 +885,9 @@ Even when Tasklet is not explicitly used in a script, an arbitrary Python script
 # Example Projects
 Examples using the basic SlowTask functions are available in `ExampleProjects/Experimental/Mesh/`.
 
-- `slowtask-randomwalk.py` generates dummy data and publishes it to `data.store.HV.ch0.V`
-- `slowtask-store.py` subscribes to `data.store.>` and stores the received data in a SlowPy DataStore
-- `slowtask-histogram.py` subscribes to `data.*.>`, creates histograms from the received data, and publishes them to `data.stream.histogram.{Channel}`
+- `slowtask-randomwalk.py` generates dummy data and publishes it to `sd.data.store.HV.ch0.V`
+- `slowtask-store.py` subscribes to `sd.data.store.>` and stores the received data in a SlowPy DataStore
+- `slowtask-histogram.py` subscribes to `sd.data.*.>`, creates histograms from the received data, and publishes them to `sd.data.stream.histogram.{Channel}`
 - Set-point configuration for `slowtask-randomwalk.py` from the browser via RPC
 - start/stop control for `slowtask-randomwalk.py` from the browser via PubSub
 - `slowtask-store.py` exports the `disk_usage` variable, which the browser displays as data
@@ -959,15 +959,15 @@ def loop():
     tasklet.mesh.publish(DataPacket(data, tag='HV.ch0.V').to('sd.data.store'))
 ```
 
-Readout start and stop are controlled by the PubSub topics `control.start` and `control.stop`.
+Readout start and stop are controlled by the PubSub topics `sd.control.start` and `sd.control.stop`.
 The operating state is also recorded in the Registry when starting and stopping.
 ```python
-@tasklet.mesh.on('control.start')
+@tasklet.mesh.on('sd.control.start')
 async def start(params):
     device.is_running = True
     await tasklet.mesh.registry.aio_set('setup.run.status', 'running')
 
-@tasklet.mesh.on('control.stop')
+@tasklet.mesh.on('sd.control.stop')
 async def stop(params):
     device.is_running = False
     await tasklet.mesh.registry.aio_set('setup.run.status', 'idle')
@@ -983,7 +983,7 @@ def set_value(value:float):
 #### Data Storage Task (`slowtask-store.py`)
 Data published by the RandomWalk task is subscribed to by the store task and recorded in the database.
 ```python
-@tasklet.mesh.on('data.store.>')
+@tasklet.mesh.on('sd.data.store.>')
 def store(data:DataPacket):
     datastore.append(data.values, tag=data.tag, timestamp=data.timestamp)
 ```
@@ -1065,7 +1065,7 @@ def stream_hist():
         tasklet.mesh.publish(DataPacket(hist, tag=f'histogram.{channel}').to('sd.data.stream'))
 ```
 Arrival-data analysis and histogram publishing are separate callbacks so that histograms are published at a fixed interval regardless of the incoming data rate.
-Because the data-storage task subscribes only to `data.store.>`, data published to `data.stream` is not stored and appears only on the online display.
+Because the data-storage task subscribes only to `sd.data.store.>`, data published to `sd.data.stream` is not stored and appears only on the online display.
 
 In addition to subscribing to start/stop, the `is_running` status is read during initialize from the value set by RandomWalk in the Registry, so the status is handled correctly even if the analysis process is stopped and restarted.
 ```python
@@ -1074,12 +1074,12 @@ async def initialize():
     global is_running
     is_running = (await tasklet.mesh.registry.aio_get('setup.run.status', 'dead') == 'running')
 
-@tasklet.mesh.on('control.start')
+@tasklet.mesh.on('sd.control.start')
 async def start():
     global is_running
     is_running = True
 
-@tasklet.mesh.on('control.stop')
+@tasklet.mesh.on('sd.control.stop')
 async def stop():
     global is_running
     is_running = False
@@ -1095,8 +1095,8 @@ The browser Web form publishes start/stop commands and performs set-point RPC ca
   <button name="randomwalk.set_value()">Set</button>
   <p>  
   <b>Run Controls (V0)</b> (Publish)<br>
-  <button name="publish control.start()">Start</button>
-  <button name="publish control.stop()">Stop</button>
+  <button name="publish sd.control.start()">Start</button>
+  <button name="publish sd.control.stop()">Stop</button>
   <p>  
   <b>Run Controls (V1)</b> (No-Tasklet Function Call)<br>
   <button name="no_tasklet.start()">Start</button>
@@ -1106,16 +1106,16 @@ The browser Web form publishes start/stop commands and performs set-point RPC ca
 The `name` attribute of a button (`<button>` or `<input type="submit">`) describes the action to perform when the button is clicked.
 
 - `randomwalk.set_value()`: Remotely call the `set_value()` function of the randomwalk task. The function arguments are formed by combining the argument list written here (empty in this example) with the name-value pairs of the other `<input>` elements.
-- `publish control.start()`: Publish to the `control.start` topic. The published data is a JSON object combining the argument list (empty in this example) with the name-value pairs of the other `<input>` elements.
+- `publish sd.control.start()`: Publish to the `sd.control.start` topic. The published data is a JSON object combining the argument list (empty in this example) with the name-value pairs of the other `<input>` elements.
 
-In addition, when a `name` is specified on the `<form>` element, a change in an `<input>` field causes the changed value to be published to the `form.{form_name}.{element_name}` topic. At the same time, the page subscribes to `form.{form_name}.>` so that when the same form is changed in another browser, the change is immediately reflected.
+In addition, when a `name` is specified on the `<form>` element, a change in an `<input>` field causes the changed value to be published to the `sd.form.{form_name}.{element_name}` topic. At the same time, the page subscribes to `sd.form.{form_name}.>` so that when the same form is changed in another browser, the change is immediately reflected.
 
 #### SlowPlot Layout (`slowplot-control.json`)
 This layout arranges the following elements:
 
 - Web form for controlling the readout task (`html-startstop.html`)
 - Plot of data stored in the database by the Store task (time-series plot of `HV.ch0.V`)
-- Display of online analysis results streamed by the Histogram task (`data.stream.histogram.HV.ch0.V` plot)
+- Display of online analysis results streamed by the Histogram task (`sd.data.stream.histogram.HV.ch0.V` plot)
 - Display of values received directly from data published by the RandomWalk task through the streaming channel (Single Value Display of `HV.ch0.V`)
 - Display of `disk_usage` exported by the Store task (`store.data_usage` data channel)
 - Display of HTML content dynamically generated by the Store task (disk-usage table; dynamically generated `sd_contents/html-disk_usage.html` file content)
@@ -1281,7 +1281,7 @@ Creates an SSE connection channel.
 
 #### POST `api/webmesh/subscribe`
 Specifies a topic to subscribe to. It may be called multiple times.
-Specify `client_id` and `topic` in the JSON POST body, for example `{"client_id":"...","topic":"data.*.temperature"}`. For forms, subscribe to `form.{form_name}.>`.
+Specify `client_id` and `topic` in the JSON POST body, for example `{"client_id":"...","topic":"sd.data.*.temperature"}`. For forms, subscribe to `sd.form.{form_name}.>`.
 
 #### POST `api/webmesh/unsubscribe?client_id={client_id}`
 Cancels all subscriptions for the specified `client_id`.
@@ -1292,7 +1292,7 @@ Publishes to SlowMesh.
 ### General Data Interface
 
 #### GET `api/channels`
-Returns a list of data channels flowing on `data.*` topics.
+Returns a list of data channels flowing on `sd.data.*` topics.
 
 #### GET `api/data/{*}`
 Returns cached data, only if other components do not return the requested data.

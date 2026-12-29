@@ -959,7 +959,7 @@ The published data is a dict combining the arguments in the parentheses and the 
 
 #### Form Synchronization
 If a `<form>` is given a name, its values are sent to the server on every change of an `<input>`, and the form input values are synchronized across multiple browsers (even before a button is pressed).
-Also, the form values are saved to a file in the project directory (`registry-pubsub-form.json`), and the previous form values are automatically restored when the server is stopped and restarted.
+Also, the form values are saved to a file in the project directory (`registry-pubsub.sd.form.json`), and the previous form values are automatically restored when the server is stopped and restarted.
 ```html
 <form name="voltage_control">
   Ramping: <input type="number" name="ramping" value="1" style="width:5em">/sec
@@ -1511,12 +1511,12 @@ async def handle_data(data:DataPacket):
 The `values` of a received DataPacket is a dict with channel names as keys and values as values.
 
 #### FormPacket
-When an input value of a named HTML form is changed, a message is published to the `form.{form_name}.{element_name}` topic.
+When an input value of a named HTML form is changed, a message is published to the `sd.form.{form_name}.{element_name}` topic.
 By subscribing to it, changes of input values can be responded to immediately, even before a button is pressed.
 ```python
 from slowpy.mesh import FormPacket
 
-@tasklet.mesh.on('form.pid_setup.>')
+@tasklet.mesh.on('sd.form.pid_setup.>')
 async def handle_form(packet:FormPacket):
     print(packet.form, packet.element, packet.value)
 ```
@@ -1690,7 +1690,7 @@ If the `with_meta` option of `aio_get()` is set to `True`, metadata including th
 ### Persistence
 Registry values are normally kept only in the memory of the SlowDash server, and are lost when the server is restarted.
 Some entries are saved to a file in the project directory (`registry-{PATH}.json`) on every write, and are automatically loaded the next time the server starts.
-Currently, only the input values of named HTML forms (`pubsub.form.>`) are persisted.
+Currently, only the input values of named HTML forms (`pubsub.sd.form.>`) are persisted.
 
 ### Access from the Browser
 Values recorded in the registry can be displayed on the browser, just like data in a database.
@@ -1706,7 +1706,7 @@ Messages written to the standard output / standard error in a SlowTask, by `prin
 (They are also written to the local standard output.)
 If this forwarding is not needed, use `Tasklet(use_mesh_stdio=False)`.
 
-Messages written to Python's standard `logging` are also forwarded to the SlowMesh topic `log.{LEVEL}.{LOGGER_NAME}`.
+Messages written to Python's standard `logging` are also forwarded to the SlowMesh topic `sd.log.{LEVEL}.{LOGGER_NAME}`.
 
 ## Examples
 An example of separating SlowTasks by function (reading, recording, and analysis) using SlowMesh is in the [Quick Tour](QuickTour.html).

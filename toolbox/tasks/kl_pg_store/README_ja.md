@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-`kl_pg_store` は, 長期間の実験の時系列データを想定して, `data.store.>` の `DataPacket` を, PostgreSQLに保存するslowtaskです.
+`kl_pg_store` は, 長期間の実験の時系列データを想定して, `sd.data.store.>` の `DataPacket` を, PostgreSQLに保存するslowtaskです.
 PostgreSQLの基本機能を活用し, コア機能はextensionや, 外部ツールに依存しません.
 コア概念は他のRDBでの設計にも流用可能です.
 KamLAND2実験のslow controlデータの収集のために構築されましたが, **KamLAND実験特有のものはない, 汎用の構成です**.
@@ -124,22 +124,22 @@ slowdash_project:
    export KL_MONITOR_DB=postgresql://kl_monitor:PASSWORD@localhost:15432/kldb
    ```
  - `data_source`: Slowdashのplotは, `kl_monitor` で `records` viewを読みます. 数値は `value` を, histogramなどのobjectは `value_jsonb` を読みます.
- - `task`: slowtask `kl_pg_store` が, `data.store.>` のmessageを受け取って, `kl_writer` でDBに書き込みます. DBに書き込めなかったmessageは `spool` のファイルに残ります (後述の[slowtaskの動作](#slowtaskの動作)).
+ - `task`: slowtask `kl_pg_store` が, `sd.data.store.>` のmessageを受け取って, `kl_writer` でDBに書き込みます. DBに書き込めなかったmessageは `spool` のファイルに残ります (後述の[slowtaskの動作](#slowtaskの動作)).
 
 Slowdashはいつも通りに起動します. Slowdashをdockerで動かす場合は, 後述の[Slowdashをdockerで動かす](#slowdashをdockerで動かす)の手順で, DBに接続します.
 
 ### 3. データを送る, 見る
-SlowdashのWebMeshに, `data.store.` で始まるtopicで `DataPacket` を送ります. `t` は時刻, `x` は値です.
+SlowdashのWebMeshに, `sd.data.store.` で始まるtopicで `DataPacket` を送ります. `t` は時刻, `x` は値です.
 ```bash
 curl -X POST -H 'Content-Type: application/json' \
   -d '{ "env.laboratory.temperature": { "t": "2026-11-10T21:45:00+09:00", "x": 24.1 } }' \
-  http://localhost:18881/api/webmesh/publish/data.store._
+  http://localhost:18881/api/webmesh/publish/sd.data.store._
 ```
 もう1つ, 10秒後の値を送ります.
 ```bash
 curl -X POST -H 'Content-Type: application/json' \
   -d '{ "env.laboratory.temperature": { "t": "2026-11-10T21:45:10+09:00", "x": 24.3 } }' \
-  http://localhost:18881/api/webmesh/publish/data.store._
+  http://localhost:18881/api/webmesh/publish/sd.data.store._
 ```
 `t` は今の時刻にしてください (plotの表示範囲に入るように). `t` は日付, 時刻, timezoneを全て含むISO 8601の文字列か, UNIX time (`date +%s`) です (後述の[INSERT用の関数](#insert用の関数)の `ts`). 1回のPOSTで複数のchannelを送ることもできます.
 

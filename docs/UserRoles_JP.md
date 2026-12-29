@@ -52,7 +52,7 @@
     - まずは一律の「作成許可」ロール（一律禁止，一律許可は利用者次第）
     - 将来的には:
       - Mesh への publish を許さない（LocalMesh に接続）にすれば，間違えてコマンドを送ることはない
-        - [ `data.>` および  `alarm.>` ] への publish だけを許可とかもできるかも
+        - [ `sd.data.>` および  `sd.alarm.>` ] への publish だけを許可とかもできるかも
       - 解析サンドボックスを作成することも検討（Jupyter コンテナとか．不用意なスクリプト実行からの保護．セキュリティ目的ではない）
 - ユーザー名は操作ログにも入る
 
@@ -68,7 +68,7 @@
   - SlowTask スクリプトからの publish は自己申告（偽装可）
     - デフォルトで `user=[task_name, "@slowtask"]`
 - Task 内一律なら slowdash.yaml から許可設定
-- ハンドラごとなら `@mesh.on('control.HV.>', allowed='#operator')`, `@mesh.export(allowed='...')`
+- ハンドラごとなら `@mesh.on('sd.control.HV.>', allowed='#operator')`, `@mesh.export(allowed='...')`
 - 拒否に例外を投げれば SlowMesh がエラーレスポンスを返す
 
 

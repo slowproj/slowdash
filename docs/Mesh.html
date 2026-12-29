@@ -10,9 +10,8 @@
       div.column{display: inline-block; vertical-align: top; width: 50%;}
   </style>
   <style type="text/css">
-html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span { line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -240,8 +239,8 @@ received data in the Registry)</li>
 <li>WebMesh API: publish using HTTP POST and subscribe using Server-Sent
 Events (SSE)</li>
 <li>TODO: Control History (subscribe to the PubSub
-<code>control.&gt;</code> and <code>sd.rpc.&gt;</code> topics and store
-received data in a database)</li>
+<code>sd.control.&gt;</code> and <code>sd.rpc.&gt;</code> topics and
+store received data in a database)</li>
 </ul>
 <h3 id="slowmq-backbone">SlowMQ Backbone</h3>
 <p>SlowMQ is the PubSub broker built into SlowDash. Because it is
@@ -253,12 +252,12 @@ any additional configuration. It is implemented using WebSockets.</p>
 later.</p>
 <h5 id="publish">Publish</h5>
 <div class="sourceCode" id="cb1"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>topic <span class="op">=</span> <span class="st">&#39;data.store.temp0&#39;</span></span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>topic <span class="op">=</span> <span class="st">&#39;sd.data.store.temp0&#39;</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> { <span class="st">&#39;temp0&#39;</span>: { <span class="st">&#39;t&#39;</span>: t, <span class="st">&#39;x&#39;</span>: temp0 } }</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> tasklet.mesh.aio_publish(topic, data)</span></code></pre></div>
 <h5 id="subscribe">Subscribe</h5>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;data.store.&gt;&#39;</span>)  <span class="co"># Specify a callback to be invoked when a message is received</span></span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;sd.data.store.&gt;&#39;</span>)  <span class="co"># Specify a callback to be invoked when a message is received</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> handle_data(headers, data):</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    topic <span class="op">=</span> headers.get(<span class="st">&#39;topic&#39;</span>)</span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    ...</span></code></pre></div>
@@ -274,7 +273,7 @@ systems available in SlowPy Control can be selected:</p>
 <col style="width: 25%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Backbone</th>
 <th>SlowPy Module</th>
 <th>Broker</th>
@@ -282,31 +281,31 @@ systems available in SlowPy Control can be selected:</p>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>SlowMQ</td>
 <td>control-AsyncSlowMQ.py</td>
 <td>Not required (built into SlowDash)</td>
 <td>HTTP(S)-based and accessible across firewalls</td>
 </tr>
-<tr>
+<tr class="even">
 <td>NATS</td>
 <td>control-AsyncNATS.py</td>
 <td>A separate NATS Broker is required</td>
 <td></td>
 </tr>
-<tr>
+<tr class="odd">
 <td>MQTT</td>
 <td>control-AsyncMQTT.py</td>
 <td>A separate MQTT Broker (such as eclipse-mosquitto) is required</td>
 <td></td>
 </tr>
-<tr>
+<tr class="even">
 <td>RabbitMQ</td>
 <td>control-AsyncRabbitMQ.py</td>
 <td>A separate RabbitMQ Broker is required</td>
 <td></td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Redis-PubSub</td>
 <td>control-AsyncRedis.py</td>
 <td>A separate Redis server is required</td>
@@ -322,30 +321,30 @@ Mesh constructor (or the <code>connect()</code> function):</p>
 <col style="width: 50%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Backbone</th>
 <th>URL Format</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>SlowMQ (WebSockets over HTTP or HTTPS)</td>
 <td><code>slowmq://HOST:PORT</code> (HTTP) or
 <code>slowmqs://HOST:PORT</code> (HTTPS)</td>
 </tr>
-<tr>
+<tr class="even">
 <td>NATS</td>
 <td><code>nats://HOST</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td>MQTT</td>
 <td><code>mqtt://HOST</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td>RabbitMQ</td>
 <td><code>rabbitmq://USER:PASS@HOST/EXCHANGE</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Redis-PubSub</td>
 <td><code>redis://HOST/DB</code></td>
 </tr>
@@ -381,7 +380,7 @@ which does not use a strict hierarchy, filter behavior may differ.</p>
 <col style="width: 3%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Backbone</th>
 <th>Hierarchy Separator</th>
 <th>One-Level Match</th>
@@ -391,53 +390,53 @@ which does not use a strict hierarchy, filter behavior may differ.</p>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>(original characters)</td>
 <td><code>.</code></td>
 <td><code>*</code></td>
 <td><code>&gt;</code></td>
-<td><code>data.store.&gt;</code></td>
-<td><code>data.*.HV.ch100</code></td>
+<td><code>sd.data.store.&gt;</code></td>
+<td><code>sd.data.*.HV.ch100</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td>SlowMQ</td>
 <td><code>.</code></td>
 <td><code>*</code></td>
 <td><code>&gt;</code></td>
-<td><code>data.store.&gt;</code></td>
-<td><code>data.*.HV.ch100</code></td>
+<td><code>sd.data.store.&gt;</code></td>
+<td><code>sd.data.*.HV.ch100</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td>NATS</td>
 <td><code>.</code></td>
 <td><code>*</code></td>
 <td><code>&gt;</code></td>
-<td><code>data.store.&gt;</code></td>
-<td><code>data.*.HV.ch100</code></td>
+<td><code>sd.data.store.&gt;</code></td>
+<td><code>sd.data.*.HV.ch100</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td>MQTT</td>
 <td><code>/</code></td>
 <td><code>+</code></td>
 <td><code>#</code></td>
-<td><code>data/store/#</code></td>
-<td><code>data/+/HV/ch100</code></td>
+<td><code>sd/data/store/#</code></td>
+<td><code>sd/data/+/HV/ch100</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td>RabbitMQ</td>
 <td><code>.</code></td>
 <td><code>*</code></td>
 <td><code>#</code></td>
-<td><code>data.store.#</code></td>
-<td><code>data.*.HV.ch100</code></td>
+<td><code>sd.data.store.#</code></td>
+<td><code>sd.data.*.HV.ch100</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td>Redis-PubSub</td>
 <td><code>:</code></td>
 <td><code>*</code> (approximate behavior)</td>
 <td><code>*</code> (approximate behavior)</td>
-<td><code>data:store:*</code></td>
-<td><code>data:*:HV:ch100</code></td>
+<td><code>sd:data:store:*</code></td>
+<td><code>sd:data:*:HV:ch100</code></td>
 </tr>
 </tbody>
 </table>
@@ -466,21 +465,21 @@ following MeshPackets are currently available.</p>
 <col style="width: 57%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Topic</th>
 <th>MeshPacket Constructor</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>sd.data.*.&gt;</code></td>
 <td><code>DataPacket(values, *, tag:str|None=None, timestamp:float|None=None)</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>sd.form.&gt;</code></td>
 <td><code>FormPacket(form:str, element:str, value)</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>sd.control.&gt;</code></td>
 <td><code>ControlPacket()</code> TODO: not implemented</td>
 </tr>
@@ -488,7 +487,7 @@ following MeshPackets are currently available.</p>
 </table>
 <h4 id="example-for-data-topics">Example for Data Topics</h4>
 <p>The following example uses <code>mesh.DataPacket</code>, the
-MeshPacket for <code>data.&gt;</code> topics. Data sent on this topic
+MeshPacket for <code>sd.data.&gt;</code> topics. Data sent on this topic
 uses the SlowDash format described in <a href="DataModel.html">Data
 Model</a>. It is slightly complex, as follows:</p>
 <div class="sourceCode" id="cb3"><pre
@@ -514,7 +513,7 @@ almost the same syntax.</p>
 <div class="sourceCode" id="cb5"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.mesh <span class="im">import</span> DataPacket</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;data.&gt;&#39;</span>)  <span class="co"># Specify a callback to be invoked when a message is received</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;sd.data.&gt;&#39;</span>)  <span class="co"># Specify a callback to be invoked when a message is received</span></span>
 <span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> handle_data(data:DataPacket):</span>
 <span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> data.timestamp</span>
 <span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> ch, value <span class="kw">in</span> data.values.items():</span>
@@ -601,19 +600,19 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a h
 <col style="width: 60%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Value</th>
 <th>Behavior</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>sync</code> (default)</td>
 <td>Executes the function, waits for it to finish, and returns
 <code>{ "status": "ok", "return_value": result }</code> if it completes
 successfully.</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>single</code></td>
 <td>Executes the function in the background and returns
 <code>{ "status": "accepted" }</code> without waiting for it to
@@ -622,7 +621,7 @@ is not executed again, and
 <code>{ "status": "notice", "message": "already running" }</code> is
 returned.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>parallel</code></td>
 <td>Executes the function in the background and returns
 <code>{ "status": "accepted" }</code> without waiting for it to
@@ -946,7 +945,7 @@ provided to them.</p>
 <h2 id="log-message-redirection-meshlogger">Log Message Redirection
 (MeshLogger)</h2>
 <p>By setting the <code>MeshLogHandler</code> to the Python’s standard
-logging, the log messages will be published to the <code>log</code>
+logging, the log messages will be published to the <code>sd.log</code>
 topic of the Mesh:</p>
 <div class="sourceCode" id="cb25"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>    <span class="im">import</span> logging</span>
@@ -955,7 +954,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb25-1"><a h
 <span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    logging.getLogger().addHandler(log_handler)</span>
 <span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> log_handler.aio_start(mesh)</span>
 <span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>    logging.info(<span class="st">&#39;hello from MeshLogger&#39;</span>)   <span class="op">--&gt;</span> <span class="co"># mesh.aio_publish(&#39;log.myscript.INFO&#39;, {&#39;message&#39;:...})</span></span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>    logging.info(<span class="st">&#39;hello from MeshLogger&#39;</span>)   <span class="op">--&gt;</span> <span class="co"># mesh.aio_publish(&#39;sd.log.INFO.myscript&#39;, {&#39;message&#39;:...})</span></span>
 <span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>    <span class="co">#...</span></span>
 <span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> log_handler.aio_stop()</span></code></pre></div>
@@ -974,7 +973,7 @@ unless special care is taken.</p>
 Subscribe operations on SlowMesh to be performed over HTTP. Publish is
 implemented using ordinary POST requests, while Subscribe is implemented
 using Server-Sent Events (SSE). At present, only some topics, such as
-<code>data.*.</code>, can be subscribed to.</p>
+<code>sd.data.*.</code>, can be subscribed to.</p>
 <h3 id="subscribe-2">Subscribe</h3>
 <p>To subscribe, first establish an SSE connection to
 <code>event/webmesh/attach</code> and obtain a client ID from the
@@ -992,7 +991,7 @@ class="sourceCode javascript"><code class="sourceCode javascript"><span id="cb28
 <span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>        <span class="dt">headers</span><span class="op">:</span> { <span class="st">&#39;Content-Type&#39;</span><span class="op">:</span> <span class="st">&#39;application/json; charset=utf-8&#39;</span> }<span class="op">,</span></span>
 <span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>        <span class="dt">body</span><span class="op">:</span> <span class="bu">JSON</span><span class="op">.</span><span class="fu">stringify</span>({</span>
 <span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>           <span class="st">&#39;client_id&#39;</span><span class="op">:</span> client_id<span class="op">,</span></span>
-<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>           <span class="st">&#39;topic&#39;</span><span class="op">:</span> <span class="st">&#39;data.*.HV.ch0.V&#39;</span><span class="op">,</span></span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>           <span class="st">&#39;topic&#39;</span><span class="op">:</span> <span class="st">&#39;sd.data.*.HV.ch0.V&#39;</span><span class="op">,</span></span>
 <span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>        })</span>
 <span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>    })<span class="op">;</span></span></code></pre></div>
 <p>Data is sent to the browser as <code>message</code> events.</p>
@@ -1009,8 +1008,8 @@ specified for streaming. Use <code>*</code> and <code>&gt;</code>
 literally as shown in the topic names below, and replace the
 <code>{channel}</code> portion as appropriate.</p>
 <ul>
-<li><code>data.*.{channel}</code></li>
-<li><code>form.{form_name}.&gt;</code></li>
+<li><code>sd.data.*.{channel}</code></li>
+<li><code>sd.form.{form_name}.&gt;</code></li>
 <li><code>sd.task.life_event.&gt;</code></li>
 <li><code>sd.task.heartbeat.&gt;</code></li>
 <li><code>sd.task.stdout.&gt;</code></li>
@@ -1019,7 +1018,7 @@ literally as shown in the topic names below, and replace the
 <p>To Publish, simply POST to
 <code>api/webmesh/publish/{topic}</code>.</p>
 <div class="sourceCode" id="cb30"><pre
-class="sourceCode javascript"><code class="sourceCode javascript"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> topic <span class="op">=</span> <span class="st">&#39;control.start&#39;</span><span class="op">;</span></span>
+class="sourceCode javascript"><code class="sourceCode javascript"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> topic <span class="op">=</span> <span class="st">&#39;sd.control.start&#39;</span><span class="op">;</span></span>
 <span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> message <span class="op">=</span> {</span>
 <span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>       <span class="st">&#39;run_number&#39;</span><span class="op">:</span> <span class="dv">10</span><span class="op">,</span></span>
 <span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>       <span class="st">&#39;length&#39;</span><span class="op">:</span> <span class="dv">3600</span><span class="op">,</span></span>
@@ -1281,11 +1280,11 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb38-1"><a h
 <span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a>    data <span class="op">=</span> <span class="cf">await</span> HV.ch(<span class="dv">0</span>).aio_get()</span>
 <span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a>    packet <span class="op">=</span> DataPacket(data, tag<span class="op">=</span><span class="st">&#39;HV.ch00&#39;</span>)</span>
 <span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a>    </span>
-<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;data.stream&#39;</span>))</span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;sd.data.stream&#39;</span>))</span>
 <span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a>    </span>
 <span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Record in the database once every 10 calls</span></span>
 <span id="cb38-10"><a href="#cb38-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> tick:</span>
-<span id="cb38-11"><a href="#cb38-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;data.store&#39;</span>))</span></code></pre></div>
+<span id="cb38-11"><a href="#cb38-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;sd.data.store&#39;</span>))</span></code></pre></div>
 <p>Multiple tick intervals can also be specified.</p>
 <div class="sourceCode" id="cb39"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.loop</span>(interval<span class="op">=</span><span class="dv">1</span>, ticks<span class="op">=</span>{<span class="st">&quot;transient_store&quot;</span>:<span class="dv">10</span>, <span class="st">&quot;store&quot;</span>:<span class="dv">60</span>})</span>
@@ -1294,15 +1293,15 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb39-1"><a h
 <span id="cb39-4"><a href="#cb39-4" aria-hidden="true" tabindex="-1"></a>    data <span class="op">=</span> <span class="cf">await</span> HV.ch(<span class="dv">0</span>).aio_get()</span>
 <span id="cb39-5"><a href="#cb39-5" aria-hidden="true" tabindex="-1"></a>    packet <span class="op">=</span> DataPacket(data, tag<span class="op">=</span><span class="st">&#39;HV.ch00&#39;</span>)</span>
 <span id="cb39-6"><a href="#cb39-6" aria-hidden="true" tabindex="-1"></a>    </span>
-<span id="cb39-7"><a href="#cb39-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;data.stream&#39;</span>))</span>
+<span id="cb39-7"><a href="#cb39-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;sd.data.stream&#39;</span>))</span>
 <span id="cb39-8"><a href="#cb39-8" aria-hidden="true" tabindex="-1"></a>    </span>
 <span id="cb39-9"><a href="#cb39-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Record in the temporary database (short-term, high-density) once every 10 calls</span></span>
 <span id="cb39-10"><a href="#cb39-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> tick.transient_store:</span>
-<span id="cb39-11"><a href="#cb39-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;data.transient_store&#39;</span>))</span>
+<span id="cb39-11"><a href="#cb39-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;sd.data.transient_store&#39;</span>))</span>
 <span id="cb39-12"><a href="#cb39-12" aria-hidden="true" tabindex="-1"></a>        </span>
 <span id="cb39-13"><a href="#cb39-13" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Record in the persistent database once every 60 calls</span></span>
 <span id="cb39-14"><a href="#cb39-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> tick.store:</span>
-<span id="cb39-15"><a href="#cb39-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;data.store&#39;</span>))</span></code></pre></div>
+<span id="cb39-15"><a href="#cb39-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">await</span> tasklet.mesh.aio_publish(packet.to(<span class="st">&#39;sd.data.store&#39;</span>))</span></code></pre></div>
 <p>Again, do not use <code>time.sleep()</code> inside user functions.
 (<code>await control_system.aio_sleep()</code> is allowed.) Using
 <code>@tasklet.loop()</code> should eliminate the need for most
@@ -1451,13 +1450,14 @@ browsers)</li>
 <code>ExampleProjects/Experimental/Mesh/</code>.</p>
 <ul>
 <li><code>slowtask-randomwalk.py</code> generates dummy data and
-publishes it to <code>data.store.HV.ch0.V</code></li>
+publishes it to <code>sd.data.store.HV.ch0.V</code></li>
 <li><code>slowtask-store.py</code> subscribes to
-<code>data.store.&gt;</code> and stores the received data in a SlowPy
+<code>sd.data.store.&gt;</code> and stores the received data in a SlowPy
 DataStore</li>
 <li><code>slowtask-histogram.py</code> subscribes to
-<code>data.*.&gt;</code>, creates histograms from the received data, and
-publishes them to <code>data.stream.histogram.{Channel}</code></li>
+<code>sd.data.*.&gt;</code>, creates histograms from the received data,
+and publishes them to
+<code>sd.data.stream.histogram.{Channel}</code></li>
 <li>Set-point configuration for <code>slowtask-randomwalk.py</code> from
 the browser via RPC</li>
 <li>start/stop control for <code>slowtask-randomwalk.py</code> from the
@@ -1540,15 +1540,16 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb44-1"><a h
 <span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a>    data <span class="op">=</span> device.ch(<span class="dv">0</span>).get()</span>
 <span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a>    tasklet.mesh.publish(DataPacket(data, tag<span class="op">=</span><span class="st">&#39;HV.ch0.V&#39;</span>).to(<span class="st">&#39;sd.data.store&#39;</span>))</span></code></pre></div>
 <p>Readout start and stop are controlled by the PubSub topics
-<code>control.start</code> and <code>control.stop</code>. The operating
-state is also recorded in the Registry when starting and stopping.</p>
+<code>sd.control.start</code> and <code>sd.control.stop</code>. The
+operating state is also recorded in the Registry when starting and
+stopping.</p>
 <div class="sourceCode" id="cb45"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;control.start&#39;</span>)</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;sd.control.start&#39;</span>)</span>
 <span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> start(params):</span>
 <span id="cb45-3"><a href="#cb45-3" aria-hidden="true" tabindex="-1"></a>    device.is_running <span class="op">=</span> <span class="va">True</span></span>
 <span id="cb45-4"><a href="#cb45-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> tasklet.mesh.registry.aio_set(<span class="st">&#39;setup.run.status&#39;</span>, <span class="st">&#39;running&#39;</span>)</span>
 <span id="cb45-5"><a href="#cb45-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb45-6"><a href="#cb45-6" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;control.stop&#39;</span>)</span>
+<span id="cb45-6"><a href="#cb45-6" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;sd.control.stop&#39;</span>)</span>
 <span id="cb45-7"><a href="#cb45-7" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> stop(params):</span>
 <span id="cb45-8"><a href="#cb45-8" aria-hidden="true" tabindex="-1"></a>    device.is_running <span class="op">=</span> <span class="va">False</span></span>
 <span id="cb45-9"><a href="#cb45-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> tasklet.mesh.registry.aio_set(<span class="st">&#39;setup.run.status&#39;</span>, <span class="st">&#39;idle&#39;</span>)</span></code></pre></div>
@@ -1564,7 +1565,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb46-1"><a h
 <p>Data published by the RandomWalk task is subscribed to by the store
 task and recorded in the database.</p>
 <div class="sourceCode" id="cb47"><pre
-class="sourceCode python"><code class="sourceCode python"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;data.store.&gt;&#39;</span>)</span>
+class="sourceCode python"><code class="sourceCode python"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;sd.data.store.&gt;&#39;</span>)</span>
 <span id="cb47-2"><a href="#cb47-2" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> store(data:DataPacket):</span>
 <span id="cb47-3"><a href="#cb47-3" aria-hidden="true" tabindex="-1"></a>    datastore.append(data.values, tag<span class="op">=</span>data.tag, timestamp<span class="op">=</span>data.timestamp)</span></code></pre></div>
 <p>Even if multiple processes publish data, all data is written to the
@@ -1653,8 +1654,9 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb50-1"><a h
 <p>Arrival-data analysis and histogram publishing are separate callbacks
 so that histograms are published at a fixed interval regardless of the
 incoming data rate. Because the data-storage task subscribes only to
-<code>data.store.&gt;</code>, data published to <code>data.stream</code>
-is not stored and appears only on the online display.</p>
+<code>sd.data.store.&gt;</code>, data published to
+<code>sd.data.stream</code> is not stored and appears only on the online
+display.</p>
 <p>In addition to subscribing to start/stop, the <code>is_running</code>
 status is read during initialize from the value set by RandomWalk in the
 Registry, so the status is handled correctly even if the analysis
@@ -1665,12 +1667,12 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb51-1"><a h
 <span id="cb51-3"><a href="#cb51-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">global</span> is_running</span>
 <span id="cb51-4"><a href="#cb51-4" aria-hidden="true" tabindex="-1"></a>    is_running <span class="op">=</span> (<span class="cf">await</span> tasklet.mesh.registry.aio_get(<span class="st">&#39;setup.run.status&#39;</span>, <span class="st">&#39;dead&#39;</span>) <span class="op">==</span> <span class="st">&#39;running&#39;</span>)</span>
 <span id="cb51-5"><a href="#cb51-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb51-6"><a href="#cb51-6" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;control.start&#39;</span>)</span>
+<span id="cb51-6"><a href="#cb51-6" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;sd.control.start&#39;</span>)</span>
 <span id="cb51-7"><a href="#cb51-7" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> start():</span>
 <span id="cb51-8"><a href="#cb51-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">global</span> is_running</span>
 <span id="cb51-9"><a href="#cb51-9" aria-hidden="true" tabindex="-1"></a>    is_running <span class="op">=</span> <span class="va">True</span></span>
 <span id="cb51-10"><a href="#cb51-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb51-11"><a href="#cb51-11" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;control.stop&#39;</span>)</span>
+<span id="cb51-11"><a href="#cb51-11" aria-hidden="true" tabindex="-1"></a><span class="at">@tasklet.mesh.on</span>(<span class="st">&#39;sd.control.stop&#39;</span>)</span>
 <span id="cb51-12"><a href="#cb51-12" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> stop():</span>
 <span id="cb51-13"><a href="#cb51-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">global</span> is_running</span>
 <span id="cb51-14"><a href="#cb51-14" aria-hidden="true" tabindex="-1"></a>    is_running <span class="op">=</span> <span class="va">False</span></span></code></pre></div>
@@ -1679,18 +1681,18 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb51-1"><a h
 <p>The browser Web form publishes start/stop commands and performs
 set-point RPC calls.</p>
 <div class="sourceCode" id="cb52"><pre
-class="sourceCode html"><code class="sourceCode html"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">form</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;run_control&quot;</span><span class="dt">&gt;</span></span>
+class="sourceCode html"><code class="sourceCode html"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">form</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;run_control&quot;</span><span class="dt">&gt;</span></span>
 <span id="cb52-2"><a href="#cb52-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">b</span><span class="dt">&gt;</span>Device Controls<span class="dt">&lt;/</span><span class="kw">b</span><span class="dt">&gt;</span> (Function Call)<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
-<span id="cb52-3"><a href="#cb52-3" aria-hidden="true" tabindex="-1"></a>  V0 Set Point: <span class="dt">&lt;</span><span class="kw">input</span><span class="ot"> type</span><span class="op">=</span><span class="st">&quot;number&quot;</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;V0_setpoint&quot;</span><span class="ot"> value</span><span class="op">=</span><span class="st">&quot;10&quot;</span><span class="dt">&gt;</span></span>
-<span id="cb52-4"><a href="#cb52-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;randomwalk.set_value()&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
+<span id="cb52-3"><a href="#cb52-3" aria-hidden="true" tabindex="-1"></a>  V0 Set Point: <span class="dt">&lt;</span><span class="kw">input</span> <span class="er">type</span><span class="ot">=</span><span class="st">&quot;number&quot;</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;V0_setpoint&quot;</span> <span class="er">value</span><span class="ot">=</span><span class="st">&quot;10&quot;</span><span class="dt">&gt;</span></span>
+<span id="cb52-4"><a href="#cb52-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;randomwalk.set_value()&quot;</span><span class="dt">&gt;</span>Set<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
 <span id="cb52-5"><a href="#cb52-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">p</span><span class="dt">&gt;</span>  </span>
 <span id="cb52-6"><a href="#cb52-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">b</span><span class="dt">&gt;</span>Run Controls (V0)<span class="dt">&lt;/</span><span class="kw">b</span><span class="dt">&gt;</span> (Publish)<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
-<span id="cb52-7"><a href="#cb52-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;publish control.start()&quot;</span><span class="dt">&gt;</span>Start<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
-<span id="cb52-8"><a href="#cb52-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;publish control.stop()&quot;</span><span class="dt">&gt;</span>Stop<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
+<span id="cb52-7"><a href="#cb52-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;publish sd.control.start()&quot;</span><span class="dt">&gt;</span>Start<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
+<span id="cb52-8"><a href="#cb52-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;publish sd.control.stop()&quot;</span><span class="dt">&gt;</span>Stop<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
 <span id="cb52-9"><a href="#cb52-9" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">p</span><span class="dt">&gt;</span>  </span>
 <span id="cb52-10"><a href="#cb52-10" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">b</span><span class="dt">&gt;</span>Run Controls (V1)<span class="dt">&lt;/</span><span class="kw">b</span><span class="dt">&gt;</span> (No-Tasklet Function Call)<span class="dt">&lt;</span><span class="kw">br</span><span class="dt">&gt;</span></span>
-<span id="cb52-11"><a href="#cb52-11" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;no_tasklet.start()&quot;</span><span class="dt">&gt;</span>Start<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
-<span id="cb52-12"><a href="#cb52-12" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span><span class="ot"> name</span><span class="op">=</span><span class="st">&quot;no_tasklet.stop()&quot;</span><span class="dt">&gt;</span>Stop<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
+<span id="cb52-11"><a href="#cb52-11" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;no_tasklet.start()&quot;</span><span class="dt">&gt;</span>Start<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
+<span id="cb52-12"><a href="#cb52-12" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">button</span> <span class="er">name</span><span class="ot">=</span><span class="st">&quot;no_tasklet.stop()&quot;</span><span class="dt">&gt;</span>Stop<span class="dt">&lt;/</span><span class="kw">button</span><span class="dt">&gt;</span></span>
 <span id="cb52-13"><a href="#cb52-13" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;/</span><span class="kw">form</span><span class="dt">&gt;</span></span></code></pre></div>
 <p>The <code>name</code> attribute of a button
 (<code>&lt;button&gt;</code> or
@@ -1702,18 +1704,18 @@ perform when the button is clicked.</p>
 arguments are formed by combining the argument list written here (empty
 in this example) with the name-value pairs of the other
 <code>&lt;input&gt;</code> elements.</li>
-<li><code>publish control.start()</code>: Publish to the
-<code>control.start</code> topic. The published data is a JSON object
+<li><code>publish sd.control.start()</code>: Publish to the
+<code>sd.control.start</code> topic. The published data is a JSON object
 combining the argument list (empty in this example) with the name-value
 pairs of the other <code>&lt;input&gt;</code> elements.</li>
 </ul>
 <p>In addition, when a <code>name</code> is specified on the
 <code>&lt;form&gt;</code> element, a change in an
 <code>&lt;input&gt;</code> field causes the changed value to be
-published to the <code>form.{form_name}.{element_name}</code> topic. At
-the same time, the page subscribes to <code>form.{form_name}.&gt;</code>
-so that when the same form is changed in another browser, the change is
-immediately reflected.</p>
+published to the <code>sd.form.{form_name}.{element_name}</code> topic.
+At the same time, the page subscribes to
+<code>sd.form.{form_name}.&gt;</code> so that when the same form is
+changed in another browser, the change is immediately reflected.</p>
 <h4 id="slowplot-layout-slowplot-control.json">SlowPlot Layout
 (<code>slowplot-control.json</code>)</h4>
 <p>This layout arranges the following elements:</p>
@@ -1723,7 +1725,7 @@ immediately reflected.</p>
 <li>Plot of data stored in the database by the Store task (time-series
 plot of <code>HV.ch0.V</code>)</li>
 <li>Display of online analysis results streamed by the Histogram task
-(<code>data.stream.histogram.HV.ch0.V</code> plot)</li>
+(<code>sd.data.stream.histogram.HV.ch0.V</code> plot)</li>
 <li>Display of values received directly from data published by the
 RandomWalk task through the streaming channel (Single Value Display of
 <code>HV.ch0.V</code>)</li>
@@ -1945,8 +1947,8 @@ standard output. The JSON body contains <code>subscribed_topic</code>,
 <p>Specifies a topic to subscribe to. It may be called multiple times.
 Specify <code>client_id</code> and <code>topic</code> in the JSON POST
 body, for example
-<code>{"client_id":"...","topic":"data.*.temperature"}</code>. For
-forms, subscribe to <code>form.{form_name}.&gt;</code>.</p>
+<code>{"client_id":"...","topic":"sd.data.*.temperature"}</code>. For
+forms, subscribe to <code>sd.form.{form_name}.&gt;</code>.</p>
 <h4 id="post-apiwebmeshunsubscribeclient_idclient_id">POST
 <code>api/webmesh/unsubscribe?client_id={client_id}</code></h4>
 <p>Cancels all subscriptions for the specified
@@ -1956,7 +1958,7 @@ forms, subscribe to <code>form.{form_name}.&gt;</code>.</p>
 <p>Publishes to SlowMesh.</p>
 <h3 id="general-data-interface-2">General Data Interface</h3>
 <h4 id="get-apichannels-1">GET <code>api/channels</code></h4>
-<p>Returns a list of data channels flowing on <code>data.*</code>
+<p>Returns a list of data channels flowing on <code>sd.data.*</code>
 topics.</p>
 <h4 id="get-apidata">GET <code>api/data/{*}</code></h4>
 <p>Returns cached data, only if other components do not return the

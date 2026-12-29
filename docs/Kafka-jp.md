@@ -20,18 +20,18 @@ slowdash_project:
         bootstrap.servers: localhost:9092
         auto.offset.reset: latest
         exports:
-          - mesh_topic: control.>
+          - mesh_topic: sd.control.>
             kafka_topic: control
-            kafka_key_offset: 1
+            kafka_key_offset: 2
         imports:
           - kafka_topic: data
             mesh_topic: kafka.data
 ```
 
 `exports` で SlowMesh から Kafka へのメッセージ転送を指定します．
-この例では，SlowMesh の `control.>` トピック（`control.` から始まる全て）を Kafka の `control` トピックに転送するようにしています．
-`kafka_key_offset` により，トピック名階層の（０始まりで）１番め以降を Kafka メッセージのキーとしています．
-つまり，SlowMesh の `control.HV.ch00.enabled` トピックは，Kafka の `control` トピックに，`HV.ch00.enabled` をキーとして送り出されます．
+この例では，SlowMesh の `sd.control.>` トピック（`sd.control.` から始まる全て）を Kafka の `control` トピックに転送するようにしています．
+`kafka_key_offset` により，トピック名階層の（０始まりで）２番め以降を Kafka メッセージのキーとしています．
+つまり，SlowMesh の `sd.control.HV.ch00.enabled` トピックは，Kafka の `control` トピックに，`HV.ch00.enabled` をキーとして送り出されます．
 
 `imports` で Kafka から SlowMesh へのメッセージ転送を指定します．
 この例では，Kafka の `data` トピックのメッセージを，SlowMesh の `kafka.data` トピックへ転送しています．
@@ -79,9 +79,9 @@ slowdash_project:
         bootstrap.servers: localhost:9092
         auto.offset.reset: latest
         exports:
-          - mesh_topic: control.>
+          - mesh_topic: sd.control.>
             kafka_topic: control
-            kafka_key_offset: 1
+            kafka_key_offset: 2
         imports:
           - kafka_topic: data
             mesh_topic: kafka.data
@@ -98,8 +98,8 @@ slowdash_project:
   - メッセージ本体を JSON として解釈し，`timestamp` と `value` を取得
   - SlowDash データストリーム `sd.data.stream` に publish
   - チャンネルごとにデータレートのトレンドを作成し，１秒ごとに SlowDash データストリームに publish
-- Kafka へ転送される `control` トピックに対し，
-  - SlowMesh へ `control.start` および `control.stop` メッセージを（HTML から直接）送信
+- Kafka へ転送される `sd.control` トピックに対し，
+  - SlowMesh へ `sd.control.start` および `sd.control.stop` メッセージを（HTML から直接）送信
 
 つまり，Kafka 側の何か（接続されている別コンポーネント）が，Kafka の `control` トピックを購読し，それに応じて `data` トピックに事前合意フォーマット（`timestamp` と `value` を持った JSON）でデータを出すことが想定されています．
 
@@ -140,13 +140,13 @@ def html():
     <form name="kafka_test">
       Target: <input name="target" value="10">
       <p>
-      <button name="publish control.start()">Start</button>
-      <button name="publish control.stop()">Stop</button>
+      <button name="publish sd.control.start()">Start</button>
+      <button name="publish sd.control.stop()">Stop</button>
     </form>
     '''
 ```
 
-最後の `html()` 関数で，ブラウザに表示するフォームを作成していて，このフォームから `publish control.start()` にバインドされたボタンを作成することにより，このボタンを押したときに `control.start` というトピックのメッセージが SlowMesh に publish され，これがさらに Kafka Bridge により Kafka の `control` トピックに転送されます．
+最後の `html()` 関数で，ブラウザに表示するフォームを作成していて，このフォームから `publish sd.control.start()` にバインドされたボタンを作成することにより，このボタンを押したときに `sd.control.start` というトピックのメッセージが SlowMesh に publish され，これがさらに Kafka Bridge により Kafka の `control` トピックに転送されます．
 
 HTMLフォームが `target` という名前の INPUT を持っているため，この名前のフィールドを持った JSON ドキュメントがメッセージ本体になります．メッセージ本体のフォーマットを変更したい場合は，この例のように HTML から直接 Kafka Bridge へ向けて publish するのではなく，一度 SlowTask で受け取ってから再度 Kafka Bridge へ向けて publish してください．
 

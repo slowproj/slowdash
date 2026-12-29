@@ -11,9 +11,9 @@ slowdash_project:
         bootstrap.servers: localhost:9092
         auto.offset.reset: latest
         exports:
-          - mesh_topic: control.>
+          - mesh_topic: sd.control.>
             kafka_topic: control
-            kafka_key_offset: 1
+            kafka_key_offset: 2
         imports:
           - kafka_topic: data
             mesh_topic: kafka.data

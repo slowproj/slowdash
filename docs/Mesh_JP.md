@@ -53,7 +53,7 @@ SlowDash サーバー内で SlowMesh 関連のサービスを行うものです�
 - Registry (Key-Value Store) サービス
 - Pubsub Last-Value Cache (PubSub の全トピックを subscribe して受信データをレジストリに保持）
 - WebMesh API: HTTP POST による publish と Server-Sent Events (SSE) による subscribe
-- TODO: Control History (PubSub の`control.>` と `sd.rpc.>` トピックを subscribe して受信データをデータベースに保存）
+- TODO: Control History (PubSub の`sd.control.>` と `sd.rpc.>` トピックを subscribe して受信データをデータベースに保存）
 
 ### SlowMQ バックボーン
 SlowDash 内蔵の PubSub ブローカーです．SlowDash のサーバープロセスに含まれているので，何も設定せずにそのまま使用できます．
@@ -66,14 +66,14 @@ WebSockets で実装されています．
 
 ##### Publish
 ```python
-topic = 'data.store.temp0'
+topic = 'sd.data.store.temp0'
 data = { 'temp0': { 't': t, 'x': temp0 } }
 await tasklet.mesh.aio_publish(topic, data)
 ```
 
 ##### Subscribe
 ```python
-@tasklet.mesh.on('data.store.>')  # メッセージ受信時のコールバックを指定
+@tasklet.mesh.on('sd.data.store.>')  # メッセージ受信時のコールバックを指定
 async def handle_data(headers, data):
     topic = headers.get('topic')
     ...
@@ -116,12 +116,12 @@ SlowMQ と NATS 以外のバックボーンが使用された場合，これら�
 
 | バックボーン  | 階層区切り文字 | 一階層マッチ | 任意数末尾階層マッチ | 例1 | 例2 |
 |--------------|--------------|------------|--------------------|---|--|
-| (元の文字)    | `.`          | `*`        | `>`                | `data.store.>` | `data.*.HV.ch100` |
-| SlowMQ       | `.`          | `*`        | `>`                | `data.store.>` | `data.*.HV.ch100` |
-| NATS         | `.`          | `*`        | `>`                | `data.store.>` | `data.*.HV.ch100` |
-| MQTT         | `/`          | `+`        | `#`                | `data/store/#` | `data/+/HV/ch100` |
-| RabbitMQ     | `.`          | `*`        | `#`                | `data.store.#` | `data.*.HV.ch100` |
-| Redis-PubSub | `:`          | `*` (近似動作) | `*`  （近似動作）| `data:store:*` | `data:*:HV:ch100` |
+| (元の文字)    | `.`          | `*`        | `>`                | `sd.data.store.>` | `sd.data.*.HV.ch100` |
+| SlowMQ       | `.`          | `*`        | `>`                | `sd.data.store.>` | `sd.data.*.HV.ch100` |
+| NATS         | `.`          | `*`        | `>`                | `sd.data.store.>` | `sd.data.*.HV.ch100` |
+| MQTT         | `/`          | `+`        | `#`                | `sd/data/store/#` | `sd/data/+/HV/ch100` |
+| RabbitMQ     | `.`          | `*`        | `#`                | `sd.data.store.#` | `sd.data.*.HV.ch100` |
+| Redis-PubSub | `:`          | `*` (近似動作) | `*`  （近似動作）| `sd:data:store:*` | `sd:data:*:HV:ch100` |
 
 トピック名に `/`, `#`, `+`, `:` などを含めると，これらを特殊文字としているバックボーンを使用した場合に問題を引き起こします．
 これらの文字の使用は避けた方がいいです．
@@ -143,7 +143,7 @@ MeshPacket は，`slowpy/mesh/packet` に定義されています．
 |`sd.control.>` | `ControlPacket()` TODO:未実装 |
 
 #### データトピックの例
-以下，`data.>` トピックに対する MeshPacket である mesh.DataPacket を例に説明します．このトピックに流すデータは [Data Model](DataModel.html) に説明されている SlowDash フォーマットを使用します．以下のように，ちょっとだけ複雑です：
+以下，`sd.data.>` トピックに対する MeshPacket である mesh.DataPacket を例に説明します．このトピックに流すデータは [Data Model](DataModel.html) に説明されている SlowDash フォーマットを使用します．以下のように，ちょっとだけ複雑です：
 ```python
 {
     channel: {
@@ -165,17 +165,17 @@ await tasklet.mesh.aio_publish(DataPacket(temp0, tag='temp0').to('sd.data.store'
 ここで，`DataPacket` のコンストラクタパラーメータは，`DataStore.append()` と同じです．
 つまり，データストアに直接記録するのと，SlowMesh に publish するのは，ほぼ同じ書き方になります．
 
-Publish するトピックはデフォルトで `data.store.{channel}` で，`data.store.` の部分は `to(topic_prefix:str)` で変更できます．
+Publish するトピックはデフォルトで `sd.data.store.{channel}` で，`sd.data.store.` の部分は `to(topic_prefix:str)` で変更できます．
 
 複数チャンネル含む DataPacket を作成した場合，トピックの channel 部分は `_` となります．
-この場合でも`data.store.>` で subscribe でき，受信データは channel と data の dict なので，データの判別ができます．
+この場合でも`sd.data.store.>` で subscribe でき，受信データは channel と data の dict なので，データの判別ができます．
 トピックに channel を含むのは受信効率のためです．
 
 ##### Subscribe
 ```python
 from slowpy.mesh import DataPacket
 
-@tasklet.mesh.on('data.>')  # メッセージ受信時のコールバックを指定
+@tasklet.mesh.on('sd.data.>')  # メッセージ受信時のコールバックを指定
 async def handle_data(data:DataPacket):
     t = data.timestamp
     for ch, value in data.values.items():
@@ -505,7 +505,7 @@ MeshStdio では，以下のルールで処理されます：
 
 
 ## ログメッセージリダイレクト (MeshLogger)
-Python の標準 logging に MeshLogHandler をセットすると，logging に出力したメッセージがメッシュの `log` トピックにに publish されます．
+Python の標準 logging に MeshLogHandler をセットすると，logging に出力したメッセージがメッシュの `sd.log` トピックにに publish されます．
 
 ```python
     import logging
@@ -514,7 +514,7 @@ Python の標準 logging に MeshLogHandler をセットすると，logging に�
     logging.getLogger().addHandler(log_handler)
     await log_handler.aio_start(mesh)
 
-    logging.info('hello from MeshLogger')   --> # mesh.aio_publish('log.myscript.INFO', {'message':...})
+    logging.info('hello from MeshLogger')   --> # mesh.aio_publish('sd.log.INFO.myscript', {'message':...})
     ...
 
     await log_handler.aio_stop()
@@ -534,9 +534,9 @@ Python の標準 logging に MeshLogHandler をセットすると，logging に�
 ## HTTP ブリッジ (WebMesh)
 WebMesh は，SlowDash サーバープロセスの一部で，SlowMesh に対する Publish / Subscribe を HTTP から行えるようにします．
 Publish は通常の POST リクエスト，Subscribe は Server-Sent Events (SSE) を用いて実装されています．
-現時点では，`data.*.` などの一部のトピックのみ subscribe 可能です．
+現時点では，`sd.data.*.` などの一部のトピックのみ subscribe 可能です．
 
-また，WebMesh はメッシュ上に流れるデータパケット（`data.*.>` トピック）のチャンネルごとの最新値をキャッシュし，HTTP のデータクエリに対して，他のコンポーネントがデータを返さない場合，キャッシュされたデータを応答します．ただし，時系列データはキャッシュされていても使われません．
+また，WebMesh はメッシュ上に流れるデータパケット（`sd.data.*.>` トピック）のチャンネルごとの最新値をキャッシュし，HTTP のデータクエリに対して，他のコンポーネントがデータを返さない場合，キャッシュされたデータを応答します．ただし，時系列データはキャッシュされていても使われません．
 
 ### Subscribe
 Subscribe するためには，まず `event/webmesh/attach` に SSE 接続をして，SSE 経由で配布される  `register` イベントからクライアントIDを取得します．
@@ -556,7 +556,7 @@ Subscribe するためには，まず `event/webmesh/attach` に SSE 接続を�
         headers: { 'Content-Type': 'application/json; charset=utf-8' },
         body: JSON.stringify({
            'client_id': client_id,
-           'topic': 'data.*.HV.ch0.V',
+           'topic': 'sd.data.*.HV.ch0.V',
         })
     });
 ```
@@ -575,8 +575,8 @@ Subscribe するためには，まず `event/webmesh/attach` に SSE 接続を�
 現在のところ，ストリーミングで指定するトピック名には，SlowMesh PubSub のトピックフィルタは使用できません．
 以下のトピック名中の `*` や `>` はそのまま使ってください．`{channel}` の部分は置き換えてください．
 
-- `data.*.{channel}`
-- `form.{form_name}.>`
+- `sd.data.*.{channel}`
+- `sd.form.{form_name}.>`
 - `sd.task.life_event.>`
 - `sd.task.heartbeat.>`
 - `sd.task.stdout.>`
@@ -585,7 +585,7 @@ Subscribe するためには，まず `event/webmesh/attach` に SSE 接続を�
 ### Publish
 Publish は，`api/webmesh/publish/{topic}` に POST するだけです．
 ```javascript
-    const topic = 'control.start';
+    const topic = 'sd.control.start';
     const message = {
        'run_number': 10,
        'length': 3600,
@@ -774,11 +774,11 @@ async def my_work(tick):
     data = await HV.ch(0).aio_get()
     packet = DataPacket(data, tag='HV.ch00')
     
-    await tasklet.mesh.aio_publish(packet.to('data.stream'))
+    await tasklet.mesh.aio_publish(packet.to('sd.data.stream'))
     
     # データベースへの記録は１０回に１回
     if tick:
-        await tasklet.mesh.aio_publish(packet.to('data.store'))
+        await tasklet.mesh.aio_publish(packet.to('sd.data.store'))
 ```
 
 複数の tick 周期を指定することもできます．
@@ -789,15 +789,15 @@ async def my_work(tick):
     data = await HV.ch(0).aio_get()
     packet = DataPacket(data, tag='HV.ch00')
     
-    await tasklet.mesh.aio_publish(packet.to('data.stream'))
+    await tasklet.mesh.aio_publish(packet.to('sd.data.stream'))
     
     # 一時データベース（短期間高密度）への記録は１０回に１回
     if tick.transient_store:
-        await tasklet.mesh.aio_publish(packet.to('data.transient_store'))
+        await tasklet.mesh.aio_publish(packet.to('sd.data.transient_store'))
         
     # 永続データベースへの記録は６０回に１回
     if tick.store:
-        await tasklet.mesh.aio_publish(packet.to('data.store'))
+        await tasklet.mesh.aio_publish(packet.to('sd.data.store'))
 ```
 
 繰り返しますが，ユーザー関数の中で `time.sleep()` は使わないでください．(`await control_system.aio_sleep()` は可）．
@@ -893,9 +893,9 @@ Tasklet のコンストラクタの `use_mesh_stdio` パラメータに `True` �
 # Example Projects
 SlowTask の基本的な機能を使用する例が `ExampleProjects/Experimental/Mesh/` にあります．
 
-- `slowtask-randomwalk.py` がダミーデータを生成して `data.store.HV.ch0.V` に publish
-- `slowtask-store.py` が `data.store.>` を subscribe して，受け取ったデータを SlowPy DataStore に保存
-- `slowtask-histogram.py` が `data.*.>` を subscribe して，受け取ったデータのヒストグラムを作成して `data.stream.histogram.{Channel}` に publish
+- `slowtask-randomwalk.py` がダミーデータを生成して `sd.data.store.HV.ch0.V` に publish
+- `slowtask-store.py` が `sd.data.store.>` を subscribe して，受け取ったデータを SlowPy DataStore に保存
+- `slowtask-histogram.py` が `sd.data.*.>` を subscribe して，受け取ったデータのヒストグラムを作成して `sd.data.stream.histogram.{Channel}` に publish
 - `slowtask-randomwalk.py` に対するブラウザから RPC 経由の set point 設定
 - `slowtask-randomwalk.py` に対するブラウザから pubsub 経由の start/stop コントロール
 - `slowtask-store.py` が `disk_usage` 変数をエクスポート，ブラウザがデータとして表示
@@ -967,15 +967,15 @@ def loop():
     tasklet.mesh.publish(DataPacket(data, tag='HV.ch0.V').to('sd.data.store'))
 ```
 
-読み出しのスタート・ストップは PubSub の `control.start` および `control.stop` によりコントロールされます．
+読み出しのスタート・ストップは PubSub の `sd.control.start` および `sd.control.stop` によりコントロールされます．
 また，スタート・ストップの際には，動作状態をレジストリに記録しています．
 ```python
-@tasklet.mesh.on('control.start')
+@tasklet.mesh.on('sd.control.start')
 async def start(params):
     device.is_running = True
     await tasklet.mesh.registry.aio_set('setup.run.status', 'running')
 
-@tasklet.mesh.on('control.stop')
+@tasklet.mesh.on('sd.control.stop')
 async def stop(params):
     device.is_running = False
     await tasklet.mesh.registry.aio_set('setup.run.status', 'idle')
@@ -991,7 +991,7 @@ def set_value(value:float):
 #### データ保存タスク（`slowtask-store.py`）
 RandomWalk タスク が publish したデータは，store タスクによって subscribe され，データベースに記録されます．
 ```python
-@tasklet.mesh.on('data.store.>')
+@tasklet.mesh.on('sd.data.store.>')
 def store(data:DataPacket):
     datastore.append(data.values, tag=data.tag, timestamp=data.timestamp)
 ```
@@ -1073,7 +1073,7 @@ def stream_hist():
         tasklet.mesh.publish(DataPacket(hist, tag=f'histogram.{channel}').to('sd.data.stream'))
 ```
 データ頻度に関係なく一定周期でヒストグラムを publish するために，到着データ解析とヒストグラムの publish は別のコールバックになっています．
-データ保存タスクは `data.store.>` にしか subscribe していないので，`data.stream` に publish したこのデータは保存されず，オンラインディスプレイのみに表示されます．
+データ保存タスクは `sd.data.store.>` にしか subscribe していないので，`sd.data.stream` に publish したこのデータは保存されず，オンラインディスプレイのみに表示されます．
 
 `is_running` ステータスは，start/stop の subscribe に加えて，RandomWalk がレジストリにセットしたものを initialize で読むことにとより，解析プロセスを停止・再開した場合でも正しくステータスを処理できるようになっています．
 ```python
@@ -1082,12 +1082,12 @@ async def initialize():
     global is_running
     is_running = (await tasklet.mesh.registry.aio_get('setup.run.status', 'dead') == 'running')
 
-@tasklet.mesh.on('control.start')
+@tasklet.mesh.on('sd.control.start')
 async def start():
     global is_running
     is_running = True
 
-@tasklet.mesh.on('control.stop')
+@tasklet.mesh.on('sd.control.stop')
 async def stop():
     global is_running
     is_running = False
@@ -1103,8 +1103,8 @@ async def stop():
   <button name="randomwalk.set_value()">Set</button>
   <p>  
   <b>Run Controls (V0)</b> (Publish)<br>
-  <button name="publish control.start()">Start</button>
-  <button name="publish control.stop()">Stop</button>
+  <button name="publish sd.control.start()">Start</button>
+  <button name="publish sd.control.stop()">Stop</button>
   <p>  
   <b>Run Controls (V1)</b> (No-Tasklet Function Call)<br>
   <button name="no_tasklet.start()">Start</button>
@@ -1114,16 +1114,16 @@ async def stop():
 ボタン（`<button>` または `<input type="submit">`）の `name` 属性でボタンをクリックしたときの動作を記述しています．
 
 - `randomwalk.set_value()`: randomwalk タスクの `set_value()` 関数の遠隔呼び出しをする．渡される関数の引数は，ここに書かれた引数リスト（この例では空）と他の `<input>` 要素の name-value 対を合わせたものになる．
-- `publish control.start()`: `control.start` トピックに publish する．publish データは引数リスト（この例では空）と他の `<input>` 要素の name-value 対を JSON にしたものになる．
+- `publish sd.control.start()`: `sd.control.start` トピックに publish する．publish データは引数リスト（この例では空）と他の `<input>` 要素の name-value 対を JSON にしたものになる．
 
-また，`<form>` 要素に `name` を指定することにより，その中の `<input>` の `change` イベントに対して，`form.{form_name}.{element_name}` トピックに変更後の値が publish されるようになり，同時に，`form.{form_name}.>` を subscribe して，他のブラウザの同じフォームが値を変更したときにそれが即座に反映されるようになっています．
+また，`<form>` 要素に `name` を指定することにより，その中の `<input>` の `change` イベントに対して，`sd.form.{form_name}.{element_name}` トピックに変更後の値が publish されるようになり，同時に，`sd.form.{form_name}.>` を subscribe して，他のブラウザの同じフォームが値を変更したときにそれが即座に反映されるようになっています．
 
 #### SlowPlot レイアウト （`slowplot-control.json`）
 以下のものを並べたものです．
 
 - 読み出しタスクのコントロールのための Web フォーム (`html-startstop.html`）
 - Store タスクによりデータベースに保存されたデータのプロット (`HV.ch0.V` の時系列プロット）
-- Histogram タスクによりストリーミングされるオンライン解析結果の表示(`data.stream.histogram.HV.ch0.V` プロット)
+- Histogram タスクによりストリーミングされるオンライン解析結果の表示(`sd.data.stream.histogram.HV.ch0.V` プロット)
 - RandomWalk タスクが publish したデータをストリーミングチャンネル経由で直接受信した値の表示(`HV.ch0.V` の Single Value Display)
 - Store タスクが export した disk_usage の表示 (`store.data_usage` データチャンネル)
 - Store タスクが動的生成した HTML コンテンツ (disk usage テーブル） の表示 (動的生成 `sd_contents/html-disk_usage.html` ファイルコンテンツ）
@@ -1289,7 +1289,7 @@ SSE 接続チャンネルを作成する．
 
 #### POST `api/webmesh/subscribe`
 購読するトピックを指定する．複数回呼び出しが可能．
-POST の JSON 本文に `client_id` と `topic` を指定する（例：`{"client_id":"...","topic":"data.*.temperature"}`）．フォームの購読は `form.{form_name}.>` を指定する．
+POST の JSON 本文に `client_id` と `topic` を指定する（例：`{"client_id":"...","topic":"sd.data.*.temperature"}`）．フォームの購読は `sd.form.{form_name}.>` を指定する．
 
 #### POST `api/webmesh/unsubscribe?client_id={client_id}`
 指定した `client_id` のすべての subscribe を取り消す
@@ -1300,11 +1300,11 @@ SlowMesh へ publish する．
 ### 一般データインターフェース
 
 #### GET `api/channels`
-`data.*` トピックに流れているデータのチャンネル一覧を返す
+`sd.data.*` トピックに流れているデータのチャンネル一覧を返す
 
 
 #### GET `api/data/{*}`
-`data.*` トピックに流れているデータのチャンネルごとの最終値をキャッシュしたもの．
+`sd.data.*` トピックに流れているデータのチャンネルごとの最終値をキャッシュしたもの．
 このクエリに他のコンポーネントがデータを返さず，かつ，キャッシュデータのタイムスタンプがクエリ範囲の場合のみ，キャッシュの最終値が挿入される．
 
 

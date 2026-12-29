@@ -959,7 +959,7 @@ publish されるデータは，括弧内の引数とフォームの `<input>` �
 
 #### フォームの同期
 `<form>` に名前を付けると，`<input>` の change のたびに値がサーバーへ送られ，複数ブラウザ上でフォームの入力値が（ボタンを押す前でも）同期されます．
-また，フォームの値はプロジェクトディレクトリのファイル (`registry-pubsub-form.json`) に保存され，サーバーの終了・再スタート時に，以前のフォームの値が自動で設定されるようになります．
+また，フォームの値はプロジェクトディレクトリのファイル (`registry-pubsub.sd.form.json`) に保存され，サーバーの終了・再スタート時に，以前のフォームの値が自動で設定されるようになります．
 ```html
 <form name="voltage_control">
   Ramping: <input type="number" name="ramping" value="1" style="width:5em">/sec
@@ -1495,7 +1495,7 @@ MeshPacket を使うと，ユーザーのスクリプトがスキーマの詳細
 from slowpy.mesh import DataPacket
 
 temp0 = thermometer.ch(0).get()
-await tasklet.mesh.aio_publish(DataPacket(temp0, tag='temp0').to('data.store'))
+await tasklet.mesh.aio_publish(DataPacket(temp0, tag='temp0').to('sd.data.store'))
 ```
 publish するトピックはデフォルトで `sd.data.store.{channel}` で，`sd.data.store` の部分は `to(topic_prefix)` で変更できます（`to('sd.data.stream')` など）．
 数値の他，ヒストグラムなどの SlowPy の解析オブジェクトや，Trend の `timeseries()` などの時系列データも送ることができます．
@@ -1511,12 +1511,12 @@ async def handle_data(data:DataPacket):
 受信した DataPacket の `values` は，チャンネル名をキー，値を値とする dict です．
 
 #### FormPacket
-名前を付けた HTML フォームの入力値が変更されると，`form.{form_name}.{element_name}` トピックにメッセージが publish されます．
+名前を付けた HTML フォームの入力値が変更されると，`sd.form.{form_name}.{element_name}` トピックにメッセージが publish されます．
 これを subscribe すれば，ボタンを押す前でも，入力値の変更に即座に反応することができます．
 ```python
 from slowpy.mesh import FormPacket
 
-@tasklet.mesh.on('form.pid_setup.>')
+@tasklet.mesh.on('sd.form.pid_setup.>')
 async def handle_form(packet:FormPacket):
     print(packet.form, packet.element, packet.value)
 ```
@@ -1690,7 +1690,7 @@ Registry では，他のタスクが書いたものを意図せず上書きす�
 ### 永続化
 レジストリの値は，通常は SlowDash サーバーのメモリ上にのみ保持され，サーバーを再起動すると失われます．
 一部のエントリは，書き込みのたびにプロジェクトディレクトリのファイル（`registry-{パス}.json`）に保存され，次にサーバーが開始したときに自動で読み込まれます．
-現時点では，名前を付けた HTML フォームの入力値（`pubsub.form.>`）のみが永続化の対象です．
+現時点では，名前を付けた HTML フォームの入力値（`pubsub.sd.form.>`）のみが永続化の対象です．
 
 ### ブラウザからのアクセス
 レジストリに記録された値は，データベース中のデータと同じようにブラウザから表示できます．
@@ -1706,7 +1706,7 @@ SlowTask の中で `print()` などにより標準出力・標準エラー出力
 （ローカルの標準出力にも書き出されます．）
 この転送が不要な場合は，`Tasklet(use_mesh_stdio=False)` としてください．
 
-Python の標準の `logging` に書いたメッセージも，SlowMesh の `log.{レベル}.{ロガー名}` トピックに転送されます．
+Python の標準の `logging` に書いたメッセージも，SlowMesh の `sd.log.{レベル}.{ロガー名}` トピックに転送されます．
 
 ## 使用例
 SlowMesh を使って SlowTask を読み出し・記録・解析の機能ごとに分離する例が，[Quick Tour](QuickTour.html) にあります．

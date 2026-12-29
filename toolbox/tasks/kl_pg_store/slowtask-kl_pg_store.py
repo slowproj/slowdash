@@ -1,4 +1,4 @@
-# kl_pg_store: stores "data.store.>" DataPackets into PostgreSQL. 
+# kl_pg_store: stores "sd.data.store.>" DataPackets into PostgreSQL. 
 #
 # Parameters:
 #   dsn: PostgreSQL URL of the writer role (required)
@@ -137,7 +137,7 @@ def take_queue():
     return [ queue.get_nowait() for _ in range(queue.qsize()) ]
 
 
-@tasklet.mesh.on('data.store.>')
+@tasklet.mesh.on('sd.data.store.>')
 async def store(headers, body):
     received_at = time.time()
     try:

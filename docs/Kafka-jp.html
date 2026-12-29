@@ -10,9 +10,8 @@
       div.column{display: inline-block; vertical-align: top; width: 50%;}
   </style>
   <style type="text/css">
-html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span { line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -119,20 +118,20 @@ class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb1-1"><a href="
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">bootstrap.servers</span><span class="kw">:</span><span class="at"> localhost:9092</span></span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">auto.offset.reset</span><span class="kw">:</span><span class="at"> latest</span></span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">exports</span><span class="kw">:</span></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="kw">          - </span><span class="fu">mesh_topic</span><span class="kw">:</span><span class="at"> control.</span><span class="ch">&gt;</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="kw">          - </span><span class="fu">mesh_topic</span><span class="kw">:</span><span class="at"> sd.control.</span><span class="ch">&gt;</span></span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="at">            </span><span class="fu">kafka_topic</span><span class="kw">:</span><span class="at"> control</span></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="at">            </span><span class="fu">kafka_key_offset</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="at">            </span><span class="fu">kafka_key_offset</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span></span>
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">imports</span><span class="kw">:</span></span>
 <span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="kw">-</span><span class="at"> </span><span class="fu">kafka_topic</span><span class="kw">:</span><span class="at"> data</span></span>
 <span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="at">            </span><span class="fu">mesh_topic</span><span class="kw">:</span><span class="at"> kafka.data</span></span></code></pre></div>
 <p><code>exports</code> で SlowMesh から Kafka
 へのメッセージ転送を指定します． この例では，SlowMesh の
-<code>control.&gt;</code> トピック（<code>control.</code>
+<code>sd.control.&gt;</code> トピック（<code>sd.control.</code>
 から始まる全て）を Kafka の <code>control</code>
 トピックに転送するようにしています． <code>kafka_key_offset</code>
-により，トピック名階層の（０始まりで）１番め以降を Kafka
+により，トピック名階層の（０始まりで）２番め以降を Kafka
 メッセージのキーとしています． つまり，SlowMesh の
-<code>control.HV.ch00.enabled</code> トピックは，Kafka の
+<code>sd.control.HV.ch00.enabled</code> トピックは，Kafka の
 <code>control</code> トピックに，<code>HV.ch00.enabled</code>
 をキーとして送り出されます．</p>
 <p><code>imports</code> で Kafka から SlowMesh
@@ -148,7 +147,7 @@ class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb1-1"><a href="
 現在サポートされているパラメータは以下のとおりです．</p>
 <table>
 <thead>
-<tr>
+<tr class="header">
 <th>パラメータ名</th>
 <th>Kafka ターゲット</th>
 <th>Kafka パラメータ</th>
@@ -156,37 +155,37 @@ class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb1-1"><a href="
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>enable.idempotence</code></td>
 <td>Producer</td>
 <td><code>enable.idempotence</code></td>
 <td>true</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>linger.ms</code></td>
 <td>Producer</td>
 <td><code>linger.ms</code></td>
 <td>5</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>batch.siz</code></td>
 <td>Producer</td>
 <td><code>batch.size</code></td>
 <td>128*1024</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>compression.type</code></td>
 <td>Producer</td>
 <td><code>compression.type</code></td>
 <td>lz4</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>group.id</code></td>
 <td>Consumer</td>
 <td><code>group.id</code></td>
-<td>slowtask-{MeshID}</td>
+<td>slowtask-{TaskName}</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>auto.offset.reset</code></td>
 <td>Consumer</td>
 <td><code>auto.offset.reset</code></td>
@@ -225,9 +224,9 @@ class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb2-1"><a href="
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">bootstrap.servers</span><span class="kw">:</span><span class="at"> localhost:9092</span></span>
 <span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">auto.offset.reset</span><span class="kw">:</span><span class="at"> latest</span></span>
 <span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">exports</span><span class="kw">:</span></span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="kw">          - </span><span class="fu">mesh_topic</span><span class="kw">:</span><span class="at"> control.</span><span class="ch">&gt;</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="kw">          - </span><span class="fu">mesh_topic</span><span class="kw">:</span><span class="at"> sd.control.</span><span class="ch">&gt;</span></span>
 <span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="at">            </span><span class="fu">kafka_topic</span><span class="kw">:</span><span class="at"> control</span></span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="at">            </span><span class="fu">kafka_key_offset</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="at">            </span><span class="fu">kafka_key_offset</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span></span>
 <span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">imports</span><span class="kw">:</span></span>
 <span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="kw">-</span><span class="at"> </span><span class="fu">kafka_topic</span><span class="kw">:</span><span class="at"> data</span></span>
 <span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="at">            </span><span class="fu">mesh_topic</span><span class="kw">:</span><span class="at"> kafka.data</span></span>
@@ -250,10 +249,10 @@ publish</li>
 <li>チャンネルごとにデータレートのトレンドを作成し，１秒ごとに SlowDash
 データストリームに publish</li>
 </ul></li>
-<li>Kafka へ転送される <code>control</code> トピックに対し，
+<li>Kafka へ転送される <code>sd.control</code> トピックに対し，
 <ul>
-<li>SlowMesh へ <code>control.start</code> および
-<code>control.stop</code> メッセージを（HTML から直接）送信</li>
+<li>SlowMesh へ <code>sd.control.start</code> および
+<code>sd.control.stop</code> メッセージを（HTML から直接）送信</li>
 </ul></li>
 </ul>
 <p>つまり，Kafka 側の何か（接続されている別コンポーネント）が，Kafka の
@@ -297,15 +296,15 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a hr
 <span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a><span class="st">    &lt;form name=&quot;kafka_test&quot;&gt;</span></span>
 <span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a><span class="st">      Target: &lt;input name=&quot;target&quot; value=&quot;10&quot;&gt;</span></span>
 <span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a><span class="st">      &lt;p&gt;</span></span>
-<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a><span class="st">      &lt;button name=&quot;publish control.start()&quot;&gt;Start&lt;/button&gt;</span></span>
-<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a><span class="st">      &lt;button name=&quot;publish control.stop()&quot;&gt;Stop&lt;/button&gt;</span></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a><span class="st">      &lt;button name=&quot;publish sd.control.start()&quot;&gt;Start&lt;/button&gt;</span></span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a><span class="st">      &lt;button name=&quot;publish sd.control.stop()&quot;&gt;Stop&lt;/button&gt;</span></span>
 <span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a><span class="st">    &lt;/form&gt;</span></span>
 <span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="st">    &#39;&#39;&#39;</span></span></code></pre></div>
 <p>最後の <code>html()</code>
 関数で，ブラウザに表示するフォームを作成していて，このフォームから
-<code>publish control.start()</code>
+<code>publish sd.control.start()</code>
 にバインドされたボタンを作成することにより，このボタンを押したときに
-<code>control.start</code> というトピックのメッセージが SlowMesh に
+<code>sd.control.start</code> というトピックのメッセージが SlowMesh に
 publish され，これがさらに Kafka Bridge により Kafka の
 <code>control</code> トピックに転送されます．</p>
 <p>HTMLフォームが <code>target</code> という名前の INPUT

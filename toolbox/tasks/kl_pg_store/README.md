@@ -2,7 +2,7 @@
 
 [日本語](README_ja.md)
 
-`kl_pg_store` is a slowtask that stores the `DataPacket`s of `data.store.>` into PostgreSQL, designed for the time-series data of long-running experiments.
+`kl_pg_store` is a slowtask that stores the `DataPacket`s of `sd.data.store.>` into PostgreSQL, designed for the time-series data of long-running experiments.
 It uses only the basic features of PostgreSQL; the core does not depend on any extension or external tool.
 The core concepts can also be applied to designs on other RDBs.
 It was built to collect the slow control data of the KamLAND2 experiment, but **nothing in it is specific to KamLAND; it is a general-purpose setup**.
@@ -124,22 +124,22 @@ slowdash_project:
    export KL_MONITOR_DB=postgresql://kl_monitor:PASSWORD@localhost:15432/kldb
    ```
  - `data_source`: Slowdash plots read the `records` view as `kl_monitor`. Numbers are read from `value`, and objects such as histograms from `value_jsonb`.
- - `task`: the slowtask `kl_pg_store` receives the `data.store.>` messages and writes them into the DB as `kl_writer`. Messages that could not be written are kept in the `spool` file (see [How the slowtask works](#how-the-slowtask-works)).
+ - `task`: the slowtask `kl_pg_store` receives the `sd.data.store.>` messages and writes them into the DB as `kl_writer`. Messages that could not be written are kept in the `spool` file (see [How the slowtask works](#how-the-slowtask-works)).
 
 Start Slowdash as usual. To run Slowdash in docker, connect it to the DB as described in [Running Slowdash in docker](#running-slowdash-in-docker).
 
 ### 3. Send and view data
-Send a `DataPacket` to the Slowdash WebMesh, on a topic starting with `data.store.`. `t` is the time and `x` is the value.
+Send a `DataPacket` to the Slowdash WebMesh, on a topic starting with `sd.data.store.`. `t` is the time and `x` is the value.
 ```bash
 curl -X POST -H 'Content-Type: application/json' \
   -d '{ "env.laboratory.temperature": { "t": "2026-11-10T21:45:00+09:00", "x": 24.1 } }' \
-  http://localhost:18881/api/webmesh/publish/data.store._
+  http://localhost:18881/api/webmesh/publish/sd.data.store._
 ```
 Send one more value, 10 seconds later.
 ```bash
 curl -X POST -H 'Content-Type: application/json' \
   -d '{ "env.laboratory.temperature": { "t": "2026-11-10T21:45:10+09:00", "x": 24.3 } }' \
-  http://localhost:18881/api/webmesh/publish/data.store._
+  http://localhost:18881/api/webmesh/publish/sd.data.store._
 ```
 Use the current time for `t` (so that it falls in the plot range). `t` is an ISO 8601 string with the date, the time and the timezone, or a UNIX time (`date +%s`) (`ts` in [The insert function](#the-insert-function)). One POST can also carry several channels.
 
