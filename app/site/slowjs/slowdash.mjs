@@ -221,7 +221,7 @@ export class SlowDash {
     }
 
 
-    redraw(debounce_delay=0.2) {
+    redraw(debounce_delay=0.5) {
         if (debounce_delay <= 0) {
             this.controller.redraw();
         }

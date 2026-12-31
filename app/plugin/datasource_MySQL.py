@@ -109,8 +109,8 @@ class DataSource_MySQL(DataSource_SQL):
                 self.url = 'mysql://' + self.url
 
             dburl = Schema.parse_dburl(self.url)
-            self.host = params.get('host', dburl.get('host', 'localhost'))
-            self.port = int(params.get('port', dburl.get('port', '3306')))
+            self.host = params.get('host', dburl.get('host') or 'localhost')
+            self.port = int(params.get('port', dburl.get('port') or 3306))
             self.user = params.get('user', dburl.get('user', None))
             self.password = params.get('password', dburl.get('password', None))
             self.database = params.get('db', dburl.get('db', None))

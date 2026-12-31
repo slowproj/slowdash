@@ -87,7 +87,7 @@ def html_control():
       <form name="pid_control">
         <table>
           <tr><th>PID Setpoint</th>
-            <td><input type="number" name="setpoint" step="any" value="0" style="width:8em"> K</td>
+            <td><input type="number" name="setpoint" step="any" value="0" style="width:8em"> degC</td>
             <td>
               <button name="pid.start()">Set</button>
               <button name="pid.stop()" sd-enabled="pid_status['running']">Stop</button>

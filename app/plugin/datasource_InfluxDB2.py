@@ -25,8 +25,8 @@ class DataSource_InfluxDB2(DataSource):
 
         dburl = Schema.parse_dburl(params.get('url', ''))
         self.protocol = params.get('protocol', 'http')
-        self.host = params.get('host', dburl.get('host', 'localhost'))
-        self.port = params.get('port', dburl.get('port', '8086'))
+        self.host = params.get('host', dburl.get('host') or 'localhost')
+        self.port = params.get('port', dburl.get('port') or '8086')
         self.org = params.get('organization', dburl.get('user', None))
         self.token = params.get('token', dburl.get('password', None))
         self.bucket = params.get('bucket', dburl.get('db', None))

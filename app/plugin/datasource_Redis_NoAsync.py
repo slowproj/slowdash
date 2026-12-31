@@ -295,9 +295,9 @@ class DataSource_Redis_NoAsync(DataSource):
         super().__init__(app, project, params)
 
         dburl = Schema.parse_dburl(params.get('url', ''))
-        host = dburl.get('host', 'localhost')
-        port = dburl.get('port', '6379')
-        default_db = dburl.get('db', None)
+        host = dburl.get('host') or 'localhost'
+        port = dburl.get('port') or '6379'
+        default_db = dburl.get('db') or '0'
 
         logging.warning(f'Using No-Async version of Redis')
 

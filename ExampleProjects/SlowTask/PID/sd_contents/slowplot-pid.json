@@ -31,7 +31,8 @@
                         "error": { "min": 0, "max": 0 }
                     },
                     "label": "Setpoint (SP)",
-                    "unit": "K"
+                    "unit": "degC",
+                    "format": "%.2g"
                 },
                 {
                     "channel": "state",
@@ -41,9 +42,9 @@
                         "warn": { "min": 0, "max": 0 },
                         "error": { "min": 0, "max": 0 }
                     },
-                    "format": "%.3g",
+                    "format": "%.2g",
                     "label": "Measured (PV)",
-                    "unit": "K"
+                    "unit": "degC"
                 },
                 {
                     "channel": "control",
@@ -103,7 +104,7 @@
                     "resampling": { "buckets": null, "threshold": null, "reducer": "last", "envelope": false }
                 }
             ],
-            "axes": { "xfixed": false, "yfixed": false, "xlog": false, "ylog": false, "zlog": false, "ymin": 0, "ymax": 2, "ytitle": "(K)", "title": "Target", "yminw": 0 },
+            "axes": { "xfixed": false, "yfixed": false, "xlog": false, "ylog": false, "zlog": false, "ymin": 0, "ymax": 2, "ytitle": "(degC)", "title": "Target", "yminw": 0 },
             "legend": { "style": "transparent", "position": "left" }
         },
         {

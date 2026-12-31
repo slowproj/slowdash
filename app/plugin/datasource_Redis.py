@@ -330,9 +330,9 @@ class DataSource_Redis(DataSource):
         super().__init__(app, project, params)
 
         dburl = Schema.parse_dburl(params.get('url', ''))
-        host = dburl.get('host', 'localhost')
-        port = dburl.get('port', '6379')
-        default_db = dburl.get('db', '0')
+        host = dburl.get('host') or 'localhost'
+        port = dburl.get('port') or '6379'
+        default_db = dburl.get('db') or '0'
 
         def load_source(params, entrytype, SourceClass):
             source_list = []
