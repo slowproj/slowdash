@@ -99,6 +99,7 @@ class DataPacket(MeshPacket):
                 fields = [ str(key) for key in data.keys() if key != 't' ]
                 values = TimeSeries(fields=fields, start=data.get('start', 0), length=data.get('length', None))
                 values.t = t
+                tag = ch
                 values.values = [ data.get(field, None) for field in fields ]
                 for v in values.values:
                     if len(v) != len(t):
@@ -118,7 +119,7 @@ class DataPacket(MeshPacket):
             else:
                 logging.error(f'mesh.DataPacket: received data with a wrong time type: {type(t)}')
 
-        if timestamp is None:
+        if timestamp is None and not isinstance(values, TimeSeries):
             logging.error('mesh.DataPacket: received data without a timestamp')
             timestamp = time.time()
 
