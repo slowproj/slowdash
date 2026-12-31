@@ -116,13 +116,13 @@ export class DataRequest {
                 }
             }
             if (channels.length > 0) {
-                list.push([null, `${channels.join(',')}?${opts}`]);
+                list.push([null, `${channels.join(',')}?${opts}`, channels]);
             }
         }
         else{
             for (const [id, [ch, opts]] of Object.entries(this.#defaultRequests)) {
                 if (! Object.hasOwn(existingData, id)) {
-                    list.push([null, `${ch}?${opts}`]);
+                    list.push([null, `${ch}?${opts}`, [ch]]);
                 }
             }
         }
@@ -130,7 +130,7 @@ export class DataRequest {
         // custom requests are always individual
         for (const [id, [ch, opts]] of Object.entries(this.#customRequests)) {
             if (! Object.hasOwn(existingData, id)) {
-                list.push([id, `${ch}?${opts}`]);
+                list.push([id, `${ch}?${opts}`, [ch]]);
             }
         }
 
@@ -148,12 +148,12 @@ class DataReceiver {
     }
 
     
-    parseDataJson(textdata) {
-        if (textdata.length <= 2) {
-            return {};
+    parseDataJson(textdata, errorValue={}) {
+        if (textdata.length == 0) {
+            return errorValue;
         }
         
-        let data = {};
+        let data = errorValue;
         try {
             data = JSON.parse(textdata.replace(/(:|{|\[|,)\s*NaN/g, '$1"NaN"'), (k,v) => {
                 return (v === 'NaN') ? NaN : v;
@@ -183,25 +183,32 @@ export class QueryReceiver extends DataReceiver {
     async receive(queryList, onReceiveData) {
         let status = { code:200, text:'OK' };
         for (let i = 0; i < queryList.length; i++) {
-            const [id, query] = queryList[i];
-                                          
-            let textdata = '';
+            const [id, query, channels=[]] = queryList[i];
+
+            let data = null;
             try {
                 const response = await fetch('api/data/' + query);
                 if (! response.ok) {
                     status = { code: response.status, text: response.statusText };
                 }
                 else {
-                    textdata = await response.text();
+                    const packet = this.parseDataJson(await response.text(), null);
+                    if (packet && typeof packet === 'object' && ! Array.isArray(packet)) {
+                        data = packet;
+                    }
+                    else {
+                        status = { code: -1, text: 'Invalid data packet' };
+                    }
                 }
             }
             catch (err) {
                 status = { code: -1, text: 'SlowDash server not reachable' };
             }
 
-            const data = this.parseDataJson(textdata);
+            // Only a successful query can tell us that a requested channel has no data.
+            const missing = data === null ? [] : channels.filter(ch => ! Object.hasOwn(data, ch));
             const isComplete = (i+1 >= queryList.length);
-            onReceiveData(id, data, isComplete);
+            onReceiveData(id, data ?? {}, isComplete, missing);
         }
 
         return status;
@@ -691,17 +698,24 @@ export class Controller {
             return {code:200, text:'OK'};
         }
 
-        const status = this.queryReceiver.receive(queryList, (id, data, isComplete) => {
-            for (const ch in data) {
-                this.currentData[id ?? ch] = data[ch];
-            }
-            if (isComplete) {
-                this.view.draw(this.currentData);
-            }
-        });
-        this.isUpdateRunning = false;
-        
-        return status;
+        const missingDataIds = new Set();
+        this.currentData.__meta.missingDataIds = missingDataIds;
+        try {
+            return await this.queryReceiver.receive(queryList, (id, data, isComplete, missing) => {
+                for (const ch in data) {
+                    this.currentData[id ?? ch] = data[ch];
+                }
+                for (const ch of missing) {
+                    missingDataIds.add(id ?? ch);
+                }
+                if (isComplete) {
+                    this.view.draw(this.currentData);
+                }
+            });
+        }
+        finally {
+            this.isUpdateRunning = false;
+        }
     }
 
     

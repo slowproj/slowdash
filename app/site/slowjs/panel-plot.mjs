@@ -1008,9 +1008,14 @@ class TimeseriesPlot extends LineMarkerPlot {
     }
     
     update(dataPacket) {
-        let ts = dataPacket[this.requestDataIds.channel ?? ' '];
+        const channel = this.requestDataIds.channel ?? ' ';
+        let ts = dataPacket[channel];
         if (! ts) {
-            return false;
+            if (dataPacket.__meta?.isStreaming || ! dataPacket.__meta?.missingDataIds?.has(channel)) {
+                return false;
+            }
+            // The requested channel was absent from a successful query, not a partial update.
+            ts = { start: this.panel._findDataTimeRange(dataPacket).from, t: [], x: [] };
         }
 
         if (! Array.isArray(ts.t) || ! Array.isArray(ts.x)) {
@@ -1025,20 +1030,14 @@ class TimeseriesPlot extends LineMarkerPlot {
         this.graph.x = [];
         this.graph.y = [];
         
-        const t0 = dataPacket[this.requestDataIds.channel ?? ' '].start;
+        const t0 = ts.start;
         for (let k = 0; k < ts.x.length; k++) {
             this.graph.x.push(t0 + ts.t[k]);
         }
         this.graph.y = ts.x;
-        if (ts.x_err?.length == ts.x.length) {
-            this.graph.y_err = ts.x_err;
-        }
-        if (ts.x_min?.length == ts.x.length) {
-            this.graph.y_min = ts.x_min;
-        }
-        if (ts.x_max?.length == ts.x.length) {
-            this.graph.y_max = ts.x_max;
-        }
+        this.graph.y_err = ts.x_err?.length == ts.x.length ? ts.x_err : undefined;
+        this.graph.y_min = ts.x_min?.length == ts.x.length ? ts.x_min : undefined;
+        this.graph.y_max = ts.x_max?.length == ts.x.length ? ts.x_max : undefined;
 
         let [xmin, xmax, ymin, ymax, ylast] = [null, null, null, null, null];
         for (let k = 0; k < ts.t.length; k++) {
