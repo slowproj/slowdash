@@ -97,7 +97,7 @@ class DataPacket(MeshPacket):
                     logging.error('mesh.DataPacket: received badly formatted data: scalar and timeseries mixed')
                     continue  # skip only this data
                 fields = [ str(key) for key in data.keys() if key != 't' ]
-                values = TimeSereis(fields, start=data.get('start', 0), length=data.get('length', None))
+                values = TimeSereis(fields=fields, start=data.get('start', 0), length=data.get('length', None))
                 values.t = t
                 values.values = [ data.get(field, None) for field in fields ]
                 for v in values.values:
