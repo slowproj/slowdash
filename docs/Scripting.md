@@ -540,11 +540,32 @@ INSERT INTO slowdata_channels (name, type, unit) VALUES ('temperature', 'numeric
 - Existing tables and views are never modified. If `slowdata_raw` and/or `slowdata_channels` with the columns above are created in advance, they are used as they are. This can be used for partitioning, for example.
 - No index is created other than the primary key, (`channel_id`, `timestamp`). If data is often accessed by time without specifying channels, such as for deleting old data, create an index as needed (e.g., BRIN on `timestamp` for PostgreSQL).
 
-### Avoiding Data Loss with SQLite (WAL Mode)
-With the default settings of SQLite, data cannot be written while another process is reading the database, for example while SlowDash is reading data for a long time range.
+### SQLite and WAL Mode
+When SlowPy creates a new SQLite database file, it uses the WAL (Write-Ahead Logging) mode of SQLite, which allows writing while other processes are reading the database.
+
+In WAL mode, files with the `-wal` and `-shm` suffixes are created next to the database file while it is in use.
+**Recent data, or even all the data if the amount is small, might exist only in the `-wal` file**. Do not delete these files.
+They are merged into the database file and removed when all the programs using the database are closed normally, including by `Ctrl-C`.
+
+- **Copying**: if there is no `-wal` file, just copy the database file. Otherwise, including while data is being recorded, use `sqlite3 SlowStore.db ".backup COPY.db"`.
+- **Recovery**: if the `-wal` file remains after an abnormal termination (`kill`, `Ctrl-\`, power failure, etc.), no data is lost: it is merged automatically when the database is used next time. To do it manually, read the database once with the `sqlite3` command, after stopping all the programs using it. Just opening and closing it without reading is not enough.
+```console
+$ ls
+SlowStore.db  SlowStore.db-shm  SlowStore.db-wal
+$ sqlite3 SlowStore.db .tables
+slowdata
+$ ls
+SlowStore.db
+```
+
+- **Network file systems and Docker Desktop**: WAL mode cannot be used if the file is on a network file system such as NFS, or if it is accessed from both the host and a container of Docker Desktop (Mac and Windows). For such systems, use PostgreSQL, etc. It is also possible to disable WAL with `DataStore_SQLite(url, table, wal=False)`.
+- **Concurrent writing**: only one process can write at a time, even in WAL mode. To record data from multiple SlowTasks, use one SlowTask dedicated to recording, as described above.
+
+#### Database files without WAL
+SlowPy does not change the mode of existing files. In files not in WAL mode (created by an older version of SlowPy, by other programs, or with `wal=False`), data cannot be written while another process is reading, for example while SlowDash is reading data for a long time range.
 SlowPy waits for up to 5 seconds, and if the reading does not finish by then, **the data being written is lost**, with the error message `database is locked`. Writing continues normally from the next data.
 
-To avoid this, use the WAL (Write-Ahead Logging) mode of SQLite, which allows writing during reading. Stop SlowDash and the scripts using the database, and run this command once:
+To change an existing file to WAL mode, stop SlowDash and the scripts using the database, and run this command once:
 ```console
 $ sqlite3 SlowStore.db "PRAGMA journal_mode=WAL;"
 wal
@@ -557,10 +578,6 @@ $ python3 -c "import sqlite3; print(sqlite3.connect('SlowStore.db').execute('PRA
 ```
 
 It is successful if `wal` is displayed. The setting is stored in the database file, and no changes are necessary in the scripts or `slowdash.yaml`.
-
-- In WAL mode, files with the `-wal` and `-shm` suffixes are created next to the database file while it is in use. Recent data might exist only in the `-wal` file: do not delete these files, and use `sqlite3 SlowStore.db ".backup COPY.db"` to make a copy.
-- WAL mode cannot be used on network file systems such as NFS.
-- Only one process can write at a time, even in WAL mode. To record data from multiple SlowTasks, use one SlowTask dedicated to recording, as described above.
 
 ## Analysis Components
 SlowPy provides commonly used data objects such as histograms and graphs.

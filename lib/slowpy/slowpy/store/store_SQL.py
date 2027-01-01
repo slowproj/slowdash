@@ -588,7 +588,10 @@ class DataStore_SQLite(DataStore_SQL):
     dialect = 'sqlite'
     placeholder = '?'
     
-    def __init__(self, db_url, table, table_format=None):
+    def __init__(self, db_url, table, table_format=None, wal=True):
+        # WAL allows writing while other processes are reading; applied only when a new DB file is created
+        self.wal = wal
+        
         # lazy_construction is enabled so that the same thread is used for both connect() and write()
         super().__init__(db_url, table, table_format, lazy_construction=True)
         
@@ -597,7 +600,7 @@ class DataStore_SQLite(DataStore_SQL):
         if table_format is None:
             table_format = type(self.table_format)()
             
-        return DataStore_SQLite(self.db_url, table, table_format)
+        return DataStore_SQLite(self.db_url, table, table_format, wal=self.wal)
         
         
     def construct(self):
@@ -608,12 +611,31 @@ class DataStore_SQLite(DataStore_SQL):
             db_url = db_url[0:-3]
             
         import sqlite3
-        if not os.path.exists('%s.db' % db_url):
-            logging.info('DB file "%s.db" does not exist. Creating...' % db_url)
-        self.conn = sqlite3.connect('%s.db' % db_url)
+        db_file = '%s.db' % db_url
+        is_new = not os.path.exists(db_file) or os.path.getsize(db_file) == 0
+        if is_new:
+            logging.info('DB file "%s" does not exist. Creating...' % db_file)
+        self.conn = sqlite3.connect(db_file)
+        if is_new and self.wal:
+            self._enable_wal()
         
         logging.info(f'DB "{self.db_url}" is connected for table "{self.table}"')
         return self.conn
+
+
+    def _enable_wal(self):
+        import sqlite3
+        try:
+            try:
+                self.conn.execute('PRAGMA journal_mode=WAL')
+            except sqlite3.OperationalError:
+                time.sleep(0.1)   # another process might be creating the same DB file
+                self.conn.execute('PRAGMA journal_mode=WAL')
+            mode = self.conn.execute('PRAGMA journal_mode').fetchone()[0]
+        except Exception as e:
+            mode = str(e)
+        if mode.lower() != 'wal':
+            logging.warning(f'SQLite: unable to use the WAL mode for "{self.db_url}": {mode}')
 
         
     def get_table_list(self, cur):

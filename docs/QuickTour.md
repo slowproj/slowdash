@@ -394,7 +394,7 @@ while True:
     ctrl.sleep(1)
 ```
 Running this script instead of the dummy-data generator enables SlowDash to visualize real measurements.
-Stop it with `Ctrl-C` or `Ctrl-\`. (You might see messy output, but it’s harmless.)
+Stop it with `Ctrl-C` (or `Ctrl-\` if it does not work). (You might see messy output, but it’s harmless.)
 
 This example uses the same simple table format as the dummy data. For actual operations, we recommend `ChannelTableFormat`, which stores channels in a separate table (see [Additional Notes](#additional-notes) below).
 
