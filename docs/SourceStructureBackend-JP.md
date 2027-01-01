@@ -1067,8 +1067,8 @@ close()
 from slowpy.store import DataStore_PostgreSQL
 
 datastore = DataStore_PostgreSQL(
-    'postgresql://postgres:postgres@localhost:5432/SlowTestData',
-    table='SlowData'
+    'postgresql://postgres:postgres@localhost:5432/SlowStore',
+    table='slowdata'
 )
 
 datastore.append(value, tag='voltmeter')      # チャンネルタグを付けた単一の値
@@ -1081,7 +1081,33 @@ datastore.append(hist, tag='spectrum')   # ヒストグラムの時系列（時�
 datastore.update(hist, tag='spectrum')   # 最新のヒストグラムだけを残す
 ```
 
-SQL 系のストアでは，デフォルトで UNIX タイムスタンプを用いた「ロングフォーマット」が使われます．異なるテーブル構成が必要な場合は，ユーザー定義の `TableFormat` でスキーマや INSERT 文を上書きできます．
+### SQL のテーブル形式
+
+SQL 系のストアは，テーブル構成の扱いを，引数 `table_format` で渡される `TableFormat` オブジェクトに委譲します．
+
+```text
+LongTableFormat                        UNIX タイムスタンプを用いた単一テーブル．SQLite と MySQL のデフォルト
+LongTableFormat_DateTime_PostgreSQL    TIMESTAMP WITH TIME ZONE を用いた単一テーブル．PostgreSQL のデフォルト
+ChannelTableFormat                     データテーブル，チャンネルテーブル，およびビュー．明示的に指定した場合のみ
+```
+
+異なるテーブル構成が必要な場合は，ユーザー定義の `TableFormat` でスキーマや INSERT 文を上書きできます．
+
+`DataStore_SQL` は，`TableFormat` の次のメソッドを呼び出します．
+
+```text
+is_table_ready(cur)                              テーブルを作成せずに書き込める状態なら True
+create_table(cur, tag, fields, values)           準備ができていない場合，最初の書き込み時に呼ばれる
+write(cur, timestamp, tag, fields, values, update)
+```
+
+`ChannelTableFormat` は，`DataStore_SQL.dialect`（`sqlite`，`postgresql`，`mysql`）を使って，データベースごとの違いを内部で吸収します．テーブルとビューの区別には `DataStore_SQL.get_relations()` を使います．注意すべき点は次のとおりです．
+
+- サーバーはこの形式について何も知りません．テーブル構成はビューで隠され，`slowdash.yaml` では，そのビューを他のテーブルと同じように指定します．
+- 複数のプロセスが，同時にテーブルを作成したり，同じチャンネルを追加したりすることがあります．このため，`CREATE` 文は一つずつコミットし，エラーになった場合は存在を再確認します．チャンネルの追加も同様です．
+- チャンネルを追加するとトランザクションがコミットされます．このため，一回の `append()` に含まれる全てのチャンネルを解決してからデータを書き込みます．また，チャンネル ID はコミットされた後にのみキャッシュします．
+- チャンネルテーブルの行は追加するだけで，変更や削除は行いません．
+- チャンネルテーブルのデータ型は，サーバーの `Schema.identify_datatype()` と一致している必要があります．
 
 # SlowDash にとって重要な Slowlette の内部仕様
 

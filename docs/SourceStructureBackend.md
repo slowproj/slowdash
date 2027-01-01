@@ -1067,8 +1067,8 @@ A store is created directly from its class, or from a URL through `create_datast
 from slowpy.store import DataStore_PostgreSQL
 
 datastore = DataStore_PostgreSQL(
-    'postgresql://postgres:postgres@localhost:5432/SlowTestData',
-    table='SlowData'
+    'postgresql://postgres:postgres@localhost:5432/SlowStore',
+    table='slowdata'
 )
 
 datastore.append(value, tag='voltmeter')      # a single value under a channel tag
@@ -1081,7 +1081,33 @@ datastore.append(hist, tag='spectrum')   # time-series of histograms (one per ti
 datastore.update(hist, tag='spectrum')   # keep only the latest histogram
 ```
 
-For SQL stores, a "long format" with UNIX timestamps is used by default. A user-defined `TableFormat` can override the schema and insert statements when a different table layout is required.
+### SQL table formats
+
+SQL stores delegate the table layout to a `TableFormat` object, given by the `table_format` argument:
+
+```text
+LongTableFormat                        single table with UNIX timestamps; default for SQLite and MySQL
+LongTableFormat_DateTime_PostgreSQL    single table with TIMESTAMP WITH TIME ZONE; default for PostgreSQL
+ChannelTableFormat                     data table, channel table, and views; must be specified explicitly
+```
+
+A user-defined `TableFormat` can override the schema and insert statements when a different table layout is required.
+
+`DataStore_SQL` calls these methods of `TableFormat`:
+
+```text
+is_table_ready(cur)                              True if data can be written without creating tables
+create_table(cur, tag, fields, values)           called on the first write if the table is not ready
+write(cur, timestamp, tag, fields, values, update)
+```
+
+`ChannelTableFormat` handles the differences among databases by itself, using `DataStore_SQL.dialect` (`sqlite`, `postgresql`, or `mysql`). `DataStore_SQL.get_relations()` is used to distinguish tables from views. Some points to keep in mind:
+
+- The server does not know about this format. The table layout is hidden behind the views, and the views are specified in `slowdash.yaml` like any other table.
+- Several processes might create the tables or add the same channel at the same time. Each `CREATE` statement is committed separately, and on an error the existence is checked again. Adding a channel is done in the same way.
+- Adding a channel commits the transaction. Therefore, all the channels in one `append()` are resolved before any data is written, and channel IDs are cached only after they are committed.
+- Rows in the channel table are only added, and never modified or deleted.
+- The data types in the channel table must be consistent with `Schema.identify_datatype()` of the server.
 
 # Slowlette Internals That Matter to SlowDash
 

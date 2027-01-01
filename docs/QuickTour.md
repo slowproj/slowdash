@@ -90,6 +90,9 @@ slowdata(timestamp REAL, channel VARCHAR(100), value REAL, PRIMARY KEY(timestamp
 In this example, the UNIX timestamps are used for data time. Other formats, such as DB native date time types, can be used.
 For information about other supported data table formats, please refer to the [Data Binding section](DataBinding.html).
 
+The examples in this tour use this simple format, which never creates anything other than the specified table.
+For actual operations, we recommend the format that stores channels in a separate table (`ChannelTableFormat`). See the [Scripting section](Scripting.html) for details.
+
 # Basic Usage
 
 ## Project Configuration

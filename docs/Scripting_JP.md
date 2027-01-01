@@ -433,13 +433,17 @@ DataStore の主なメソッドは以下のとおりです．
 
 - **append(values, tag=None, timestamp=None)**: 値を時系列データとして追加する
 - **update(values, tag=None, timestamp=None)**: 値を更新する（最新値のみを保持する）
-- **another(table)**: 同じデータベースの別のテーブルに書き込む DataStore を返す（SQL 系のみ）
+- **another(table)**: 同じデータベースの別のテーブルに，同じテーブル形式で書き込む DataStore を返す（SQL 系のみ）
 - **close()**: データベースとの接続を閉じる
 
 `values` には，数値や文字列の他，ヒストグラムなどの解析オブジェクト（後述）を渡すことができます．
 `timestamp` は UNIX 時刻で，省略した場合は現在時刻が使われます．
 
-SQL データベースでは，デフォルトで UNIX タイムスタンプを使用した「ロングフォーマット」(`(timestamp REAL, channel VARCHAR(100), value REAL)`) が使われます．
+SQL データベースでは，デフォルトで UNIX タイムスタンプを使用した「ロングフォーマット」(`(timestamp REAL, channel VARCHAR(100), value REAL)`) が使われます．PostgreSQL では，`timestamp` の型は `TIMESTAMP WITH TIME ZONE` になります．
+`value` の型（数値またはテキスト）は，そのテーブルに最初に書き込まれた値で決まるため，ヒストグラムなどのオブジェクトは `another()` を使って別のテーブルに保存してください．
+
+実際の運用では，チャンネルテーブルを使う形式を推奨します（後述の「チャンネルテーブルを使う」を参照）．
+
 他のテーブルスキーマを使用するには，ユーザー定義の `TableFormat` を指定します．
 ```python
 from slowpy.store import DataStore_SQLite, LongTableFormat
@@ -461,6 +465,80 @@ datastore = DataStore_SQLite('sqlite:///MySlowStore.db', table="slowdata", table
 
 複数の SlowTask からデータを記録する場合は，各タスクが直接データベースに書き込む代わりに，データを SlowMesh に publish し，記録専用の一つの SlowTask でまとめてデータベースに書き込むようにするのが便利です（後述の SlowMesh の節を参照）．
 これにより，SQLite のような同時書き込みに制限があるデータベースでも競合を避けることができ，また，テーブルスキーマの記述も一箇所にまとめられます．
+
+### チャンネルテーブルを使う (`ChannelTableFormat`)
+デフォルトの形式では，全てを一つのテーブルに書き込み，ユーザーが指定したテーブル以外のものを作ることはありません．
+これは単純で，試しに使う場合には安全ですが，チャンネル名が全てのレコードに書き込まれ，また，単位や説明などのチャンネル情報を置く場所がありません．
+**実際の運用では，チャンネルを別のテーブルで管理する `ChannelTableFormat` を推奨します．**
+```python
+from slowpy.store import DataStore_PostgreSQL, ChannelTableFormat
+
+datastore = DataStore_PostgreSQL(
+    'postgresql://postgres:postgres@localhost:5432/SlowTestData',
+    table="slowdata", table_format=ChannelTableFormat()
+)
+datastore.append(1.23, tag="voltage")
+datastore.append("OPEN", tag="valve")
+datastore.append(hist, tag="spectrum")
+```
+
+数値，文字列，およびヒストグラムなどのオブジェクトを，一つの DataStore でまとめて記録できます．
+テーブル名が `slowdata` の場合，以下のテーブルとビューが，存在しなければ作成されます．
+
+| 名前 | 種類 | カラム | 内容 |
+|---|---|---|---|
+| `slowdata_raw` | テーブル | `channel_id`, `timestamp`, `value`, `value_text` | 全てのデータ |
+| `slowdata_channels` | テーブル | `channel_id`, `name`, `type`, `unit`, `decoding`, `description`, `options` | チャンネル情報 |
+| `slowdata` | ビュー | `timestamp`, `channel`, `value`, `value_text` | チャンネル名のついた全てのデータ |
+| `slowdata_numeric` | ビュー | `timestamp`, `channel`, `value` | 数値のみ |
+| `slowdata_text` | ビュー | `timestamp`, `channel`, `value` | 文字列とオブジェクト (JSON) のみ |
+
+`slowdash.yaml` では，ビュー `slowdata_numeric` と `slowdata_text` を，デフォルト形式のテーブルと同じように指定します．
+```yaml
+  data_source:
+    url: postgresql://postgres:postgres@localhost:5432/SlowTestData
+    time_series:
+      schema: slowdata_numeric [channel] @timestamp(with time zone) = value    # 数値
+    object:
+      schema: slowdata_text [channel] @timestamp(with time zone) = value       # 文字列，ヒストグラムなど
+```
+
+時刻の形式は，PostgreSQL では `with time zone`，SQLite と MySQL では `unix` です．
+
+データ量が増えると，データからチャンネル一覧を取得するのに時間がかかるようになります．その場合は，チャンネルテーブルから一覧を取得するようにしてください．
+```yaml
+    time_series:
+      schema: slowdata_numeric [channel] @timestamp(with time zone) = value
+      tags:
+        sql: SELECT name FROM slowdata_channels WHERE type = 'numeric'
+    object:
+      schema: slowdata_text [channel] @timestamp(with time zone) = value
+      tags:
+        sql: SELECT name FROM slowdata_channels WHERE type <> 'numeric'
+```
+
+#### チャンネルテーブル
+新しいチャンネルにデータが書き込まれると，SlowPy はチャンネルテーブルに，チャンネル名 (`name`) とデータ型 (`type`) の入った行を追加します．データ型は最初の値から判定され，
+`numeric`，`string`，`histogram`，`histogram2d`，`graph`，`table`，`tree`，`blob`，`json` のいずれかになります．
+SlowPy が既存の行を変更することはありません．その他のカラムは，ユーザーがデータベース上で直接管理します．必要に応じてカラムを追加することもできます．
+```sql
+UPDATE slowdata_channels SET unit = 'V', description = 'HV monitor' WHERE name = 'voltage';
+```
+データを書き込む前にチャンネルを追加しておくこともできます．この場合，`type` は必ず指定してください．
+```sql
+INSERT INTO slowdata_channels (name, type, unit) VALUES ('temperature', 'numeric', 'degC');
+```
+
+- `unit`，`decoding`，`description`，`options` は，現時点では SlowDash では使用されません．`decoding` と `options` は将来の拡張のために予約されています．
+- データの記録中に，`channel_id` や `name` を変更したり，行を削除したりしないでください．
+- 値がチャンネルの `type` と合わない場合（`numeric` のチャンネルに文字列，またはそれ以外のチャンネルに数値），値は記録されますが，チャンネルごとに一度だけ警告が表示されます．よくあるのは，`"1.23"` のように数値を文字列として送ってしまった場合です．
+- `None` は，データ型が分からないため，そのチャンネルに最初の実際の値が書き込まれるまでは記録されません．
+
+#### 注意点
+- `slowdata` という名前のテーブル（ビューではなく）がすでに存在する場合は，警告を表示し，そのテーブルにデフォルトの形式で書き込みます．既存のデータは変換されません．
+- `slowdata` などのビューは読み出し専用です．古いデータを削除する場合は，`slowdata_raw` に対して行ってください．
+- 既存のテーブルやビューが変更されることはありません．上記のカラムを持つ `slowdata_raw` や `slowdata_channels` をあらかじめ作成しておくと，それがそのまま使われます．パーティションを使用したい場合などに利用できます．
+- 主キー (`channel_id`, `timestamp`) 以外のインデックスは作成されません．古いデータの削除など，チャンネルを指定せずに時刻でアクセスすることが多い場合は，必要に応じてインデックスを作成してください（PostgreSQL なら `timestamp` に対する BRIN など）．
 
 ## 解析部品
 SlowPy は，ヒストグラムやグラフなどのよく使われるデータオブジェクトを提供しています．

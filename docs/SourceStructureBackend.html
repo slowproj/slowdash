@@ -10,8 +10,9 @@
       div.column{display: inline-block; vertical-align: top; width: 50%;}
   </style>
   <style type="text/css">
+html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -409,17 +410,17 @@ still accepted with a deprecation warning:</p>
 <col style="width: 50%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th>Current</th>
 <th>Old (deprecated)</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td>Project file <code>slowdash.yaml</code></td>
 <td><code>SlowdashProject.yaml</code></td>
 </tr>
-<tr class="even">
+<tr>
 <td>Contents directory <code>sd_contents</code></td>
 <td><code>config</code> (used only if <code>sd_contents</code> does not
 exist)</td>
@@ -1137,7 +1138,7 @@ a table through <code>/api/log</code>. Data channel names beginning with
 <col style="width: 25%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th>Location</th>
 <th>Contents</th>
 <th>Read path</th>
@@ -1145,26 +1146,26 @@ a table through <code>/api/log</code>. Data channel names beginning with
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td>WebMesh <code>DataCache</code></td>
 <td>Latest streamed channel records and types</td>
 <td><code>/api/channels</code> and <code>/api/data</code> fallback</td>
 <td>Server process memory</td>
 </tr>
-<tr class="even">
+<tr>
 <td>Mesh <code>Registry</code></td>
 <td>Shared keys and latest pub/sub bodies</td>
 <td>Registry RPC, <code>/api/registry/*</code>,
 <code>@registry:</code></td>
 <td>Mainly memory; selected subtrees saved as JSON</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>Exported task nodes</td>
 <td>Current values managed by a task</td>
 <td>Node RPC and <code>TaskComponent</code> data API</td>
 <td>Depends on task/device</td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>slowpy.store</code> / data sources</td>
 <td>Stored time series and objects</td>
 <td>Data-source <code>/api/data</code></td>
@@ -1435,39 +1436,39 @@ specifications and heartbeats.</p>
 <col style="width: 50%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th>Decorator</th>
 <th>Runtime behavior</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td><code>@tasklet.initialize()</code></td>
 <td>Runs during initialization; a callback accepting an argument
 receives the task parameter dictionary.</td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>@tasklet.finalize()</code></td>
 <td>Runs during orderly shutdown, after running task callbacks are
 cancelled.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td><code>@tasklet.once(delay=0)</code></td>
 <td>Runs once after initialization and the specified delay.</td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>@tasklet.loop(interval=1, ticks=None)</code></td>
 <td>Repeatedly runs a callback; an integer <code>ticks</code> supplies a
 periodic boolean argument, while a dictionary supplies named flags such
 as <code>tick.store</code>.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td><code>@tasklet.schedule("08:00", use_utc=False)</code></td>
 <td>Runs on matching clock times; supports comma-separated
 <code>HH:MM</code> entries and <code>*</code> fields, using local time
 unless UTC is selected.</td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>@tasklet.content("html-status.html")</code></td>
 <td>Registers an on-demand content generator, fetched through the task’s
 <code>_sd_get_content</code> RPC; it is not a periodic callback.</td>
@@ -1699,8 +1700,8 @@ close()</code></pre>
 class="sourceCode python"><code class="sourceCode python"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> slowpy.store <span class="im">import</span> DataStore_PostgreSQL</span>
 <span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a>datastore <span class="op">=</span> DataStore_PostgreSQL(</span>
-<span id="cb42-4"><a href="#cb42-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;postgresql://postgres:postgres@localhost:5432/SlowTestData&#39;</span>,</span>
-<span id="cb42-5"><a href="#cb42-5" aria-hidden="true" tabindex="-1"></a>    table<span class="op">=</span><span class="st">&#39;SlowData&#39;</span></span>
+<span id="cb42-4"><a href="#cb42-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&#39;postgresql://postgres:postgres@localhost:5432/SlowStore&#39;</span>,</span>
+<span id="cb42-5"><a href="#cb42-5" aria-hidden="true" tabindex="-1"></a>    table<span class="op">=</span><span class="st">&#39;slowdata&#39;</span></span>
 <span id="cb42-6"><a href="#cb42-6" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb42-7"><a href="#cb42-7" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb42-8"><a href="#cb42-8" aria-hidden="true" tabindex="-1"></a>datastore.append(value, tag<span class="op">=</span><span class="st">&#39;voltmeter&#39;</span>)      <span class="co"># a single value under a channel tag</span></span></code></pre></div>
@@ -1711,9 +1712,40 @@ as histograms:</p>
 <div class="sourceCode" id="cb43"><pre
 class="sourceCode python"><code class="sourceCode python"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a>datastore.append(hist, tag<span class="op">=</span><span class="st">&#39;spectrum&#39;</span>)   <span class="co"># time-series of histograms (one per time point)</span></span>
 <span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>datastore.update(hist, tag<span class="op">=</span><span class="st">&#39;spectrum&#39;</span>)   <span class="co"># keep only the latest histogram</span></span></code></pre></div>
-<p>For SQL stores, a “long format” with UNIX timestamps is used by
-default. A user-defined <code>TableFormat</code> can override the schema
-and insert statements when a different table layout is required.</p>
+<h3 id="sql-table-formats">SQL table formats</h3>
+<p>SQL stores delegate the table layout to a <code>TableFormat</code>
+object, given by the <code>table_format</code> argument:</p>
+<pre class="text"><code>LongTableFormat                        single table with UNIX timestamps; default for SQLite and MySQL
+LongTableFormat_DateTime_PostgreSQL    single table with TIMESTAMP WITH TIME ZONE; default for PostgreSQL
+ChannelTableFormat                     data table, channel table, and views; must be specified explicitly</code></pre>
+<p>A user-defined <code>TableFormat</code> can override the schema and
+insert statements when a different table layout is required.</p>
+<p><code>DataStore_SQL</code> calls these methods of
+<code>TableFormat</code>:</p>
+<pre class="text"><code>is_table_ready(cur)                              True if data can be written without creating tables
+create_table(cur, tag, fields, values)           called on the first write if the table is not ready
+write(cur, timestamp, tag, fields, values, update)</code></pre>
+<p><code>ChannelTableFormat</code> handles the differences among
+databases by itself, using <code>DataStore_SQL.dialect</code>
+(<code>sqlite</code>, <code>postgresql</code>, or <code>mysql</code>).
+<code>DataStore_SQL.get_relations()</code> is used to distinguish tables
+from views. Some points to keep in mind:</p>
+<ul>
+<li>The server does not know about this format. The table layout is
+hidden behind the views, and the views are specified in
+<code>slowdash.yaml</code> like any other table.</li>
+<li>Several processes might create the tables or add the same channel at
+the same time. Each <code>CREATE</code> statement is committed
+separately, and on an error the existence is checked again. Adding a
+channel is done in the same way.</li>
+<li>Adding a channel commits the transaction. Therefore, all the
+channels in one <code>append()</code> are resolved before any data is
+written, and channel IDs are cached only after they are committed.</li>
+<li>Rows in the channel table are only added, and never modified or
+deleted.</li>
+<li>The data types in the channel table must be consistent with
+<code>Schema.identify_datatype()</code> of the server.</li>
+</ul>
 <h1 id="slowlette-internals-that-matter-to-slowdash">Slowlette Internals
 That Matter to SlowDash</h1>
 <p>Several SlowDash behaviors depend directly on Slowlette’s design:</p>

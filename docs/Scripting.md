@@ -433,13 +433,17 @@ The main methods of DataStore are:
 
 - **append(values, tag=None, timestamp=None)**: adds the values as time-series data
 - **update(values, tag=None, timestamp=None)**: updates the values (only the latest values are kept)
-- **another(table)**: returns a DataStore that writes into another table of the same database (SQL only)
+- **another(table)**: returns a DataStore that writes into another table of the same database, in the same table format (SQL only)
 - **close()**: closes the connection to the database
 
 In addition to numbers and strings, analysis objects such as histograms (described later) can be passed as `values`.
 `timestamp` is in UNIX time; if omitted, the current time is used.
 
-For SQL databases, the "long format" with UNIX timestamps (`(timestamp REAL, channel VARCHAR(100), value REAL)`) is used by default.
+For SQL databases, the "long format" with UNIX timestamps (`(timestamp REAL, channel VARCHAR(100), value REAL)`) is used by default. For PostgreSQL, the type of `timestamp` is `TIMESTAMP WITH TIME ZONE`.
+The type of `value` (number or text) is determined from the first value written to the table, therefore objects such as histograms must be stored in a separate table, using `another()`.
+
+For actual operations, the format with a channel table is recommended (see [Using a Channel Table](#using-a-channel-table-channeltableformat) below).
+
 To use other table schemas, specify a user-defined `TableFormat`.
 ```python
 from slowpy.store import DataStore_SQLite, LongTableFormat
@@ -461,6 +465,80 @@ datastore = DataStore_SQLite('sqlite:///MySlowStore.db', table="slowdata", table
 
 When recording data from multiple SlowTasks, instead of having each task write directly into the database, it is convenient to publish the data to SlowMesh and have a single SlowTask dedicated to recording write it all into the database (see the SlowMesh section below).
 This avoids conflicts even with databases that have limitations on concurrent writes, such as SQLite, and also keeps the table schema description in one place.
+
+### Using a Channel Table (`ChannelTableFormat`)
+The default format writes everything into a single table, and never creates anything other than the table specified by the user.
+This is simple and safe for trying things out, but the channel name is stored in every record, and there is no place for channel information such as units and descriptions.
+**For actual operations, `ChannelTableFormat` is recommended**, which stores channels in a separate table.
+```python
+from slowpy.store import DataStore_PostgreSQL, ChannelTableFormat
+
+datastore = DataStore_PostgreSQL(
+    'postgresql://postgres:postgres@localhost:5432/SlowTestData',
+    table="slowdata", table_format=ChannelTableFormat()
+)
+datastore.append(1.23, tag="voltage")
+datastore.append("OPEN", tag="valve")
+datastore.append(hist, tag="spectrum")
+```
+
+Numbers, strings, and objects such as histograms can be stored together with one DataStore.
+For the table name `slowdata`, the following tables and views are created if they do not exist:
+
+| Name | Kind | Columns | Contents |
+|---|---|---|---|
+| `slowdata_raw` | table | `channel_id`, `timestamp`, `value`, `value_text` | all the data |
+| `slowdata_channels` | table | `channel_id`, `name`, `type`, `unit`, `decoding`, `description`, `options` | channel information |
+| `slowdata` | view | `timestamp`, `channel`, `value`, `value_text` | all the data, with channel names |
+| `slowdata_numeric` | view | `timestamp`, `channel`, `value` | numbers only |
+| `slowdata_text` | view | `timestamp`, `channel`, `value` | strings and objects (JSON) only |
+
+In `slowdash.yaml`, use the views `slowdata_numeric` and `slowdata_text`, in the same way as for the default format:
+```yaml
+  data_source:
+    url: postgresql://postgres:postgres@localhost:5432/SlowTestData
+    time_series:
+      schema: slowdata_numeric [channel] @timestamp(with time zone) = value    # numbers
+    object:
+      schema: slowdata_text [channel] @timestamp(with time zone) = value       # strings, histograms, etc.
+```
+
+The time type is `with time zone` for PostgreSQL, and `unix` for SQLite and MySQL.
+
+As the amount of data grows, it takes time to find the list of channels from the data. In that case, use the channel table to get the list:
+```yaml
+    time_series:
+      schema: slowdata_numeric [channel] @timestamp(with time zone) = value
+      tags:
+        sql: SELECT name FROM slowdata_channels WHERE type = 'numeric'
+    object:
+      schema: slowdata_text [channel] @timestamp(with time zone) = value
+      tags:
+        sql: SELECT name FROM slowdata_channels WHERE type <> 'numeric'
+```
+
+#### Channel Table
+When data is written to a new channel, SlowPy adds a row to the channel table with the channel name (`name`) and the data type (`type`), which is determined from the first value:
+`numeric`, `string`, `histogram`, `histogram2d`, `graph`, `table`, `tree`, `blob`, or `json`.
+SlowPy never modifies existing rows. The other columns are managed by users directly in the database, and users can add more columns if necessary:
+```sql
+UPDATE slowdata_channels SET unit = 'V', description = 'HV monitor' WHERE name = 'voltage';
+```
+Channels can also be added before writing data. In this case, `type` must be specified:
+```sql
+INSERT INTO slowdata_channels (name, type, unit) VALUES ('temperature', 'numeric', 'degC');
+```
+
+- `unit`, `decoding`, `description`, and `options` are currently not used by SlowDash. `decoding` and `options` are reserved for future use.
+- Do not change `channel_id` or `name`, or delete rows, while data is being recorded.
+- If a value does not match the `type` of the channel (a string for a `numeric` channel, or a number for others), the value is recorded, but a warning is shown once for each channel. A typical case is a number sent as a string, such as `"1.23"`.
+- `None` is not recorded until the first actual value is written to the channel, as the data type is unknown.
+
+#### Notes
+- If a table (not a view) named `slowdata` already exists, a warning is shown and the data is written to that table in the default format. Existing data is not converted.
+- `slowdata` and the other views are read-only. To delete old data, use `slowdata_raw`.
+- Existing tables and views are never modified. If `slowdata_raw` and/or `slowdata_channels` with the columns above are created in advance, they are used as they are. This can be used for partitioning, for example.
+- No index is created other than the primary key, (`channel_id`, `timestamp`). If data is often accessed by time without specifying channels, such as for deleting old data, create an index as needed (e.g., BRIN on `timestamp` for PostgreSQL).
 
 ## Analysis Components
 SlowPy provides commonly used data objects such as histograms and graphs.

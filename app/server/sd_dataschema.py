@@ -281,6 +281,7 @@ class Schema:
         return tag_values, fields, name_mapping
 
         
+    # This must be consistent with ChannelTableFormat._identify_text_type() in lib/slowpy/slowpy/store/store_SQL.py
     @staticmethod
     def identify_datatype(value):
         if value is None:
