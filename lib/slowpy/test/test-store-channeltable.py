@@ -4,13 +4,13 @@ from slowpy import Histogram
 from slowpy.control import RandomWalkDevice
 from slowpy.store import DataStore_SQLite, ChannelTableFormat
 
-# This creates tables "Test_raw" and "Test_channels", and views "Test", "Test_numeric", and "Test_text".
+# This creates tables "slowdata_raw" and "slowdata_channels", and views "slowdata", "slowdata_numeric", and "slowdata_text".
 # In slowdash.yaml, use the views:
 #   time_series:
-#     schema: Test_numeric[channel]@timestamp(unix)=value
+#     schema: slowdata_numeric[channel]@timestamp(unix)=value
 #   object:
-#     schema: Test_text[channel]@timestamp(unix)=value
-datastore = DataStore_SQLite('sqlite:///SlowStore.db', table="slowdata", table_format=ChannelTableFormat())
+#     schema: slowdata_text[channel]@timestamp(unix)=value
+datastore = DataStore_SQLite('sqlite:///NewSlowStore.db', table="slowdata", table_format=ChannelTableFormat())
 device = RandomWalkDevice(n=4)
 histogram = Histogram(nbins=20, range_min=-10, range_max=10)
 

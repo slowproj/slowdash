@@ -581,6 +581,8 @@ while True:
 この時点では，停止に `Ctrl-c` または `Ctrl-\` が必要です．
 見苦しいことになると思いますが，実害はないはずです．
 
+この例では，ダミーデータと同じ単純なテーブル形式を使っています．実際の運用では，チャンネルを別のテーブルで管理する `ChannelTableFormat` を推奨します（後述の「追加の詳細」を参照）．
+
 ### 読み出しスクリプトを SlowDash アプリに統合する
 任意の Python スクリプト(SlowPyを使う必要もない)を SlowDash プロジェクトディレクトリの下の `sd_contents` ディレクトリ（すでに自動作成されているはず）に `slowtask-XXX.py` という名前で保存すると，SlowDash ホーム画面の左下の "SlowTask" セクションに作成したスクリプトが表示され，コントロールできるようになります．
 `slowdash.yaml` の設定で，スクリプトを自動開始するようにしたり，ブラウザからこの Python ファイルを直接編集できるようにすることもできます．具体的な手順は，公式ドキュメントを参照してください．
@@ -666,7 +668,19 @@ device = ctrl.visa('USB00::0x2A8D::0x201:MY54700218::00::INSTR').scpi()
 ```
 `visa()` の引数（VISA アドレス: ベンダ/モデル/シリアル番号を含む）は多くのデバイスで設定画面に表示されます．
 
-イーサーネット経由で SCPI を使うデバイスでも，HiSLIP などを使う場合は，VISA 経由で使用してください．`TPCIP0::<IPアドレス>::hislip0` みたいなアドレスになると思います．
+イーサーネット経由で SCPI を使うデバイスでも，HiSLIP などを使う場合は，VISA 経由で使用してください．`TCPIP0::<IPアドレス>::hislip0` みたいなアドレスになると思います．
+
+実際の運用でデータを記録する場合は，データストアの作成時に `ChannelTableFormat` を指定することを推奨します．
+```python
+from slowpy.store import DataStore_SQLite, ChannelTableFormat
+datastore = DataStore_SQLite('sqlite:///NewSlowStore.db', table="slowdata", table_format=ChannelTableFormat())
+```
+これにより，データテーブル `slowdata_raw` とチャンネルテーブル `slowdata_channels`，およびこれらを読むためのビュー（`slowdata_numeric` など）が自動的に作成されます．チャンネルテーブルには，単位や説明などの情報を追加できます．データを書き込む部分のコードは同じですが，`slowdash.yaml` では，以下のようにビューの名前を指定してください．
+```yaml
+    time_series:
+      schema: slowdata_numeric [channel] @timestamp(unix) = value
+```
+すでに同じ名前のテーブルがある場合は，そのテーブルに従来の形式で書き込まれるため，この例では `NewSlowStore` という別のデータベースに保存しています．詳しくは，[Scripting](Scripting_JP.html) の章を参照してください．
 
 
 ### おまけ：Raspberry-Pi を SCPI デバイスにする

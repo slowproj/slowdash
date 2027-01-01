@@ -396,6 +396,8 @@ while True:
 Running this script instead of the dummy-data generator enables SlowDash to visualize real measurements.
 Stop it with `Ctrl-C` or `Ctrl-\`. (You might see messy output, but it’s harmless.)
 
+This example uses the same simple table format as the dummy data. For actual operations, we recommend `ChannelTableFormat`, which stores channels in a separate table (see [Additional Notes](#additional-notes) below).
+
 
 ## Integrating the Script into the SlowDash Application
 Any Python script (not necessarily using SlowPy) placed in your project's `sd_contents` directory as `slowtask-XXX.py` will automatically appear in the "SlowTask" section of the SlowDash home screen, where it can be controlled via the web interface.
@@ -481,6 +483,18 @@ device = ctrl.visa('USB00::0x2A8D::0x201:MY54700218::00::INSTR').scpi()
 ```
 
 For Ethernet devices using HiSLIP, also use VISA with an address like: `TCPIP0::<IP address>::hislip0`.
+
+To record data in actual operations, we recommend specifying `ChannelTableFormat` when creating the data store:
+```python
+from slowpy.store import DataStore_SQLite, ChannelTableFormat
+datastore = DataStore_SQLite('sqlite:///NewSlowStore.db', table="slowdata", table_format=ChannelTableFormat())
+```
+This automatically creates a data table `slowdata_raw`, a channel table `slowdata_channels`, and views to read them (`slowdata_numeric`, etc.). Channel information such as units and descriptions can be added to the channel table. The code to write data is the same, but in `slowdash.yaml`, specify the name of the view:
+```yaml
+    time_series:
+      schema: slowdata_numeric [channel] @timestamp(unix) = value
+```
+If a table with the same name already exists, data is written to that table in the simple format. This is why a new database `NewSlowStore` is used here. See the [Scripting section](Scripting.html) for details.
 
 ## Bonus: Turning a Raspberry Pi into an SCPI Device
 The SlowPy library also includes a server-side SCPI interface, allowing any Python program to act as an SCPI-controllable device, making it fully compatible with SlowDash monitoring, control, and data storage.

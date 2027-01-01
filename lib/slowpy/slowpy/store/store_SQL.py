@@ -66,6 +66,8 @@ class TableFormat:
                 self.write_single(cur, timestamp, channels[i], values[i], update)
         except Exception as e:
             logging.error('SQL Error: %s' % str(e))
+            if update is True:
+                self.db.rollback()  # keep the existing data that has been deleted for this update
 
             
     # override as needed
@@ -385,19 +387,17 @@ class ChannelTableFormat(TableFormat):
                 cur.execute(sql, (channel_id, number, text))
         except Exception as e:
             logging.error('SQL Error: %s' % str(e))
+            if update is True:
+                self.db.rollback()  # keep the existing data that has been deleted for this update
 
             
     def _resolve(self, cur, channel, value):
         '''
         - return value: tuple of (channel_id, number, text), or None if there is nothing to write
+        - None is not recorded. NaN is recorded as a row with NULL, to indicate that there is no data at that time.
         '''
         if value is None:
-            # the data type is unknown: wait for the first actual value if the channel is new
-            entry = self._find_channel(cur, channel)
-            if entry is None:
-                return None
-            channel_id, datatype = entry
-            return (channel_id, None, None if datatype == 'numeric' else 'null')
+            return None
 
         number, text = None, None
         if isinstance(value, numbers.Real) and not isinstance(value, bool):
@@ -532,6 +532,14 @@ class DataStore_SQL(DataStore):
             self.conn = None
             logging.info('DB "%s" is disconnected.' % self.db_url)
 
+
+    def rollback(self):
+        try:
+            self.conn.rollback()
+        except Exception as e:
+            # the transaction is not committed anyway, if the connection is lost
+            logging.warning('SQL rollback(): %s' % str(e))
+
             
     def _write(self, values, tag=None, timestamp=None, update=False):
         if self.lazy_construction:
@@ -546,6 +554,15 @@ class DataStore_SQL(DataStore):
     def _write_one(self, cur, timestamp, tag, fields, values, update):
         if self.table_exists is None:
             return
+
+        # None is not recorded
+        channels = fields if fields is not None else [ None ] * len(values)
+        records = [ (channel, value) for channel, value in zip(channels, values) if value is not None ]
+        if len(records) == 0:
+            return
+        values = [ value for channel, value in records ]
+        if fields is not None:
+            fields = [ channel for channel, value in records ]
         
         if self.table_exists is False:
             if (self.table is None) or (len(self.table)) == 0:
