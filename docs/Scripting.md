@@ -532,7 +532,7 @@ INSERT INTO slowdata_channels (name, type, unit) VALUES ('temperature', 'numeric
 - `unit`, `decoding`, `description`, and `options` are currently not used by SlowDash. `decoding` and `options` are reserved for future use.
 - Do not change `channel_id` or `name`, or delete rows, while data is being recorded.
 - If a value does not match the `type` of the channel (a string for a `numeric` channel, or a number for others), the value is recorded, but a warning is shown once for each channel. A typical case is a number sent as a string, such as `"1.23"`.
-- `None` is not recorded until the first actual value is written to the channel, as the data type is unknown.
+- `None` is not recorded. To record that there is no data at a certain time (e.g., recording was suspended), write NaN (`float('nan')`) for numbers, which is recorded as a row with a `NULL` value, or an empty string for strings and objects.
 
 #### Notes
 - If a table (not a view) named `slowdata` already exists, a warning is shown and the data is written to that table in the default format. Existing data is not converted.

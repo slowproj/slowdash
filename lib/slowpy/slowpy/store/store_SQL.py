@@ -644,6 +644,7 @@ class DataStore_SQLite(DataStore_SQL):
             self.conn.commit()
         except Exception as e:
             logging.error('SQLite commit(): %s' % str(e))
+            self.rollback()
         finally:
             try:
                 cur.close()
@@ -726,10 +727,7 @@ class DataStore_PostgreSQL(DataStore_SQL):
             self.conn.commit()
         except Exception as e:
             logging.error('PostgreSQL commit(): %s' % str(e))
-            try:
-                self.conn.rollback()   # exiting from the "aborted transaction" state (possible only with PostgreSQL)
-            except Exception as e:
-                logging.warning('PostgreSQL rollback(): %s' % str(e))
+            self.rollback()
         finally:
             try:
                 cur.close()
@@ -822,6 +820,7 @@ class DataStore_MySQL(DataStore_SQL):
             self.conn.commit()
         except Exception as e:
             logging.error('MySQL commit(): %s' % str(e))
+            self.rollback()
         finally:
             try:
                 cur.close()

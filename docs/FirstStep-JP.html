@@ -986,10 +986,12 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb44-1"><a h
 とチャンネルテーブル
 <code>slowdata_channels</code>，およびこれらを読むためのビュー（<code>slowdata_numeric</code>
 など）が自動的に作成されます．チャンネルテーブルには，単位や説明などの情報を追加できます．データを書き込む部分のコードは同じですが，<code>slowdash.yaml</code>
-では，以下のようにビューの名前を指定してください．</p>
+では，以下のように新しいデータベースとビューの名前を指定してください．</p>
 <div class="sourceCode" id="cb45"><pre
-class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">time_series</span><span class="kw">:</span></span>
-<span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">schema</span><span class="kw">:</span><span class="at"> slowdata_numeric [channel] @timestamp(unix) = value</span></span></code></pre></div>
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">data_source</span><span class="kw">:</span></span>
+<span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">url</span><span class="kw">:</span><span class="at"> sqlite:///NewSlowStore.db</span></span>
+<span id="cb45-3"><a href="#cb45-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">time_series</span><span class="kw">:</span></span>
+<span id="cb45-4"><a href="#cb45-4" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">schema</span><span class="kw">:</span><span class="at"> slowdata_numeric [channel] @timestamp(unix) = value</span></span></code></pre></div>
 <p>すでに同じ名前のテーブルがある場合は，そのテーブルに従来の形式で書き込まれるため，この例では
 <code>NewSlowStore</code>
 という別のデータベースに保存しています．詳しくは，<a

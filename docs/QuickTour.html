@@ -720,11 +720,13 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb39-1"><a h
 channel table <code>slowdata_channels</code>, and views to read them
 (<code>slowdata_numeric</code>, etc.). Channel information such as units
 and descriptions can be added to the channel table. The code to write
-data is the same, but in <code>slowdash.yaml</code>, specify the name of
-the view:</p>
+data is the same, but in <code>slowdash.yaml</code>, specify the new
+database and the name of the view:</p>
 <div class="sourceCode" id="cb40"><pre
-class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">time_series</span><span class="kw">:</span></span>
-<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">schema</span><span class="kw">:</span><span class="at"> slowdata_numeric [channel] @timestamp(unix) = value</span></span></code></pre></div>
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">data_source</span><span class="kw">:</span></span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">url</span><span class="kw">:</span><span class="at"> sqlite:///NewSlowStore.db</span></span>
+<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">time_series</span><span class="kw">:</span></span>
+<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">schema</span><span class="kw">:</span><span class="at"> slowdata_numeric [channel] @timestamp(unix) = value</span></span></code></pre></div>
 <p>If a table with the same name already exists, data is written to that
 table in the simple format. This is why a new database
 <code>NewSlowStore</code> is used here. See the <a

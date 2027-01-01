@@ -489,8 +489,10 @@ To record data in actual operations, we recommend specifying `ChannelTableFormat
 from slowpy.store import DataStore_SQLite, ChannelTableFormat
 datastore = DataStore_SQLite('sqlite:///NewSlowStore.db', table="slowdata", table_format=ChannelTableFormat())
 ```
-This automatically creates a data table `slowdata_raw`, a channel table `slowdata_channels`, and views to read them (`slowdata_numeric`, etc.). Channel information such as units and descriptions can be added to the channel table. The code to write data is the same, but in `slowdash.yaml`, specify the name of the view:
+This automatically creates a data table `slowdata_raw`, a channel table `slowdata_channels`, and views to read them (`slowdata_numeric`, etc.). Channel information such as units and descriptions can be added to the channel table. The code to write data is the same, but in `slowdash.yaml`, specify the new database and the name of the view:
 ```yaml
+  data_source:
+    url: sqlite:///NewSlowStore.db
     time_series:
       schema: slowdata_numeric [channel] @timestamp(unix) = value
 ```

@@ -1005,8 +1005,11 @@ string for a <code>numeric</code> channel, or a number for others), the
 value is recorded, but a warning is shown once for each channel. A
 typical case is a number sent as a string, such as
 <code>"1.23"</code>.</li>
-<li><code>None</code> is not recorded until the first actual value is
-written to the channel, as the data type is unknown.</li>
+<li><code>None</code> is not recorded. To record that there is no data
+at a certain time (e.g., recording was suspended), write NaN
+(<code>float('nan')</code>) for numbers, which is recorded as a row with
+a <code>NULL</code> value, or an empty string for strings and
+objects.</li>
 </ul>
 <h4 id="notes">Notes</h4>
 <ul>

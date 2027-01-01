@@ -675,8 +675,10 @@ device = ctrl.visa('USB00::0x2A8D::0x201:MY54700218::00::INSTR').scpi()
 from slowpy.store import DataStore_SQLite, ChannelTableFormat
 datastore = DataStore_SQLite('sqlite:///NewSlowStore.db', table="slowdata", table_format=ChannelTableFormat())
 ```
-これにより，データテーブル `slowdata_raw` とチャンネルテーブル `slowdata_channels`，およびこれらを読むためのビュー（`slowdata_numeric` など）が自動的に作成されます．チャンネルテーブルには，単位や説明などの情報を追加できます．データを書き込む部分のコードは同じですが，`slowdash.yaml` では，以下のようにビューの名前を指定してください．
+これにより，データテーブル `slowdata_raw` とチャンネルテーブル `slowdata_channels`，およびこれらを読むためのビュー（`slowdata_numeric` など）が自動的に作成されます．チャンネルテーブルには，単位や説明などの情報を追加できます．データを書き込む部分のコードは同じですが，`slowdash.yaml` では，以下のように新しいデータベースとビューの名前を指定してください．
 ```yaml
+  data_source:
+    url: sqlite:///NewSlowStore.db
     time_series:
       schema: slowdata_numeric [channel] @timestamp(unix) = value
 ```
