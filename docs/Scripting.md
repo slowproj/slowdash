@@ -540,6 +540,28 @@ INSERT INTO slowdata_channels (name, type, unit) VALUES ('temperature', 'numeric
 - Existing tables and views are never modified. If `slowdata_raw` and/or `slowdata_channels` with the columns above are created in advance, they are used as they are. This can be used for partitioning, for example.
 - No index is created other than the primary key, (`channel_id`, `timestamp`). If data is often accessed by time without specifying channels, such as for deleting old data, create an index as needed (e.g., BRIN on `timestamp` for PostgreSQL).
 
+### Avoiding Data Loss with SQLite (WAL Mode)
+With the default settings of SQLite, data cannot be written while another process is reading the database, for example while SlowDash is reading data for a long time range.
+SlowPy waits for up to 5 seconds, and if the reading does not finish by then, **the data being written is lost**, with the error message `database is locked`. Writing continues normally from the next data.
+
+To avoid this, use the WAL (Write-Ahead Logging) mode of SQLite, which allows writing during reading. Stop SlowDash and the scripts using the database, and run this command once:
+```console
+$ sqlite3 SlowStore.db "PRAGMA journal_mode=WAL;"
+wal
+```
+
+If the `sqlite3` command is not available, Python can be used instead:
+```console
+$ python3 -c "import sqlite3; print(sqlite3.connect('SlowStore.db').execute('PRAGMA journal_mode=WAL').fetchone())"
+('wal',)
+```
+
+It is successful if `wal` is displayed. The setting is stored in the database file, and no changes are necessary in the scripts or `slowdash.yaml`.
+
+- In WAL mode, files with the `-wal` and `-shm` suffixes are created next to the database file while it is in use. Recent data might exist only in the `-wal` file: do not delete these files, and use `sqlite3 SlowStore.db ".backup COPY.db"` to make a copy.
+- WAL mode cannot be used on network file systems such as NFS.
+- Only one process can write at a time, even in WAL mode. To record data from multiple SlowTasks, use one SlowTask dedicated to recording, as described above.
+
 ## Analysis Components
 SlowPy provides commonly used data objects such as histograms and graphs.
 These objects can be written directly into a database using the SlowPy database interface described above.

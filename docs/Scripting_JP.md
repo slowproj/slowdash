@@ -540,6 +540,28 @@ INSERT INTO slowdata_channels (name, type, unit) VALUES ('temperature', 'numeric
 - 既存のテーブルやビューが変更されることはありません．上記のカラムを持つ `slowdata_raw` や `slowdata_channels` をあらかじめ作成しておくと，それがそのまま使われます．パーティションを使用したい場合などに利用できます．
 - 主キー (`channel_id`, `timestamp`) 以外のインデックスは作成されません．古いデータの削除など，チャンネルを指定せずに時刻でアクセスすることが多い場合は，必要に応じてインデックスを作成してください（PostgreSQL なら `timestamp` に対する BRIN など）．
 
+### SQLite でのデータ消失を防ぐ (WAL モード)
+SQLite のデフォルト設定では，SlowDash が長い期間のデータを読み出しているときなど，他のプロセスがデータベースを読んでいる間は書き込みができません．
+SlowPy は最大 5 秒間待ちますが，それまでに読み出しが終わらないと，`database is locked` というエラーメッセージを表示し，**書き込もうとしたデータは失われます**．次のデータからは通常どおり書き込まれます．
+
+これを避けるには，読み出し中でも書き込みができる，SQLite の WAL (Write-Ahead Logging) モードを使用してください．SlowDash とデータベースを使用しているスクリプトを停止し，以下のコマンドを一度だけ実行します．
+```console
+$ sqlite3 SlowStore.db "PRAGMA journal_mode=WAL;"
+wal
+```
+
+`sqlite3` コマンドがない場合は，Python でも実行できます．
+```console
+$ python3 -c "import sqlite3; print(sqlite3.connect('SlowStore.db').execute('PRAGMA journal_mode=WAL').fetchone())"
+('wal',)
+```
+
+`wal` と表示されれば成功です．設定はデータベースファイルに保存されるので，スクリプトや `slowdash.yaml` の変更は必要ありません．
+
+- WAL モードでは，使用中に，データベースファイルと同じ場所に `-wal` と `-shm` のついたファイルが作成されます．最近のデータは `-wal` ファイルにしかないことがあるので，これらのファイルは削除しないでください．また，コピーする場合は `sqlite3 SlowStore.db ".backup COPY.db"` を使用してください．
+- NFS などのネットワークファイルシステムでは使用できません．
+- WAL モードでも，同時に書き込めるのは一つのプロセスだけです．複数の SlowTask からデータを記録する場合は，上記のように，記録専用の一つの SlowTask でまとめて書き込んでください．
+
 ## 解析部品
 SlowPy は，ヒストグラムやグラフなどのよく使われるデータオブジェクトを提供しています．
 これらのオブジェクトは，上記の SlowPy データベースインターフェースを使って，そのままデータベースに書き込むことができます．
