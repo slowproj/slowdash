@@ -78,7 +78,7 @@ while True:
 ```python
 from slowpy.store import DataStore_PostgreSQL
 
-datastore = DataStore_PostgreSQL('postgresql://postgres:postgres@localhost:5432/SlowTestData', table="SlowData")
+datastore = DataStore_PostgreSQL('postgresql://postgres:postgres@localhost:5432/SlowStore', table="slowdata")
 
 while True:
     value = ...
@@ -401,7 +401,7 @@ from slowpy.control import control_system as ctrl
 from slowpy.store import DataStore_PostgreSQL
 
 device = ctrl.import_control_module('DummyDevice').randomwalk_device()
-datastore = DataStore_PostgreSQL('postgresql://postgres:postgres@localhost:5432/SlowTestData', table="Test")
+datastore = DataStore_PostgreSQL('postgresql://postgres:postgres@localhost:5432/SlowStore', table="slowdata")
 
 while True:
     for ch in range(4):
@@ -474,7 +474,7 @@ datastore = DataStore_SQLite('sqlite:///MySlowStore.db', table="slowdata", table
 from slowpy.store import DataStore_PostgreSQL, ChannelTableFormat
 
 datastore = DataStore_PostgreSQL(
-    'postgresql://postgres:postgres@localhost:5432/SlowTestData',
+    'postgresql://postgres:postgres@localhost:5432/SlowStore',
     table="slowdata", table_format=ChannelTableFormat()
 )
 datastore.append(1.23, tag="voltage")
@@ -496,7 +496,7 @@ datastore.append(hist, tag="spectrum")
 `slowdash.yaml` では，ビュー `slowdata_numeric` と `slowdata_text` を，デフォルト形式のテーブルと同じように指定します．
 ```yaml
   data_source:
-    url: postgresql://postgres:postgres@localhost:5432/SlowTestData
+    url: postgresql://postgres:postgres@localhost:5432/SlowStore
     time_series:
       schema: slowdata_numeric [channel] @timestamp(with time zone) = value    # 数値
     object:

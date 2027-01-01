@@ -78,7 +78,7 @@ while True:
 ```python
 from slowpy.store import DataStore_PostgreSQL
 
-datastore = DataStore_PostgreSQL('postgresql://postgres:postgres@localhost:5432/SlowTestData', table="SlowData")
+datastore = DataStore_PostgreSQL('postgresql://postgres:postgres@localhost:5432/SlowStore', table="slowdata")
 
 while True:
     value = ...
@@ -401,7 +401,7 @@ from slowpy.control import control_system as ctrl
 from slowpy.store import DataStore_PostgreSQL
 
 device = ctrl.import_control_module('DummyDevice').randomwalk_device()
-datastore = DataStore_PostgreSQL('postgresql://postgres:postgres@localhost:5432/SlowTestData', table="Test")
+datastore = DataStore_PostgreSQL('postgresql://postgres:postgres@localhost:5432/SlowStore', table="slowdata")
 
 while True:
     for ch in range(4):
@@ -474,7 +474,7 @@ This is simple and safe for trying things out, but the channel name is stored in
 from slowpy.store import DataStore_PostgreSQL, ChannelTableFormat
 
 datastore = DataStore_PostgreSQL(
-    'postgresql://postgres:postgres@localhost:5432/SlowTestData',
+    'postgresql://postgres:postgres@localhost:5432/SlowStore',
     table="slowdata", table_format=ChannelTableFormat()
 )
 datastore.append(1.23, tag="voltage")
@@ -496,7 +496,7 @@ For the table name `slowdata`, the following tables and views are created if the
 In `slowdash.yaml`, use the views `slowdata_numeric` and `slowdata_text`, in the same way as for the default format:
 ```yaml
   data_source:
-    url: postgresql://postgres:postgres@localhost:5432/SlowTestData
+    url: postgresql://postgres:postgres@localhost:5432/SlowStore
     time_series:
       schema: slowdata_numeric [channel] @timestamp(with time zone) = value    # numbers
     object:
