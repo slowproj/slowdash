@@ -1041,13 +1041,24 @@ class="sourceCode console"><code class="sourceCode highlightconsole"><span id="c
 <span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a><span class="kw">$ ls</span></span>
 <span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>SlowStore.db</span></code></pre></div>
 <ul>
-<li><strong>ネットワークファイルシステムと Docker
-Desktop</strong>：ファイルが NFS
-などのネットワークファイルシステム上にある場合や，Docker Desktop (Mac と
-Windows) のホストとコンテナの両方からアクセスする場合は，WAL
-モードは使用できません．このようなシステムでは，PostgreSQL
-などを使用してください．<code>DataStore_SQLite(url, table, wal=False)</code>
-として WAL を無効にすることもできます．</li>
+<li><strong>NFS と
+Docker</strong>：カーネルのメモリを共有していないプログラムの間では，データベースに同時にアクセスすることはできません．NFS
+などのネットワークファイルシステムを通した複数のコンピュータからのアクセスや，Docker
+Desktop (Mac と Windows)
+のホストとコンテナの両方からのアクセスがこれに当たります．読み出しだけのプログラムも含みます．<strong>同時にアクセスすると，データベースが壊れることがあります．</strong>
+このようなシステムでは，PostgreSQL などを使用してください．
+<ul>
+<li>同時にアクセスしなければ，データベースファイルを NFS
+上に置くことができます．プロジェクトファイルを共有する場合や，データ収集後に別のコンピュータでファイルを処理する場合などに利用できます．別のコンピュータからアクセスする前に，SlowDash
+を含め，データベースを使用しているプログラムを全て停止し，<code>-wal</code>
+ファイルがなくなっていることを確認してください．</li>
+<li>WAL とは別に，NFS
+にはファイルロックなどの信頼性の問題があるかもしれません．これが心配な場合は，<code>sqlite:////home/slow/data/SlowStore.db</code>
+のように絶対パスを指定し（スラッシュは 4
+つ），データベースファイルをローカルディスクに置いてください．</li>
+<li><code>DataStore_SQLite(url, table, wal=False)</code> とすると，WAL
+を無効にできます．</li>
+</ul></li>
 <li><strong>同時書き込み</strong>：WAL
 モードでも，同時に書き込めるのは一つのプロセスだけです．複数の SlowTask
 からデータを記録する場合は，上記のように，記録専用の一つの SlowTask

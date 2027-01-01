@@ -1117,7 +1117,7 @@ class="sourceCode sql"><code class="sourceCode sql"><span id="cb26-1"><a href="#
 <ul>
 <li><code>PRAGMA journal_mode=WAL</code>
 にすると、書き込み中でも読み出しが待たされなくなる．設定はファイルに保存されるので、一度実行すればよい．ネットワークファイルシステム（NFS
-など）上のファイルでは使えない．</li>
+など）を通して複数のコンピュータから同時にアクセスする場合は使えない．</li>
 </ul>
 <h3 id="チャンネル一覧の取得">チャンネル一覧の取得</h3>
 <p><code>SELECT DISTINCT channel FROM data</code>

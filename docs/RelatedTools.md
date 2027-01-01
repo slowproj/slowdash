@@ -508,7 +508,7 @@ ANALYZE;
 PRAGMA journal_mode=WAL;
 ```
 
-- With `PRAGMA journal_mode=WAL`, reads no longer wait during writes. The setting is stored in the file, so running it once is enough. It cannot be used for files on network file systems (NFS, etc.).
+- With `PRAGMA journal_mode=WAL`, reads no longer wait during writes. The setting is stored in the file, so running it once is enough. It cannot be used if the file is accessed simultaneously from multiple computers through a network file system (NFS, etc.).
 
 ### Getting the Channel List
 `SELECT DISTINCT channel FROM data` reads all rows as is, and becomes slow for large tables.

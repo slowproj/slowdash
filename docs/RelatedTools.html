@@ -1167,8 +1167,8 @@ class="sourceCode sql"><code class="sourceCode sql"><span id="cb26-1"><a href="#
 <ul>
 <li>With <code>PRAGMA journal_mode=WAL</code>, reads no longer wait
 during writes. The setting is stored in the file, so running it once is
-enough. It cannot be used for files on network file systems (NFS,
-etc.).</li>
+enough. It cannot be used if the file is accessed simultaneously from
+multiple computers through a network file system (NFS, etc.).</li>
 </ul>
 <h3 id="getting-the-channel-list">Getting the Channel List</h3>
 <p><code>SELECT DISTINCT channel FROM data</code> reads all rows as is,

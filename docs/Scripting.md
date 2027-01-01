@@ -558,7 +558,10 @@ $ ls
 SlowStore.db
 ```
 
-- **Network file systems and Docker Desktop**: WAL mode cannot be used if the file is on a network file system such as NFS, or if it is accessed from both the host and a container of Docker Desktop (Mac and Windows). For such systems, use PostgreSQL, etc. It is also possible to disable WAL with `DataStore_SQLite(url, table, wal=False)`.
+- **NFS and Docker**: the database cannot be accessed simultaneously by programs that do not share the kernel memory, such as those on different computers through a network file system (NFS, etc.), or those on the host and in a container of Docker Desktop (Mac and Windows). This includes programs only reading the database. **Simultaneous access might corrupt the database.** For such systems, use PostgreSQL, etc.
+  - Without simultaneous access, database files can be placed on NFS, for example for sharing project files, or for processing the files on another computer after the data taking. Before accessing the file from another computer, stop all the programs using it, including SlowDash, and make sure that the `-wal` file is gone.
+  - Apart from WAL, NFS might have reliability issues, such as in file locking. If this is a concern, place the database file on a local disk by specifying an absolute path, such as `sqlite:////home/slow/data/SlowStore.db` (four slashes).
+  - WAL can be disabled with `DataStore_SQLite(url, table, wal=False)`.
 - **Concurrent writing**: only one process can write at a time, even in WAL mode. To record data from multiple SlowTasks, use one SlowTask dedicated to recording, as described above.
 
 #### Database files without WAL

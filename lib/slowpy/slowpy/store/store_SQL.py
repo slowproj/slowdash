@@ -623,6 +623,19 @@ class DataStore_SQLite(DataStore_SQL):
         return self.conn
 
 
+    def close(self):
+        if self.conn is not None:
+            # Move data from the "-wal" file to the DB file. SQLite does this by itself only when the last connection
+            # is closed, therefore not if another process such as SlowDash is using the DB. No effect if not in the WAL mode.
+            try:
+                is_busy = self.conn.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()[0]
+                if is_busy:
+                    logging.warning(f'SQLite: DB "{self.db_url}" is in use; some data remains in the "-wal" file')
+            except Exception as e:
+                logging.warning(f'SQLite: checkpoint failed for "{self.db_url}": {e}')
+        super().close()
+
+        
     def _enable_wal(self):
         import sqlite3
         try:
