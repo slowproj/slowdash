@@ -842,8 +842,7 @@ PostgreSQL や MySQL を使います．</p>
 <li>コピーや移動は通常のファイル操作（<code>cp</code>、<code>rsync</code>、<code>scp</code>
 など）でよい．SlowDash からも <code>sqlite:///FILE.db</code>
 を指定するだけで表示できる．</li>
-<li>書き込み中のファイルをコピーすると、壊れたコピーになることがある．書き込みが続いている場合は、<code>sqlite3 SOURCE.db ".backup COPY.db"</code>
-または <code>sqlite3 SOURCE.db "VACUUM INTO 'COPY.db'"</code>
+<li>書き込み中のファイルをコピーすると、壊れたコピーになることがある．書き込みが続いている場合は、<code>sqlite3 SOURCE.db "VACUUM INTO 'COPY.db'"</code>
 で一貫したコピーを作る．WAL モードでは、<code>-wal</code> と
 <code>-shm</code>
 の付いたファイルにもデータが残っていることがあるので、ファイルだけをコピーする場合は書き込みを止めてから行う．</li>

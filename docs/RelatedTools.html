@@ -872,7 +872,6 @@ Library of Congress as a format for long-term preservation.</li>
 can display it just by specifying <code>sqlite:///FILE.db</code>.</li>
 <li>Copying a file while it is being written might produce a corrupted
 copy. If writing is ongoing, make a consistent copy with
-<code>sqlite3 SOURCE.db ".backup COPY.db"</code> or
 <code>sqlite3 SOURCE.db "VACUUM INTO 'COPY.db'"</code>. In WAL mode,
 data might remain in the files with <code>-wal</code> and
 <code>-shm</code> suffixes, so when copying the file itself, stop

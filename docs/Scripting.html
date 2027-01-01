@@ -1040,9 +1040,21 @@ files. They are merged into the database file and removed when all the
 programs using the database are closed normally, including by
 <code>Ctrl-C</code>.</p>
 <ul>
-<li><strong>Copying</strong>: if there is no <code>-wal</code> file,
-just copy the database file. Otherwise, including while data is being
-recorded, use <code>sqlite3 SlowStore.db ".backup COPY.db"</code>.</li>
+<li><strong>Copying</strong>: if the <code>-wal</code> file does not
+exist or is empty (0 bytes), just copy the database file. Otherwise,
+<strong>do not copy only the database file</strong>: the copy might be
+not only missing recent data but also corrupted. Use
+<code>sqlite3 SlowStore.db "VACUUM INTO 'COPY.db'"</code> instead, which
+can be used also while data is being recorded. Also, do not copy the
+file with <code>shutil.copy()</code> etc. in a script that is using the
+database, as this breaks the file locking of SQLite.</li>
+<li><strong>End of data taking</strong>: <code>close()</code> of the
+data store moves the data in the <code>-wal</code> file to the database
+file, even if SlowDash is still using the database. If this is not
+possible because the database is being read, a warning is shown. To do
+this manually, use
+<code>sqlite3 SlowStore.db "PRAGMA wal_checkpoint(TRUNCATE);"</code>. It
+is successful if the first number displayed is <code>0</code>.</li>
 <li><strong>Recovery</strong>: if the <code>-wal</code> file remains
 after an abnormal termination (<code>kill</code>, <code>Ctrl-\</code>,
 power failure, etc.), no data is lost: it is merged automatically when
@@ -1071,7 +1083,8 @@ such systems, use PostgreSQL, etc.
 for example for sharing project files, or for processing the files on
 another computer after the data taking. Before accessing the file from
 another computer, stop all the programs using it, including SlowDash,
-and make sure that the <code>-wal</code> file is gone.</li>
+and make sure that the <code>-wal</code> file is gone or empty (0
+bytes).</li>
 <li>Apart from WAL, NFS might have reliability issues, such as in file
 locking. If this is a concern, place the database file on a local disk
 by specifying an absolute path, such as
