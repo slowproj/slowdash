@@ -4,8 +4,8 @@ from slowpy import Histogram
 from slowpy.control import RandomWalkDevice
 from slowpy.store import DataStore_CSV
 
-datastore = DataStore_CSV('csv:///SlowTestData.d', 'Test')
-datastore_obj = datastore.another(table='Test2')
+datastore = DataStore_CSV('csv:///SlowStore.d', 'slowdata')
+datastore_obj = datastore.another(table='slowdata_obj')
 device = RandomWalkDevice(n=4)
 histogram = Histogram(nbins=20, range_min=-10, range_max=10)
 

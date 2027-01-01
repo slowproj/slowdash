@@ -4,7 +4,7 @@ from slowpy import Histogram
 from slowpy.control import RandomWalkDevice
 from slowpy.store import DataStore_HDF5
 
-datastore = DataStore_HDF5('hdf5:///TestData.h5', dataset='test')
+datastore = DataStore_HDF5('hdf5:///SlowStore.h5', dataset='slowdata')
 device = RandomWalkDevice(n=4)
 
 

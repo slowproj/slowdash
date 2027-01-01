@@ -4,7 +4,7 @@ from slowpy import Histogram
 from slowpy.control import RandomWalkDevice
 from slowpy.store import DataStore_SQLite
 
-datastore = DataStore_SQLite('sqlite:///SlowTestData.db', table="Test")
+datastore = DataStore_SQLite('sqlite:///SlowStore.db', table="slowdata")
 datastore_obj = datastore.another(table="Test2")
 device = RandomWalkDevice(n=4)
 histogram = Histogram(nbins=20, range_min=-10, range_max=10)

@@ -10,7 +10,7 @@ from slowpy.store import DataStore_SQLite, ChannelTableFormat
 #     schema: Test_numeric[channel]@timestamp(unix)=value
 #   object:
 #     schema: Test_text[channel]@timestamp(unix)=value
-datastore = DataStore_SQLite('sqlite:///SlowTestChannelTable.db', table="Test", table_format=ChannelTableFormat())
+datastore = DataStore_SQLite('sqlite:///SlowStore.db', table="slowdata", table_format=ChannelTableFormat())
 device = RandomWalkDevice(n=4)
 histogram = Histogram(nbins=20, range_min=-10, range_max=10)
 
