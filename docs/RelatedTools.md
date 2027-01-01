@@ -396,7 +396,7 @@ Since an SQLite database is a single file, it is well suited for storing the dat
 - It does not depend on a database server. As long as the file exists, it can be read years later on any machine (in Python, only the standard library `sqlite3` is needed). This is an important property for preservation.
 - The file format is public and stable, and the same file can be used regardless of the OS or CPU type. It is also recommended by the US Library of Congress as a format for long-term preservation.
 - Copying and moving are done with ordinary file operations (`cp`, `rsync`, `scp`, etc.). SlowDash can display it just by specifying `sqlite:///FILE.db`.
-- Copying a file while it is being written might produce a corrupted copy. If writing is ongoing, make a consistent copy with `sqlite3 SOURCE.db ".backup COPY.db"` or `sqlite3 SOURCE.db "VACUUM INTO 'COPY.db'"`. In WAL mode, data might remain in the files with `-wal` and `-shm` suffixes, so when copying the file itself, stop writing first.
+- Copying a file while it is being written might produce a corrupted copy. If writing is ongoing, make a consistent copy with `sqlite3 SOURCE.db "VACUUM INTO 'COPY.db'"`. In WAL mode, data might remain in the files with `-wal` and `-shm` suffixes, so when copying the file itself, stop writing first.
 
 ## Connecting and Inspecting Tables
 

@@ -547,7 +547,8 @@ In WAL mode, files with the `-wal` and `-shm` suffixes are created next to the d
 **Recent data, or even all the data if the amount is small, might exist only in the `-wal` file**. Do not delete these files.
 They are merged into the database file and removed when all the programs using the database are closed normally, including by `Ctrl-C`.
 
-- **Copying**: if there is no `-wal` file, just copy the database file. Otherwise, including while data is being recorded, use `sqlite3 SlowStore.db ".backup COPY.db"`.
+- **Copying**: if the `-wal` file does not exist or is empty (0 bytes), just copy the database file. Otherwise, **do not copy only the database file**: the copy might be not only missing recent data but also corrupted. Use `sqlite3 SlowStore.db "VACUUM INTO 'COPY.db'"` instead, which can be used also while data is being recorded. Also, do not copy the file with `shutil.copy()` etc. in a script that is using the database, as this breaks the file locking of SQLite.
+- **End of data taking**: `close()` of the data store moves the data in the `-wal` file to the database file, even if SlowDash is still using the database. If this is not possible because the database is being read, a warning is shown. To do this manually, use `sqlite3 SlowStore.db "PRAGMA wal_checkpoint(TRUNCATE);"`. It is successful if the first number displayed is `0`.
 - **Recovery**: if the `-wal` file remains after an abnormal termination (`kill`, `Ctrl-\`, power failure, etc.), no data is lost: it is merged automatically when the database is used next time. To do it manually, read the database once with the `sqlite3` command, after stopping all the programs using it. Just opening and closing it without reading is not enough.
 ```console
 $ ls
@@ -559,7 +560,7 @@ SlowStore.db
 ```
 
 - **NFS and Docker**: the database cannot be accessed simultaneously by programs that do not share the kernel memory, such as those on different computers through a network file system (NFS, etc.), or those on the host and in a container of Docker Desktop (Mac and Windows). This includes programs only reading the database. **Simultaneous access might corrupt the database.** For such systems, use PostgreSQL, etc.
-  - Without simultaneous access, database files can be placed on NFS, for example for sharing project files, or for processing the files on another computer after the data taking. Before accessing the file from another computer, stop all the programs using it, including SlowDash, and make sure that the `-wal` file is gone.
+  - Without simultaneous access, database files can be placed on NFS, for example for sharing project files, or for processing the files on another computer after the data taking. Before accessing the file from another computer, stop all the programs using it, including SlowDash, and make sure that the `-wal` file is gone or empty (0 bytes).
   - Apart from WAL, NFS might have reliability issues, such as in file locking. If this is a concern, place the database file on a local disk by specifying an absolute path, such as `sqlite:////home/slow/data/SlowStore.db` (four slashes).
   - WAL can be disabled with `DataStore_SQLite(url, table, wal=False)`.
 - **Concurrent writing**: only one process can write at a time, even in WAL mode. To record data from multiple SlowTasks, use one SlowTask dedicated to recording, as described above.
