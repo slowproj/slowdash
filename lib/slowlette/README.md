@@ -129,6 +129,8 @@ class App(slowlette.App):
 app = App()
 ```
 
+For `bool` parameters, `true`, `yes`, `on`, and `1` are `True`, and `false`, `no`, `off`, and `0` are `False` (case-insensitive).
+
 ### Async handlers
 With ASGI, if the bound method is `async`, requests are handled asynchronously.
 ```python

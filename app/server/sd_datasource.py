@@ -34,7 +34,7 @@ class DataSource(ComponentPlugin):
 
     
     @slowlette.get('/api/channels')
-    async def api_get_channels(self, force_rescan=False):
+    async def api_get_channels(self, force_rescan:bool=False):
         return await self.aio_get_channels(force_rescan=force_rescan)
 
     

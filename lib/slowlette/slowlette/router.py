@@ -130,8 +130,11 @@ class PathRule:
                     return None  # omitted path parameter without a default value -> no match
             if value is not None and attr.annotation is not inspect._empty:
                 try:
-                    # BUG: this does not work if the type is "Optional[xxx]"
-                    value = attr.annotation(value)
+                    if attr.annotation is bool:
+                        value = self._parse_bool(value)
+                    else:
+                        # BUG: this does not work if the type is "Optional[xxx]"
+                        value = attr.annotation(value)
                 except Exception as e:
                     logging.warning(f'Slowlette: incompatible parameter type: {pname}: {e}')
                     return None
@@ -166,6 +169,17 @@ class PathRule:
             kwargs[self.query_param] = copy.deepcopy(request.query)
 
         return kwargs
+
+
+    @staticmethod
+    def _parse_bool(value):
+        # values in URL are strings; note that bool("false") is True
+        text = str(value).strip().lower()
+        if text in [ 'true', 'yes', 'on', '1' ]:
+            return True
+        if text in [ 'false', 'no', 'off', '0' ]:
+            return False
+        raise ValueError(f'bad boolean value: "{value}"')
 
     
     def __str__(self):
