@@ -139,7 +139,7 @@ GET http://ADDRESS:PORT/api/channels
     ...
 ]
 ```
-All the fields except for `name` are optional. If available, `unit` (string), `decoding` (JSON object), and `description` (string) are also included (see "Channel Information" in [Data Binding](DataBinding.html)).
+All the fields except for `name` are optional. If available, `unit` (string), `decoding` (JSON object), `description` (string), and `options` (JSON object) are also included (see "Channel Information" in [Data Binding](DataBinding.html)).
 Add the `force_rescan=true` option to read the list again from the data sources.
 
 In addition to the channels in the data sources (databases), the list includes:

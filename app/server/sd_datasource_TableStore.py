@@ -18,7 +18,7 @@ class DataSource_TableStore(DataSource):
     default_max_lookback = 3660
 
     # channel information included in the channel list, in addition to "name"
-    channel_metadata_keys = [ 'type', 'unit', 'decoding', 'description' ]
+    channel_metadata_keys = [ 'type', 'unit', 'decoding', 'description', 'options' ]
 
     
     def __init__(self, app, project, params):
@@ -90,7 +90,9 @@ class DataSource_TableStore(DataSource):
                 if always_include_prior_data or (len(data['x']) == 0):
                     for schema in self.ts_schemata:
                         # this will make a query of "order by time desc limit 1" 
-                        lookback = end if schema.max_lookback is None else min(schema.max_lookback, end)
+                        entry = schema.channel_table.get(ch[0:len(ch)-len(schema.suffix)], {})
+                        max_lookback = entry.get('max_lookback', schema.max_lookback)   # channel option, if specified
+                        lookback = end if max_lookback is None else min(max_lookback, end)
                         prior_point_record = await self._get_query_result(
                             schema, [ch], lookback, end,
                             resampling=None, reducer=None, use_server_resampling=False, 
@@ -167,7 +169,7 @@ class DataSource_TableStore(DataSource):
 
         
     @classmethod
-    def _parse_max_lookback(cls, value):
+    def _parse_max_lookback(cls, value, default=default_max_lookback):
         # return value: seconds, or None for unlimited
         if str(value).strip().lower() == 'unlimited':
             return None
@@ -177,8 +179,8 @@ class DataSource_TableStore(DataSource):
                 return seconds
         except (TypeError, ValueError):
             pass
-        logging.error(f'bad max_lookback (must be seconds or "unlimited"): {value}; using {cls.default_max_lookback}')
-        return cls.default_max_lookback
+        logging.error(f'bad max_lookback (must be seconds or "unlimited"): {value}; using {"unlimited" if default is None else default}')
+        return default
 
         
     async def _scan_channels(self, force_rescan=False):
@@ -258,7 +260,11 @@ class DataSource_TableStore(DataSource):
                         channel_name_str = str(channel_name)
                         schema.add_channel(channel_name_str)
                         if field == schema.default_field:
-                            schema.channel_table[channel_name_str].update(schema.tag_metadata.get(tag_value, {}))
+                            entry = schema.channel_table[channel_name_str]
+                            entry.update(schema.tag_metadata.get(tag_value, {}))
+                            options = entry.get('options', {})
+                            if 'max_lookback' in options:
+                                entry['max_lookback'] = self._parse_max_lookback(options['max_lookback'], schema.max_lookback)
                         field_type = schema.channel_table[channel_name_str].get('type', None)
                         if (not schema.is_for_ts) and (field_type is None):
                             value = await self._get_first_data_value(schema.table, schema.tag, tag_value, field)

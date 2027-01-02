@@ -296,6 +296,7 @@ The SQL query can also return information about the channels. The first column m
 | `unit` | unit of the value |
 | `decoding` | JSON object describing how to interpret the value |
 | `description` | description of the channel |
+| `options` | JSON object of channel options (see below) |
 
 If a column in the database has a different name, use `AS`:
 ```yaml
@@ -311,6 +312,10 @@ If a column in the database has a different name, use `AS`:
 - The channel list is kept by the server. After changing the information in the database, update the list with the reload button (&#x1f504;) in the title of the Channel List panel.
 
 The information is included in the channel list of the [Web API](WebQuery.html).
+
+The following options are available in `options`:
+
+- `max_lookback`: limit for the prior data point, in seconds or `"unlimited"`; overrides the value in the configuration file for this channel (see "Limit for the Prior Data Point" below). Example: `{"max_lookback": 864000}`
 
 ### Time-stamp Considerations
 SlowDash can handle several different data time-stamp types:
@@ -396,7 +401,7 @@ Therefore, **record data at least once an hour, even if the value does not chang
         schema: manual_data[channel]@timestamp(with timezone)=value
         max_lookback: 864000
 ```
-The limit can be removed with `max_lookback: unlimited`. Note that very old values might then be shown without any indication, and that the search might be slow.
+The limit can also be changed for each channel, with `options` in the channel table (see "Channel Information" above). The limit can be removed with `max_lookback: unlimited`. Note that very old values might then be shown without any indication, and that the search might be slow.
 
 ##  Time-Series of Histograms, Graphs, Tables & Trees
 - store JSON string as data value

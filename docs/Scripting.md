@@ -529,8 +529,11 @@ Channels can also be added before writing data. In this case, `type` must be spe
 INSERT INTO slowdata_channels (name, type, unit) VALUES ('temperature', 'numeric', 'degC');
 ```
 
-- To pass the channel information to SlowDash, add the columns to the `sql` above, like `SELECT name, type, unit, decoding, description FROM slowdata_channels WHERE ...`. Currently the information is available only in the channel list of the [Web API](WebQuery.html). See "Channel Information" in [Data Binding](DataBinding.html) for details.
-- `options` is reserved for future use.
+- To pass the channel information to SlowDash, add the columns to the `sql` above, like `SELECT name, type, unit, decoding, description, options FROM slowdata_channels WHERE ...`. Currently `unit`, `decoding`, and `description` are available only in the channel list of the [Web API](WebQuery.html). See "Channel Information" in [Data Binding](DataBinding.html) for details.
+- `options` is a JSON object of channel options. For example, for values that are entered manually and not recorded regularly, extend the limit for the "include prior point" option of plots (see [Data Binding](DataBinding.html)):
+```sql
+UPDATE slowdata_channels SET options = '{"max_lookback": 864000}' WHERE name = 'manual_valve';
+```
 - Do not change `channel_id` or `name`, or delete rows, while data is being recorded.
 - If a value does not match the `type` of the channel (a string for a `numeric` channel, or a number for others), the value is recorded, but a warning is shown once for each channel. A typical case is a number sent as a string, such as `"1.23"`.
 - `None` is not recorded. To record that there is no data at a certain time (e.g., recording was suspended), write NaN (`float('nan')`) for numbers, which is recorded as a row with a `NULL` value, or an empty string for strings and objects.

@@ -298,7 +298,7 @@ class DataSource_SQL(DataSource_TableStore):
                 value = row[k]
                 if value is None or str(value).strip() == '':
                     continue
-                if key == 'decoding':
+                if key in [ 'decoding', 'options' ]:
                     try:
                         value = json.loads(value) if isinstance(value, (str, bytes)) else value
                         if not isinstance(value, dict):
