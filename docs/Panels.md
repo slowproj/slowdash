@@ -13,7 +13,7 @@ title: UI Panels
 - **Line type**:
   - `connect` (default): connects data points with straight lines
   - `last`: holds each value horizontally until the next data point (step plot)
-- **include prior point**: also fetches one data point before the display range (default: off)
+- **include prior point**: also fetches one data point before the display range (default: off). For SQL databases and CSV, data points older than one hour before the display range are not used by default (see `max_lookback` in [Data Binding](DataBinding.html))
 - **Fill**:
   - `envelope` (default): fills between the min and max values (requires "min/max envelope" in Resampling)
   - `baseline`: fills between the data line and the given baseline value

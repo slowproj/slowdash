@@ -1098,13 +1098,13 @@ SlowTask dedicated to recording, as described above.</li>
 </ul>
 <h4 id="database-files-without-wal">Database files without WAL</h4>
 <p>SlowPy does not change the mode of existing files. In files not in
-WAL mode (created by an older version of SlowPy, by other programs, or
-with <code>wal=False</code>), data cannot be written while another
-process is reading, for example while SlowDash is reading data for a
-long time range. SlowPy waits for up to 5 seconds, and if the reading
-does not finish by then, <strong>the data being written is
-lost</strong>, with the error message <code>database is locked</code>.
-Writing continues normally from the next data.</p>
+WAL mode (created by other programs, or with <code>wal=False</code>),
+data cannot be written while another process is reading, for example
+while SlowDash is reading data for a long time range. SlowPy waits for
+up to 5 seconds, and if the reading does not finish by then, <strong>the
+data being written is lost</strong>, with the error message
+<code>database is locked</code>. Writing continues normally from the
+next data.</p>
 <p>To change an existing file to WAL mode, stop SlowDash and the scripts
 using the database, and run this command once:</p>
 <div class="sourceCode" id="cb24"><pre

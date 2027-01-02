@@ -330,7 +330,7 @@ To access a table containing time-series data, write the schema in the `time_ser
 ```yaml
 slowdash_project:
   data_source:
-    url: postgresql://p8_db_user:****@localhost:5432/p8_sc_db
+    url: postgresql://slowuser:slowpass@localhost:5432/SlowStore
     time_series:
       schema: numeric_data[endpoint]@timestamp(with timezone)=value_raw
 ```
@@ -362,13 +362,24 @@ slowdash_project:
         suffix: ':ist'
 ```
 
+#### Limit for the Prior Data Point
+With the "include prior point" option of plots, the last data point before the display range is also used. The search for this data point goes back up to 3660 seconds (one hour with a margin) from the beginning of the display range. If there is no data in this period, the channel is treated as having no data there, so that the value of a channel that has stopped is not shown as if it were current. This also prevents the search from being slow for a long history.
+
+Therefore, **record data at least once an hour, even if the value does not change**. If this is not possible, for example for values entered manually, change the limit with `max_lookback`, in seconds:
+```yaml
+      time_series:
+        schema: manual_data[channel]@timestamp(with timezone)=value
+        max_lookback: 864000
+```
+The limit can be removed with `max_lookback: unlimited`. Note that very old values might then be shown without any indication, and that the search might be slow.
+
 ##  Time-Series of Histograms, Graphs, Tables & Trees
 - store JSON string as data value
 - use `object_time_series` entry
 ```yaml
 slowdash_project:
   data_source:
-    url: postgresql://p8_db_user:****@localhost:5432/p8_sc_db
+    url: postgresql://slowuser:slowpass@localhost:5432/SlowStore
     object_time_series:
       schema: histograms[channel]@timestamp(unix)=json
 ```

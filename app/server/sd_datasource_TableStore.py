@@ -13,6 +13,11 @@ def is_numeric_value(x):
 
 
 class DataSource_TableStore(DataSource):
+    # default limit for finding the last data point before the query range, in seconds
+    # (1 hour + margin: channels are expected to be recorded at least once an hour even if the value does not change)
+    default_max_lookback = 3660
+
+    
     def __init__(self, app, project, params):
         super().__init__(app, project, params)
         self.timeseries_table = None
@@ -80,13 +85,13 @@ class DataSource_TableStore(DataSource):
                     result[ch] = {'start':to-length, 't':[], 'x':[]}
                 
             end = to - length
-            unlimited_length = end
             for ch, data in result.items():
                 if always_include_prior_data or (len(data['x']) == 0):
                     for schema in self.ts_schemata:
                         # this will make a query of "order by time desc limit 1" 
+                        lookback = end if schema.max_lookback is None else min(schema.max_lookback, end)
                         prior_point_record = await self._get_query_result(
-                            schema, [ch], unlimited_length, end,
+                            schema, [ch], lookback, end,
                             resampling=None, reducer=None, use_server_resampling=False, 
                             lastonly=True
                         )
@@ -139,6 +144,7 @@ class DataSource_TableStore(DataSource):
         def load_schema(params, entrytype):
             schema_list = []
             entry_list = params.get(entrytype, [])
+            ds_max_lookback = params.get('max_lookback', self.default_max_lookback)
             for entry in entry_list if type(entry_list) is list else [ entry_list ]:
                 schema_conf = entry.get('schema', None)
                 if schema_conf is None:
@@ -150,12 +156,28 @@ class DataSource_TableStore(DataSource):
                 schema.is_for_ts = (entrytype == 'time_series')
                 schema.is_for_obj = (entrytype == 'object')
                 schema.suffix = entry.get('suffix', '')
+                schema.max_lookback = self._parse_max_lookback(entry.get('max_lookback', ds_max_lookback))
                 schema_list.append(schema)
             return schema_list
 
         self.ts_schemata = load_schema(params, 'time_series')
         self.obj_schemata = load_schema(params, 'object')
         self.objts_schemata = load_schema(params, 'object_time_series')
+
+        
+    @classmethod
+    def _parse_max_lookback(cls, value):
+        # return value: seconds, or None for unlimited
+        if str(value).strip().lower() == 'unlimited':
+            return None
+        try:
+            seconds = float(value)
+            if seconds >= 0 and seconds != float('inf'):   # this is False also for NaN
+                return seconds
+        except (TypeError, ValueError):
+            pass
+        logging.error(f'bad max_lookback (must be seconds or "unlimited"): {value}; using {cls.default_max_lookback}')
+        return cls.default_max_lookback
 
         
     async def _scan_channels(self, force_rescan=False):

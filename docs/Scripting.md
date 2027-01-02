@@ -566,7 +566,7 @@ SlowStore.db
 - **Concurrent writing**: only one process can write at a time, even in WAL mode. To record data from multiple SlowTasks, use one SlowTask dedicated to recording, as described above.
 
 #### Database files without WAL
-SlowPy does not change the mode of existing files. In files not in WAL mode (created by an older version of SlowPy, by other programs, or with `wal=False`), data cannot be written while another process is reading, for example while SlowDash is reading data for a long time range.
+SlowPy does not change the mode of existing files. In files not in WAL mode (created by other programs, or with `wal=False`), data cannot be written while another process is reading, for example while SlowDash is reading data for a long time range.
 SlowPy waits for up to 5 seconds, and if the reading does not finish by then, **the data being written is lost**, with the error message `database is locked`. Writing continues normally from the next data.
 
 To change an existing file to WAL mode, stop SlowDash and the scripts using the database, and run this command once:

@@ -160,7 +160,10 @@ lines</li>
 point (step plot)</li>
 </ul></li>
 <li><strong>include prior point</strong>: also fetches one data point
-before the display range (default: off)</li>
+before the display range (default: off). For SQL databases and CSV, data
+points older than one hour before the display range are not used by
+default (see <code>max_lookback</code> in <a
+href="DataBinding.html">Data Binding</a>)</li>
 <li><strong>Fill</strong>:
 <ul>
 <li><code>envelope</code> (default): fills between the min and max
