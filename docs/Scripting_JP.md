@@ -529,7 +529,8 @@ UPDATE slowdata_channels SET unit = 'V', description = 'HV monitor' WHERE name =
 INSERT INTO slowdata_channels (name, type, unit) VALUES ('temperature', 'numeric', 'degC');
 ```
 
-- `unit`，`decoding`，`description`，`options` は，現時点では SlowDash では使用されません．`decoding` と `options` は将来の拡張のために予約されています．
+- チャンネル情報を SlowDash に渡すには，上記の `sql` を `SELECT name, type, unit, decoding, description FROM slowdata_channels WHERE ...` のようにして，カラムを追加してください．現時点では，これらの情報は [Web API](WebQuery.html) のチャンネル一覧でのみ利用できます．詳しくは [Data Binding](DataBinding.html) の "Channel Information" を参照してください．
+- `options` は将来の拡張のために予約されています．
 - データの記録中に，`channel_id` や `name` を変更したり，行を削除したりしないでください．
 - 値がチャンネルの `type` と合わない場合（`numeric` のチャンネルに文字列，またはそれ以外のチャンネルに数値），値は記録されますが，チャンネルごとに一度だけ警告が表示されます．よくあるのは，`"1.23"` のように数値を文字列として送ってしまった場合です．
 - `None` は記録されません．ある時刻に「データがない」こと（記録の中断など）を記録するには，数値の場合は NaN (`float('nan')`) を，文字列やオブジェクトの場合は空文字列を書き込んでください．NaN は値が `NULL` の行として記録されます．

@@ -287,6 +287,31 @@ If the database has a channel table, separately from the data table:
            sql: "select name from endpoint_table"
 ```
 
+#### Channel Information
+The SQL query can also return information about the channels. The first column must be the channel name (the column name does not matter). Other columns are identified by the following column names, in any order, and all of them are optional:
+
+| Column | Contents |
+|---|---|
+| `type` | data type: `numeric`, `string`, `histogram`, `histogram2d`, `graph`, `table`, `tree`, `blob`, or `json` |
+| `unit` | unit of the value |
+| `decoding` | JSON object describing how to interpret the value |
+| `description` | description of the channel |
+
+If a column in the database has a different name, use `AS`:
+```yaml
+      time_series:
+        schema: numeric_data[endpoint]@timestamp(with timezone)=value_raw
+        tags:
+           sql: "select name, eng_unit as unit, comment as description from endpoint_table"
+```
+
+- Columns with other names are ignored with a warning. Empty (`NULL`) values are not used.
+- If `type` is given, SlowDash does not read data to determine the data types of objects, which makes the channel scanning faster.
+- If the schema has multiple fields, the information is used only for the channels of the default field.
+- The channel list is kept by the server. After changing the information in the database, update the list with the reload button (&#x1f504;) in the title of the Channel List panel.
+
+The information is included in the channel list of the [Web API](WebQuery.html).
+
 ### Time-stamp Considerations
 SlowDash can handle several different data time-stamp types:
 

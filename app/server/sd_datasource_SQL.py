@@ -1,7 +1,7 @@
 # Created by Sanshiro Enomoto on 10 April 2023 #
 
 
-import sys, os, asyncio, time, datetime, logging, traceback
+import sys, os, asyncio, time, datetime, json, logging, traceback
 from sd_datasource import DataSource
 from sd_dataschema import Schema
 from sd_datasource_TableStore import DataSource_TableStore
@@ -266,7 +266,52 @@ class DataSource_SQL(DataSource_TableStore):
             logging.warning(f'SQL Error: {result.error}: {schema.tag_value_sql}')
             return None
         
-        return sorted([ row[0] for row in result.get_table() ])
+        columns, table = [ name for name in result.get_column_names() ], result.get_table()
+        schema.tag_metadata = self._get_tag_metadata(columns, table)
+        
+        return sorted([ row[0] for row in table ])
+
+
+    def _get_tag_metadata(self, columns, table):
+        # The first column is the tag value (channel name), regardless of the column name.
+        # Other columns are identified by the column name (in any order, case-insensitive).
+        # Return value: { tag_value: { key: value } }, without empty values.
+        
+        if len(table) > 0 and len(columns) != len(table[0]):
+            columns = list(dict.fromkeys(columns))   # columns of the same name are merged in the table by some DB libraries
+
+        keys = {}
+        for k in range(1, len(columns)):
+            key = columns[k].lower()
+            if key in self.channel_metadata_keys:
+                keys[k] = key
+            else:
+                logging.warning(
+                    f'tags/sql: unknown column "{columns[k]}" is ignored; '
+                    f'use "AS" to name it as one of: {", ".join(self.channel_metadata_keys)}'
+                )
+
+        metadata = {}
+        for row in table:
+            entry = {}
+            for k, key in keys.items():
+                value = row[k]
+                if value is None or str(value).strip() == '':
+                    continue
+                if key == 'decoding':
+                    try:
+                        value = json.loads(value) if isinstance(value, (str, bytes)) else value
+                        if not isinstance(value, dict):
+                            raise ValueError('not a JSON object')
+                    except Exception as e:
+                        logging.error(f'tags/sql: bad "{key}" for channel "{row[0]}": {e}')
+                        continue
+                else:
+                    value = str(value)
+                entry[key] = value
+            metadata[row[0]] = entry
+
+        return metadata
 
 
     async def _get_first_data_row(self, schema):

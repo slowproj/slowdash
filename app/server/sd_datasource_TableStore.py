@@ -17,6 +17,9 @@ class DataSource_TableStore(DataSource):
     # (1 hour + margin: channels are expected to be recorded at least once an hour even if the value does not change)
     default_max_lookback = 3660
 
+    # channel information included in the channel list, in addition to "name"
+    channel_metadata_keys = [ 'type', 'unit', 'decoding', 'description' ]
+
     
     def __init__(self, app, project, params):
         super().__init__(app, project, params)
@@ -54,11 +57,9 @@ class DataSource_TableStore(DataSource):
         channels = []
         for schema in self.ts_schemata + self.obj_schemata + self.objts_schemata:
             for ch in schema.channel_table.values():
-                ch_str = str(ch['name'])
-                if 'type' in ch:
-                    channels.append({ 'name': ch_str + schema.suffix, 'type': ch['type'] })
-                else:
-                    channels.append({ 'name': ch_str + schema.suffix })
+                entry = { 'name': str(ch['name']) + schema.suffix }
+                entry.update({ key: ch[key] for key in self.channel_metadata_keys if key in ch })
+                channels.append(entry)
                 
         return channels
         
@@ -196,6 +197,7 @@ class DataSource_TableStore(DataSource):
                 pass
 
             first_columns, first_record = None, None
+            schema.tag_metadata = {}   # { tag_value: { key: value } }, optionally filled in _get_tag_values_from_data()
             
             # scan for tag values #
             if schema.tag is not None and len(schema.tag_values) == 0:
@@ -255,6 +257,8 @@ class DataSource_TableStore(DataSource):
                             channel_name = '%s%s%s' % (tag_value, Schema.tag_field_separator, field)
                         channel_name_str = str(channel_name)
                         schema.add_channel(channel_name_str)
+                        if field == schema.default_field:
+                            schema.channel_table[channel_name_str].update(schema.tag_metadata.get(tag_value, {}))
                         field_type = schema.channel_table[channel_name_str].get('type', None)
                         if (not schema.is_for_ts) and (field_type is None):
                             value = await self._get_first_data_value(schema.table, schema.tag, tag_value, field)
